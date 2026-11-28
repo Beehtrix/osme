@@ -1,10 +1,10 @@
-# 0023 — Esquinas redondeadas en la interfaz
+# 0025 — Esquinas redondeadas en la interfaz
 
-Fecha: 2026-11-28 · Estado: decidido · Decidió: DataDave-Dev · Reemplaza en parte a: [0022 lenguaje visual](0022-lenguaje-visual.md) (solo la forma de las esquinas) · Relacionado: [guía de interfaz](../arquitectura/interfaz.md), change `0-2-1`
+Fecha: 2026-11-28 · Estado: decidido · Decidió: DataDave-Dev · Reemplaza en parte a: [0024 lenguaje visual](0024-lenguaje-visual.md) (solo la forma de las esquinas) · Relacionado: [guía de interfaz](../arquitectura/interfaz.md), change `0-2-1`
 
 ## Decisión
 
-La interfaz deja las esquinas casi rectas y pasa a esquinas redondeadas, para un aspecto más suave. Lo demás de la decisión 0022 sigue igual.
+La interfaz deja las esquinas casi rectas y pasa a esquinas redondeadas, para un aspecto más suave. Lo demás de la decisión 0024 sigue igual.
 
 1. **Dos radios.** 6 px en campos, botones, etiquetas de estado y el número de cada paso; 10 px en paneles, tablas, avisos y el indicador de pasos.
 2. **Las etiquetas de estado siguen siendo rectángulos**, con el mismo radio que los controles. No hay píldoras.
@@ -15,11 +15,11 @@ La interfaz deja las esquinas casi rectas y pasa a esquinas redondeadas, para un
 
 - DataDave-Dev pidió suavizar los bordes de toda la aplicación: no quiere cuadros perfectos.
 - Dos radios y no uno: con un solo valor chico, el redondeo casi no se nota en un panel grande; con uno grande, los controles de 44 px se ven demasiado blandos.
-- Lo que toca el borde de la ventana no tiene esquina que redondear sin separarlo del borde, y separarlo cambiaría la estructura de la pantalla que fijó la decisión 0022.
+- Lo que toca el borde de la ventana no tiene esquina que redondear sin separarlo del borde, y separarlo cambiaría la estructura de la pantalla que fijó la decisión 0024.
 
 ## Consecuencias
 
-- Reemplaza, del punto 1 de la decisión 0022, "paneles de esquinas casi rectas", y de la guía de interfaz, la regla de 2 px y "sin tarjetas redondeadas".
+- Reemplaza, del punto 1 de la decisión 0024, "paneles de esquinas casi rectas", y de la guía de interfaz, la regla de 2 px y "sin tarjetas redondeadas".
 - La regla "sin píldoras" se mantiene.
 - Sigue sin haber sombras ni degradados decorativos.
 

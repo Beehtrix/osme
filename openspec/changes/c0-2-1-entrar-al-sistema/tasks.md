@@ -82,7 +82,7 @@ Ordenadas por dependencia real: decisiones pendientes → tablas del núcleo, co
 
 ## 9. Interfaz
 
-Sigue `documents/arquitectura/interfaz.md` (decisión 0022 y decisión 18 de `design.md`). Las listas van planas y solo entran textos que vienen de las specs (decisión 19).
+Sigue `documents/arquitectura/interfaz.md` (decisión 0024 y decisión 18 de `design.md`). Las listas van planas y solo entran textos que vienen de las specs (decisión 19).
 
 - [x] 9.1 Base visual: colores, tipografía, formas y componentes comunes (botones, campo, panel, tabla, etiqueta de estado) según la guía; Public Sans incluida en el repositorio con su licencia y servida por el servidor; logos de `brand/` disponibles en la interfaz, con su variante para fondo oscuro; se retira el tema oscuro. Cierra: `pnpm build` pasa y una prueba comprueba que la interfaz compilada no nombra ningún servidor externo.
   - 2026-11-27: `styles.css` con los colores, la tipografía y los componentes de la guía; Public Sans (dos archivos `woff2` y `OFL.txt`) en `src/web/src/fonts/`; logos de OSME en `src/web/src/brand/`; sin tema oscuro. `pnpm build` pasa y `self-contained.test.tsx` comprueba que página, estilos, código y dibujos no nombran ningún servidor externo. En el servidor real el navegador no pidió nada fuera de la instalación.

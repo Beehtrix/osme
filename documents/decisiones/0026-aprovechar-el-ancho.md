@@ -1,6 +1,6 @@
-# 0024 — La interfaz aprovecha el ancho de la pantalla
+# 0026 — La interfaz aprovecha el ancho de la pantalla
 
-Fecha: 2026-11-28 · Estado: decidido · Decidió: DataDave-Dev · Relacionado: [0022 lenguaje visual](0022-lenguaje-visual.md), [0023 esquinas redondeadas](0023-esquinas-redondeadas.md), [guía de interfaz](../arquitectura/interfaz.md), change `0-2-1`
+Fecha: 2026-11-28 · Estado: decidido · Decidió: DataDave-Dev · Relacionado: [0024 lenguaje visual](0024-lenguaje-visual.md), [0025 esquinas redondeadas](0025-esquinas-redondeadas.md), [guía de interfaz](../arquitectura/interfaz.md), change `0-2-1`
 
 ## Decisión
 

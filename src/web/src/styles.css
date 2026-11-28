@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: LGPL-3.0-or-later */
 
-/* The visual language of OSME: documents/arquitectura/interfaz.md (decisions 0022, 0023 and 0024).
+/* The visual language of OSME: documents/arquitectura/interfaz.md (decisions 0024, 0025 and 0026).
    Everything is served by the installation itself: an installation may have no internet. */
 
 @font-face {
@@ -42,13 +42,13 @@
   --on-petrol-line: #4d8496;
   --danger: #9b1c14;
 
-  /* Decision 0023: controls and tags, then panels and tables; what runs edge to edge stays straight. */
+  /* Decision 0025: controls and tags, then panels and tables; what runs edge to edge stays straight. */
   --radius: 6px;
   --radius-panel: 10px;
   --radius-flush: 2px;
   --control: 44px;
   --sidebar: 260px;
-  /* Decision 0024: forms and records split in two columns from 720px of content on. */
+  /* Decision 0026: forms and records split in two columns from 720px of content on. */
   --column: 350px;
   --column-gap: 20px;
 

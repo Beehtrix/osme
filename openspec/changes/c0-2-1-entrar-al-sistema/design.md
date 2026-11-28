@@ -367,7 +367,7 @@ Decidió DataDave-Dev el 2026-11-27, antes de empezar la sección 9 de tareas, r
 
 ### 18. La interfaz sigue el lenguaje visual "Institucional", con navegación lateral
 
-Decidió DataDave-Dev el 2026-11-27, tras ver treinta direcciones dibujadas en las doce pantallas del módulo. Vale para todo el proyecto, así que la decisión vive en `documents/decisiones/0022-lenguaje-visual.md` y el detalle en `documents/arquitectura/interfaz.md`; aquí solo queda lo que cambia en este change.
+Decidió DataDave-Dev el 2026-11-27, tras ver treinta direcciones dibujadas en las doce pantallas del módulo. Vale para todo el proyecto, así que la decisión vive en `documents/decisiones/0024-lenguaje-visual.md` y el detalle en `documents/arquitectura/interfaz.md`; aquí solo queda lo que cambia en este change.
 
 - **Reemplaza de la decisión 17 la barra de dos grupos:** la navegación es una barra lateral con las opciones agrupadas por módulo, cada grupo plegable, y un buscador arriba que las filtra por nombre. El encabezado conserva el logo, la empresa, el nombre de la cuenta y Salir. **Descartado: riel angosto de módulos con panel de opciones** y **grupos fijos sin plegar ni buscador.**
 - **Reemplaza de la decisión 17 el alta de cuenta como formulario:** el alta de una cuenta es un asistente de cuatro pasos (datos, roles, contraseña temporal, revisión). El servidor no cambia: la cuenta se crea con una sola llamada al terminar.

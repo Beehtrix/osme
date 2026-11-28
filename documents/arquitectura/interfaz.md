@@ -1,6 +1,6 @@
 # OSME — guía de interfaz
 
-Fecha: 2026-11-27 · Estado: **decidido** lo marcado **[D]**; lo marcado **[P]** es pregunta abierta, sin valor · Relacionado: [arquitectura](arquitectura.md), [decisión 0022](../decisiones/0022-lenguaje-visual.md), [decisión 0023](../decisiones/0023-esquinas-redondeadas.md), [decisión 0024](../decisiones/0024-aprovechar-el-ancho.md)
+Fecha: 2026-11-27 · Estado: **decidido** lo marcado **[D]**; lo marcado **[P]** es pregunta abierta, sin valor · Relacionado: [arquitectura](arquitectura.md), [decisión 0024](../decisiones/0024-lenguaje-visual.md), [decisión 0025](../decisiones/0025-esquinas-redondeadas.md), [decisión 0026](../decisiones/0026-aprovechar-el-ancho.md)
 
 Esta guía vale para el núcleo, los módulos oficiales, las localizaciones y las extensiones. Casi ninguna pantalla se escribe a mano: las dibuja la interfaz a partir de la declaración de cada documento, y es la interfaz quien aplica esta guía. Una pantalla propia del núcleo (entrada, usuarios, roles) la sigue igual.
 
@@ -49,7 +49,7 @@ Solo los dos colores de la marca, sus derivados y neutros fríos.
 
 ## 4. Forma **[D]**
 
-- Esquinas redondeadas ([decisión 0023](../decisiones/0023-esquinas-redondeadas.md), DataDave-Dev, 2026-11-28): 6 px en campos, botones, etiquetas y el número de cada paso; 10 px en paneles, tablas, avisos y el indicador de pasos. Sin píldoras.
+- Esquinas redondeadas ([decisión 0025](../decisiones/0025-esquinas-redondeadas.md), DataDave-Dev, 2026-11-28): 6 px en campos, botones, etiquetas y el número de cada paso; 10 px en paneles, tablas, avisos y el indicador de pasos. Sin píldoras.
 - Solo se redondea lo que flota. El encabezado, la barra lateral (con su buscador y sus opciones) y la banda de migas siguen rectos; la banda de título y el encabezado de tabla se recortan a la esquina de su panel.
 - Bordes de 1 px; 2 px solo en la línea bajo el título de pantalla y en el botón de peligro.
 - Sin sombras ni degradados decorativos.
@@ -77,7 +77,7 @@ Solo los dos colores de la marca, sus derivados y neutros fríos.
 - **Barra lateral.** Las opciones se agrupan por módulo. Cada grupo lleva el nombre del módulo como rótulo y se pliega y despliega. Arriba hay un buscador que filtra las opciones por nombre mientras se escribe. El grupo que contiene la pantalla actual está abierto y su opción marcada con turquesa y peso 700. Solo aparecen las opciones que la cuenta puede ver; un grupo sin opciones visibles no aparece.
 - **Migas de pan.** Empresa, módulo y pantalla; en detalle y edición, también el registro.
 - **Título de pantalla.** Rótulo pequeño de sección, título de 28 px y, a la derecha, la acción principal; debajo, una línea petróleo de 2 px.
-- **Contenido.** Usa todo el ancho disponible, sin ancho máximo ([decisión 0024](../decisiones/0024-aprovechar-el-ancho.md), DataDave-Dev, 2026-11-28).
+- **Contenido.** Usa todo el ancho disponible, sin ancho máximo ([decisión 0026](../decisiones/0026-aprovechar-el-ancho.md), DataDave-Dev, 2026-11-28).
 - **Formularios y detalle.** En dos columnas a partir de 720 px de área de contenido, nunca más de dos. En un formulario comparten renglón los campos cortos; textos largos, listas de opciones, avisos, pasos y botones ocupan el ancho completo. En el detalle van dos datos por renglón y un texto largo ocupa el renglón completo.
 
 Las pantallas sin sesión (entrada, alta inicial, cambio de contraseña obligatorio) no llevan barra lateral ni encabezado: van en dos mitades, a la izquierda una franja petróleo con el logo de OSME y a la derecha el formulario centrado en vertical, con la nota de conexión cifrada abajo. En pantalla angosta la franja pasa arriba. El alta inicial usa dos columnas de campos.

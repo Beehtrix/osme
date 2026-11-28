@@ -13,6 +13,7 @@ Tercer change de la entrega 0.1 (`documents/fases/fase-00-base-ti-interno/diseno
 - **Estados del ticket**: abierto, en proceso, resuelto, cerrado, con las transiciones permitidas.
 - **Asignar** un ticket a un técnico.
 - **Comentarios** en el ticket, en orden cronológico.
+- **Notas internas**: comentario que solo ven los técnicos, no el solicitante (decidido por DataDave-Dev el 2026-11-28).
 - **Adjuntos** en el ticket y en los comentarios.
 - **Pantalla de detalle** del ticket: sus datos, su estado, su conversación y su historial.
 
@@ -21,6 +22,7 @@ Tercer change de la entrega 0.1 (`documents/fases/fase-00-base-ti-interno/diseno
 1. Como técnico, quiero tomar un ticket o asignarlo a un compañero, para que se sepa quién lo atiende.
 2. Como técnico, quiero cambiar el estado del ticket conforme avanza, para que el solicitante y el equipo sepan en qué va.
 3. Como técnico o solicitante, quiero comentar en el ticket, para llevar la conversación en un solo lugar.
+3b. Como técnico, quiero dejar una nota interna en el ticket que el solicitante no vea, para coordinarme con mis compañeros.
 4. Como solicitante, quiero adjuntar una foto o un archivo, para mostrar el problema.
 5. Como técnico, quiero cerrar el ticket indicando la solución, para que quede registro.
 6. Como responsable del área, quiero ver el historial de un ticket, para saber quién hizo qué y cuándo.
