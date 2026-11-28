@@ -19,9 +19,9 @@ Cada fase tendrá su propio diseño detallado antes de construirse. Se trabaja c
 | 0 | **Base + TI interno + instalador mínimo** **[D]** | Alguien instala OSME en Windows con doble clic, crea su empresa y usuarios, levanta y atiende tickets de sistemas y lleva inventario de equipos. Incluye núcleo, motor de documentos, pantallas genéricas, permisos, campos personalizados, instalación de paquetes y API pública |
 | 1 | **Productos + Inventario** | Catálogo de artículos, almacenes, entradas, salidas, traspasos, existencias y costos. Movimientos también por API o archivo, para quien vende con otro sistema |
 | 16 | **TI interno, segunda vuelta** **[D]** | Lo que la fase 0 no trae: catálogo de servicios, conversación en vivo, tickets recurrentes y ligados, alta y baja de empleado, préstamos, contratos, consumibles sobre Inventario, mantenimiento preventivo. Alcance en [su diseño](../fases/fase-16-ti-interno-segunda-vuelta/diseno.md) |
-| 2 | **Compras** | Proveedor → orden de compra → recepción → entrada a inventario con costo |
+| 2 | **Impuestos + Compras** **[D]** | Requisición → proveedor → orden de compra → recepción → entrada a inventario con costo. Incluye el motor neutro de Impuestos y las requisiciones, dentro de Compras ([0023](../decisiones/0023-dependencias-entre-modulos.md)) |
 | 3 | **Paquete de IA** **[D]** | Asistente que consulta y opera lo ya construido, funciones de IA en esos módulos y conexión de IA externa (API/MCP) |
-| 4 | **Impuestos + Ventas/Facturación + localización México** | Cliente → pedido → factura → CFDI timbrado → cobro, descontando inventario |
+| 4 | **Ventas/Facturación + localización México** | Cliente → pedido → factura → CFDI timbrado → cobro, descontando inventario |
 | 5 | **Contabilidad** | Catálogo de cuentas, pólizas, balanza y estados financieros. Genera las pólizas de las fases anteriores desde la bitácora |
 | 6 | **Bancos/Tesorería** | Cuentas bancarias, pagos, cobros y conciliación |
 | 7 | **Soporte a clientes** | Tickets de clientes con portal externo |
@@ -45,6 +45,6 @@ La tabla está en orden de construcción. El número de una fase es su identific
 
 ## Pendientes
 
-- Relación Ventas–Inventario (fase 4): si Ventas puede instalarse sin Inventario cuando se venden artículos físicos, apartar al pedir o descontar al facturar, vender sin existencia.
+- Relación Ventas–Inventario (fase 4): apartar al pedir o descontar al facturar, vender sin existencia. Ya decidido en la [0023](../decisiones/0023-dependencias-entre-modulos.md): Ventas se instala sin Inventario, pero no vende artículos que controlan existencia.
 - Orden fino de las fases 7 a 14: puede cambiar según lo que pida la comunidad.
 - Segunda localización de país y cuándo.
