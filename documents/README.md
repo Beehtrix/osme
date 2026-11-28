@@ -25,6 +25,7 @@
 |---|---|---|
 | 0 — Base + TI interno + instalador | [diseño](fases/fase-00-base-ti-interno/diseno.md) | Aprobado |
 | 0 · entrega 0.1 | [backlog](fases/fase-00-base-ti-interno/backlog-0.1.md) | Change 1 listo para sprint |
+| 16 — TI interno, segunda vuelta | [alcance](fases/fase-16-ti-interno-segunda-vuelta/diseno.md) | Alcance decidido; sin cortar en entregas |
 
 ## Convenciones
 

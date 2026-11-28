@@ -17,18 +17,42 @@ No hay empresa piloto todavía; se diseña genérico. **[D]**
 ### 2.1 TI interno — tickets **[D]**
 
 - Básico: levantar, asignar, cambiar estado, comentar, adjuntar, cerrar.
+- Notas internas: comentario que solo ven los técnicos, no el solicitante. Entra en el change 0-3-1. (2026-11-28)
 - Categorías y prioridades, con asignación automática a técnico o grupo según categoría.
 - Tiempos de atención: plazos de respuesta y solución por prioridad, alertas de vencimiento y medición de cumplimiento.
 - Tickets por correo: un correo al buzón de soporte crea el ticket y las respuestas se enlazan solas.
 - Base de conocimiento: artículos de soluciones frecuentes.
+- Tipo de falla: catálogo aparte de la categoría. La categoría la elige el solicitante al levantar; el tipo de falla lo pone el técnico, en cualquier momento, y el ticket no pasa a resuelto sin él. El solicitante no lo ve al levantar. (2026-11-28)
 
 ### 2.2 TI interno — equipos **[D]**
 
 - Registro: tipo, marca, modelo, serie, estado.
-- Asignación a personas, con historial y carta responsiva imprimible.
+- Asignación a personas, con historial y carta responsiva imprimible. Asignar es una **entrega** que lleva uno o varios equipos (PC, celular, etc.) y produce **una sola carta con todos**; la carta sale de la entrega, no del equipo. (2026-11-28)
 - Licencias de software: cuántas hay, en qué equipos, cuándo vencen.
 - Historial por equipo: tickets, reparaciones, mantenimientos y garantías con vencimiento.
 - Etiquetas con código QR o de barras, consultables escaneando con el celular.
+
+### 2.2.1 Catálogos configurables **[D]**
+
+Decidido por DataDave-Dev el 2026-11-28. Mecanismo y reglas en la [decisión 0022](../../decisiones/0022-catalogos-configurables.md): cada catálogo es un documento declarado, con valores de fábrica que el cliente edita, desactiva y amplía desde pantalla.
+
+| Catálogo | Entrega | Notas |
+|---|---|---|
+| Prioridad | 0.1 (change 0-3-2) | Primer uso del mecanismo. Orden manual. Los plazos por prioridad siguen en la 0.5 |
+| Categoría de ticket | 0.2 | Lleva la asignación automática |
+| Tipo de falla | 0.2 | Obligatorio para resolver |
+| Grupo de técnicos | 0.2 | |
+| Tipo de equipo | 0.4 | |
+| Marca | 0.4 | |
+| Modelo | 0.4 | Depende de marca; estrena el campo dependiente |
+| Estado del equipo | 0.4 | |
+| Tipo de mantenimiento | 0.4 | |
+| Software | 0.4 | |
+| Tipo de licencia | 0.4 | |
+| Estado del ticket | 0.5 | Estados libres con tipo base fijo (abierto, en proceso, resuelto, cerrado). Hasta la 0.5 son los fijos del change 0-3-1 |
+| Categoría de artículo | 0.6 | Base de conocimiento |
+
+Sin decidir todavía: qué valores de fábrica trae cada catálogo. Se pregunta al detallar el change de cada uno.
 
 ### 2.3 Portal del empleado **[D]**
 
@@ -92,6 +116,8 @@ Levanta tickets (formulario o correo), ve el estado de los suyos, consulta la ba
 - Entrada con Google/Microsoft o directorio de Windows.
 - App nativa de celular.
 - Asistentes para migrar datos desde otros sistemas de tickets; solo importación por Excel/CSV.
+
+Lo demás que se quiere en TI interno y no está en la sección 2 va a la [fase 16](../fase-16-ti-interno-segunda-vuelta/diseno.md) (2026-11-28).
 
 ## 4. Anti-metas
 

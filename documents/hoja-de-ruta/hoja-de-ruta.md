@@ -18,6 +18,7 @@ Cada fase tendrá su propio diseño detallado antes de construirse. Se trabaja c
 |---|---|---|
 | 0 | **Base + TI interno + instalador mínimo** **[D]** | Alguien instala OSME en Windows con doble clic, crea su empresa y usuarios, levanta y atiende tickets de sistemas y lleva inventario de equipos. Incluye núcleo, motor de documentos, pantallas genéricas, permisos, campos personalizados, instalación de paquetes y API pública |
 | 1 | **Productos + Inventario** | Catálogo de artículos, almacenes, entradas, salidas, traspasos, existencias y costos. Movimientos también por API o archivo, para quien vende con otro sistema |
+| 16 | **TI interno, segunda vuelta** **[D]** | Lo que la fase 0 no trae: catálogo de servicios, conversación en vivo, tickets recurrentes y ligados, alta y baja de empleado, préstamos, contratos, consumibles sobre Inventario, mantenimiento preventivo. Alcance en [su diseño](../fases/fase-16-ti-interno-segunda-vuelta/diseno.md) |
 | 2 | **Compras** | Proveedor → orden de compra → recepción → entrada a inventario con costo |
 | 3 | **Paquete de IA** **[D]** | Asistente que consulta y opera lo ya construido, funciones de IA en esos módulos y conexión de IA externa (API/MCP) |
 | 4 | **Impuestos + Ventas/Facturación + localización México** | Cliente → pedido → factura → CFDI timbrado → cobro, descontando inventario |
@@ -32,6 +33,8 @@ Cada fase tendrá su propio diseño detallado antes de construirse. Se trabaja c
 | 13 | **Producción** | Listas de materiales, órdenes de producción y consumo |
 | 14 | **Mantenimiento** | Equipos, órdenes de trabajo y preventivos |
 | 15 | **Tienda de extensiones** **[D]** | Sitio central: catálogo por módulo, revisión, firma, cobro y licencias. Hasta entonces las extensiones se instalan desde archivo |
+
+La tabla está en orden de construcción. El número de una fase es su identificador y no se renumera: la fase 16 se construye después de la 1 y antes de la 2 **[D]** (2026-11-28).
 
 ## Decisiones sobre las piezas que no son módulos de negocio
 
