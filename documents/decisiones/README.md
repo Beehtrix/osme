@@ -30,3 +30,5 @@ Una decisión por archivo: qué se decidió, por qué y qué se descartó. Los n
 | 0024 | [Lenguaje visual de la interfaz: "Institucional" con navegación lateral](0024-lenguaje-visual.md) |
 | 0025 | [Esquinas redondeadas en la interfaz](0025-esquinas-redondeadas.md) |
 | 0026 | [La interfaz aprovecha el ancho de la pantalla](0026-aprovechar-el-ancho.md) |
+| 0027 | [Las pantallas sin sesión llevan el logo del módulo, la empresa y la licencia](0027-entrada-con-logo-de-modulo.md) |
+| 0028 | [Proceso de calidad: un change se cierra con criterios, revisión independiente y firma](0028-proceso-de-calidad.md) |

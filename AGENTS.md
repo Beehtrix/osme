@@ -45,6 +45,15 @@ openspec/changes/c0-1-1-un-ticket-de-punta-a-punta/
 
 Detalle completo: `documents/proceso/openspec.md`.
 
+## Calidad: cuándo algo está terminado (obligatorio)
+
+Un change no se da por terminado, ni pasa a pull request como terminado, hasta cumplir `documents/proceso/calidad.md`:
+
+- **Todos los criterios, con evidencia** anotada con fecha en el `tasks.md` del change: compilación sin advertencias, todas las pruebas, lint, trazabilidad de cada escenario a su prueba, ningún pendiente de autorizar, comprobación manual en equipo real y reglas de arquitectura verificadas.
+- **Revisión de seguridad y de código por un agente distinto**, sin el contexto de quien construyó. Los hallazgos críticos y altos impiden cerrar; los medios y bajos los decide un desarrollador, uno por uno.
+- **El cierre lo firma un desarrollador**, con nombre y fecha. Un agente no se aprueba a sí mismo ni firma.
+- Si un criterio no se pudo comprobar, se dice así; no se marca como cumplido.
+
 ## Reglas del proyecto
 
 - **Base de datos.** Toda tabla sigue `documents/arquitectura/base-de-datos.md`: el esquema es el prefijo (`itdesk.ticket`), tablas en singular, `id` UUID v7, columnas fijas, y sin llaves foráneas entre paquetes distintos. Las extensiones usan esquema `x_<autor>_<nombre>`.
