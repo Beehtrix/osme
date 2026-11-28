@@ -13,7 +13,7 @@ public sealed record Caller(Session Session, Account Account, string Token);
 /// session (change 0-2-1, decisions 3, 4, 12 and 13).
 /// </summary>
 public sealed class AccessApi(
-    InitialSetup setup, Sessions sessions, SignIn signIn, Accounts accounts, InstallationCode? installationCode)
+    InitialSetup setup, Sessions sessions, SignIn signIn, Accounts accounts, InstallationCode? installationCode, AccessLog log)
 {
     public const string CookieName = "__Host-osme_session";
 
@@ -48,6 +48,33 @@ public sealed class AccessApi(
     }
 
     public static IResult InvalidBody() => Api.Fail(StatusCodes.Status400BadRequest, "invalid_body");
+
+    /// <summary>Who is acting, for the changes that record their author and for the log.</summary>
+    public static Actor ActorOf(HttpContext context)
+    {
+        var account = CallerOf(context).Account;
+        return new Actor(account.Id, account.Username);
+    }
+
+    // What is absent comes out as null; what is present with another type makes the body invalid.
+
+    public static bool TryText(JsonElement body, string name, out string? value)
+    {
+        value = null;
+        if (!body.TryGetProperty(name, out var found)) return true;
+        if (found.ValueKind != JsonValueKind.String) return false;
+        value = found.GetString();
+        return true;
+    }
+
+    public static bool TryFlag(JsonElement body, string name, out bool? value)
+    {
+        value = null;
+        if (!body.TryGetProperty(name, out var found)) return true;
+        if (found.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) return false;
+        value = found.GetBoolean();
+        return true;
+    }
 
     /// <summary>Nothing under /api answers before this has let the request through.</summary>
     public void UseGate(WebApplication app) => app.Use(async (context, next) =>
@@ -121,7 +148,7 @@ public sealed class AccessApi(
         {
             if (!await IsSetUpAsync(cancel))
                 return Api.Ok(new { State = "setup_required", CodeRequired = !IsServerMachine(context) });
-            return await ResolveAsync(context) is { } caller ? Api.Ok(SignedIn(caller.Account)) : Api.Ok(SignedOut);
+            return await ResolveAsync(context) is { } caller ? Api.Ok(await SignedInAsync(caller.Account, cancel)) : Api.Ok(SignedOut);
         });
 
         app.MapPost(SetupPath, async (HttpContext context, CancellationToken cancel) =>
@@ -141,13 +168,17 @@ public sealed class AccessApi(
                 }
 
                 var result = await setup.RunAsync(
-                    Text(body, "company_name"), Text(body, "name"), Text(body, "username"), Text(body, "password"), cancel);
+                    Text(body, "company_name"),
+                    new PersonName(
+                        Text(body, PersonName.GivenNameField), Text(body, PersonName.FirstSurnameField), Text(body, PersonName.SecondSurnameField)),
+                    Text(body, "username"), Text(body, "password"), cancel);
                 if (result.Status == SetupStatus.AlreadyDone) return SetupDone();
                 if (result.Status == SetupStatus.Invalid)
                     return Api.Fail(StatusCodes.Status422UnprocessableEntity, "validation", result.Errors);
 
                 // The administrator stays inside, without typing the password again.
                 _isSetUp = true;
+                log.Info("initial setup done, {Username} is the administrator", UsernameRules.Normalize(Text(body, "username")));
                 return await EnterAsync(
                     context, await sessions.CreateAsync(result.UserAccountId, cancel), result.UserAccountId,
                     StatusCodes.Status201Created, cancel);
@@ -160,7 +191,8 @@ public sealed class AccessApi(
             using (document)
             {
                 var body = document.RootElement;
-                return await signIn.SignInAsync(Text(body, "username"), Text(body, "password"), cancel) is { } entered
+                var from = context.Connection.RemoteIpAddress?.ToString();
+                return await signIn.SignInAsync(Text(body, "username"), Text(body, "password"), from, cancel) is { } entered
                     ? await EnterAsync(context, entered.Token, entered.UserAccountId, StatusCodes.Status200OK, cancel)
                     : Api.Fail(StatusCodes.Status401Unauthorized, "invalid_credentials");
             }
@@ -169,6 +201,7 @@ public sealed class AccessApi(
         app.MapDelete(SessionPath, async (HttpContext context, CancellationToken cancel) =>
         {
             await sessions.CloseAsync(CallerOf(context).Token, cancel);
+            log.Info("signed out {Username}", CallerOf(context).Account.Username);
             context.Response.Cookies.Delete(CookieName, Cookie(maxAge: null));
             return Api.Ok(SignedOut);
         });
@@ -184,16 +217,20 @@ public sealed class AccessApi(
                     caller.Account.Id, caller.Session.Id, Text(body, "current_password"), Text(body, "password"), cancel);
                 return errors.Count > 0
                     ? Api.Fail(StatusCodes.Status422UnprocessableEntity, "validation", errors)
-                    : Api.Ok(SignedIn((await accounts.FindAsync(caller.Account.Id, cancel))!));
+                    : Api.Ok(await SignedInAsync((await accounts.FindAsync(caller.Account.Id, cancel))!, cancel));
             }
         });
     }
 
     private static readonly object SignedOut = new { State = "signed_out" };
 
-    private static object SignedIn(Account account) => new
+    // The company of an installation does not change in this change, so its name is read once.
+    private string? _companyName;
+
+    private async Task<object> SignedInAsync(Account account, CancellationToken cancel) => new
     {
         State = "signed_in",
+        Company = new { Name = _companyName ??= await setup.CompanyNameAsync(cancel) ?? "" },
         Account = new { account.Id, account.Username, account.Name, account.MustChangePassword },
         account.IsAdministrator,
         account.Roles,
@@ -205,7 +242,7 @@ public sealed class AccessApi(
     private async Task<IResult> EnterAsync(HttpContext context, string token, Guid accountId, int status, CancellationToken cancel)
     {
         context.Response.Cookies.Append(CookieName, token, Cookie(Sessions.TotalLimit));
-        return Api.Ok(SignedIn((await accounts.FindAsync(accountId, cancel))!), status);
+        return Api.Ok(await SignedInAsync((await accounts.FindAsync(accountId, cancel))!, cancel), status);
     }
 
     private static CookieOptions Cookie(TimeSpan? maxAge) => new()

@@ -1,0 +1,644 @@
+// SPDX-License-Identifier: LGPL-3.0-or-later
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react'
+import { api, ApiFailure, type FieldError, type NamedRole, type UserAccount, type UserChange } from './api'
+import { FormProblem, PasswordField, TextField } from './forms'
+import { describeError, type MessageKey, named, t } from './messages'
+import { NEW_USER_PATH, userPasswordPath, userPath, USERS_PATH } from './paths'
+import { Loaded } from './screens'
+import { useAccount } from './session'
+import { ScreenHeader } from './shell'
+import { useLoad } from './useLoad'
+
+type AccountState = 'inactive' | 'locked' | 'temporary' | 'active'
+
+const stateOf = (user: UserAccount): AccountState =>
+  !user.isActive ? 'inactive' : user.isLocked ? 'locked' : user.mustChangePassword ? 'temporary' : 'active'
+
+// The state that asks for attention is filled; the quietest one is only an outline.
+const TAG: Record<AccountState, string> = { locked: 'tag strong', temporary: 'tag tint', active: 'tag', inactive: 'tag muted' }
+
+function StateTag({ user }: { user: UserAccount }) {
+  const state = stateOf(user)
+  return <span className={TAG[state]}>{t(`state.${state}`)}</span>
+}
+
+const roleNames = (roles: NamedRole[]) => roles.map((role) => named('role', role.name)).join(', ')
+
+const REFUSALS: Partial<Record<string, MessageKey>> = { own_account: 'ownAccount', last_administrator: 'lastAdministrator' }
+
+/** What to say of a change the server did not make. */
+function refusalOf(error: unknown): { problem: string; fields: FieldError[] } {
+  const failure = error instanceof ApiFailure ? error : null
+  const fields = failure?.code === 'validation' ? failure.fields : []
+  const sentence = failure && REFUSALS[failure.code]
+  return { problem: t(sentence ?? (fields.length > 0 ? 'saveRejected' : 'saveFailed')), fields }
+}
+
+/**
+ * A button that opens a short list of actions. The list is placed against the window, not the
+ * table, so a table that scrolls does not cut it.
+ */
+function MoreMenu({ label, children }: { label: string; children: (close: () => void) => ReactNode }) {
+  const [place, setPlace] = useState<CSSProperties | null>(null)
+  const wrapper = useRef<HTMLSpanElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
+  const close = () => setPlace(null)
+
+  useEffect(() => {
+    if (!place) return
+    const away = (event: Event) => {
+      if (!(event.target instanceof Node) || !wrapper.current?.contains(event.target)) close()
+    }
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      close()
+      button.current?.focus()
+    }
+    document.addEventListener('pointerdown', away)
+    document.addEventListener('keydown', key)
+    window.addEventListener('scroll', close, true)
+    window.addEventListener('resize', close)
+    return () => {
+      document.removeEventListener('pointerdown', away)
+      document.removeEventListener('keydown', key)
+      window.removeEventListener('scroll', close, true)
+      window.removeEventListener('resize', close)
+    }
+  }, [place])
+
+  function toggle() {
+    if (place) return close()
+    const rect = button.current!.getBoundingClientRect()
+    const right = Math.max(8, window.innerWidth - rect.right)
+    // Near the bottom of the window the list opens upwards.
+    setPlace(window.innerHeight - rect.bottom < 200 ? { right, bottom: window.innerHeight - rect.top + 4 } : { right, top: rect.bottom + 4 })
+  }
+
+  return (
+    <span className="more" ref={wrapper}>
+      <button ref={button} type="button" aria-haspopup="true" aria-expanded={place !== null} aria-label={label} onClick={toggle}>
+        {t('more')}
+      </button>
+      {place && (
+        <div className="menu" style={place}>
+          {children(close)}
+        </div>
+      )}
+    </span>
+  )
+}
+
+/** The accounts. Creating and editing lead to other screens; the list only does what needs no form. */
+export function UsersScreen() {
+  const load = useLoad('users', api.users)
+
+  return (
+    <>
+      <ScreenHeader eyebrow={t('usersEyebrow')} title={t('users')}>
+        <a className="button primary" href={NEW_USER_PATH}>
+          {t('newUser')}
+        </a>
+      </ScreenHeader>
+      <Loaded load={load}>{(users) => <UsersTable initial={users} />}</Loaded>
+    </>
+  )
+}
+
+function UsersTable({ initial }: { initial: UserAccount[] }) {
+  const me = useAccount()
+  const [users, setUsers] = useState(initial)
+  /** The account whose deactivation is being confirmed, in its own row. */
+  const [confirming, setConfirming] = useState<string | null>(null)
+  const [problem, setProblem] = useState('')
+  const [said, setSaid] = useState('')
+  const [sending, setSending] = useState(false)
+
+  async function change(user: UserAccount, what: UserChange) {
+    if (sending) return
+    setSending(true)
+    setProblem('')
+    setSaid('')
+    try {
+      const next = await api.updateUser(user.id, what)
+      setUsers((current) => current.map((candidate) => (candidate.id === next.id ? next : candidate)))
+      setSaid(t('done'))
+    } catch (error) {
+      setProblem(refusalOf(error).problem)
+    } finally {
+      setConfirming(null)
+      setSending(false)
+    }
+  }
+
+  return (
+    <>
+      <FormProblem problem={problem} />
+      {said && <p role="status">{said}</p>}
+      <div className="panel table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">{t('username')}</th>
+              <th scope="col">{t('personName')}</th>
+              <th scope="col">{t('userRoles')}</th>
+              <th scope="col">{t('state')}</th>
+              <th scope="col">{t('actions')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {users.map((user) => (
+              <tr key={user.id}>
+                <td>
+                  <a href={userPath(user.id)}>{user.username}</a>
+                </td>
+                <td>{user.name}</td>
+                <td>{user.roles.length > 0 ? roleNames(user.roles) : <span className="muted">{t('withoutRoles')}</span>}</td>
+                <td>
+                  <StateTag user={user} />
+                </td>
+                <td className="actions">
+                  {user.id === me.account.id ? (
+                    <span className="muted">{t('yourAccount')}</span>
+                  ) : confirming === user.id ? (
+                    <div className="row-actions" role="group" aria-label={t('confirmDeactivate', { name: user.name })}>
+                      <span>{t('confirmDeactivateShort')}</span>
+                      <button type="button" className="danger" disabled={sending} onClick={() => void change(user, { is_active: false })}>
+                        {t('confirm')}
+                      </button>
+                      <button type="button" className="plain" onClick={() => setConfirming(null)}>
+                        {t('cancel')}
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="row-actions">
+                      <a className="button" href={userPath(user.id)} aria-label={t('editOf', { name: user.name })}>
+                        {t('edit')}
+                      </a>
+                      <MoreMenu label={t('moreOf', { name: user.name })}>
+                        {(close) => (
+                          <>
+                            {/* It needs a password typed: that is a form, and forms live in the screen of the account. */}
+                            <a className="button" href={userPasswordPath(user.id)}>
+                              {t('setTemporary')}
+                            </a>
+                            {user.isLocked && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  close()
+                                  void change(user, { unlock: true })
+                                }}
+                              >
+                                {t('unlock')}
+                              </button>
+                            )}
+                            {user.isActive ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  close()
+                                  setConfirming(user.id)
+                                }}
+                              >
+                                {t('deactivate')}
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  close()
+                                  void change(user, { is_active: true })
+                                }}
+                              >
+                                {t('reactivate')}
+                              </button>
+                            )}
+                          </>
+                        )}
+                      </MoreMenu>
+                    </div>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  )
+}
+
+function RoleChoices({ roles, chosen, onChange }: { roles: NamedRole[]; chosen: string[]; onChange: (ids: string[]) => void }) {
+  return (
+    <fieldset>
+      <legend>{t('userRoles')}</legend>
+      <p className="hint">{t('rolesSum')}</p>
+      {roles.map((role) => (
+        <label key={role.id} className="choice">
+          <input
+            type="checkbox"
+            name="roles"
+            checked={chosen.includes(role.id)}
+            onChange={(event) => onChange(event.target.checked ? [...chosen, role.id] : chosen.filter((id) => id !== role.id))}
+          />
+          {named('role', role.name)}
+        </label>
+      ))}
+    </fieldset>
+  )
+}
+
+const STEPS: MessageKey[] = ['step.data', 'step.roles', 'step.password', 'step.review']
+
+// Where each rejected field was asked, to take the person back to it.
+const STEP_OF: Record<string, number> = { given_name: 1, first_surname: 1, second_surname: 1, username: 1, roles: 2, password: 3 }
+
+/** A new account, asked in four steps. Nothing is created until the review is confirmed. */
+export function NewUserScreen() {
+  const roles = useLoad('assignable-roles', api.assignableRoles)
+  return (
+    <>
+      <ScreenHeader eyebrow={t('usersEyebrow')} title={t('newUser')} />
+      <Loaded load={roles}>{(assignable) => <NewUserSteps roles={assignable} />}</Loaded>
+    </>
+  )
+}
+
+function NewUserSteps({ roles }: { roles: NamedRole[] }) {
+  const [step, setStep] = useState(1)
+  const [values, setValues] = useState({ given_name: '', first_surname: '', second_surname: '', username: '', password: '' })
+  const [chosen, setChosen] = useState<string[]>([])
+  const [errors, setErrors] = useState<FieldError[]>([])
+  const [problem, setProblem] = useState('')
+  const [sending, setSending] = useState(false)
+  const [created, setCreated] = useState<UserAccount>()
+
+  const set = (field: keyof typeof values) => (value: string) => setValues((current) => ({ ...current, [field]: value }))
+  const of = (field: string) => errors.filter((error) => error.field === field)
+
+  async function create() {
+    if (sending) return
+    setSending(true)
+    setErrors([])
+    setProblem('')
+    try {
+      setCreated(await api.createUser({ ...values, roles: chosen }))
+    } catch (error) {
+      const rejected = error instanceof ApiFailure && error.code === 'validation' ? error.fields : []
+      setErrors(rejected)
+      setProblem(t(rejected.length > 0 ? 'saveRejected' : 'saveFailed'))
+      // Back to the step of the first thing the server pointed at.
+      const steps = rejected.map((e) => STEP_OF[e.field]).filter(Boolean)
+      if (steps.length > 0) setStep(Math.min(...steps))
+    } finally {
+      setSending(false)
+    }
+  }
+
+  function restart() {
+    setCreated(undefined)
+    setValues({ given_name: '', first_surname: '', second_surname: '', username: '', password: '' })
+    setChosen([])
+    setStep(1)
+  }
+
+  if (created) {
+    return (
+      <div className="panel">
+        <div className="panel-body">
+          <h2>{t('accountCreated')}</h2>
+          <p role="status">{t('accountCreatedLead', { name: created.name, username: created.username })}</p>
+          <div className="form-actions">
+            <a className="button primary" href={USERS_PATH}>
+              {t('backToList')}
+            </a>
+            <button type="button" onClick={restart}>
+              {t('createAnother')}
+            </button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  const chosenNames = roles.filter((role) => chosen.includes(role.id))
+
+  return (
+    <form
+      className="form"
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (step < 4) setStep(step + 1)
+        else void create()
+      }}
+    >
+      <ol className="steps" aria-label={t('steps')}>
+        {STEPS.map((key, index) => (
+          <li key={key} className={index + 1 < step ? 'done' : undefined} aria-current={index + 1 === step ? 'step' : undefined}>
+            <span className="number">{index + 1}</span>
+            {t(key)}
+          </li>
+        ))}
+      </ol>
+      <p className="lead">{t('stepOf', { n: step, total: STEPS.length })}</p>
+      <FormProblem problem={problem}>
+        {of('roles').map((error) => (
+          <p key={error.code}>{describeError(error)}</p>
+        ))}
+      </FormProblem>
+
+      {step === 1 && (
+        <>
+          <TextField
+            name="given_name"
+            label={t('personName')}
+            value={values.given_name}
+            onChange={set('given_name')}
+            errors={of('given_name')}
+            autoComplete="off"
+          />
+          <TextField
+            name="first_surname"
+            label={t('firstSurname')}
+            value={values.first_surname}
+            onChange={set('first_surname')}
+            errors={of('first_surname')}
+            autoComplete="off"
+          />
+          <TextField
+            name="second_surname"
+            label={t('secondSurname')}
+            value={values.second_surname}
+            onChange={set('second_surname')}
+            errors={of('second_surname')}
+            autoComplete="off"
+            optional
+          />
+          <TextField
+            name="username"
+            label={t('username')}
+            value={values.username}
+            onChange={set('username')}
+            errors={of('username')}
+            hint={t('usernameRule')}
+            autoComplete="off"
+          />
+        </>
+      )}
+
+      {step === 2 && (
+        <>
+          <RoleChoices roles={roles} chosen={chosen} onChange={setChosen} />
+          <p className="hint">{t('mayHaveNoRoles')}</p>
+        </>
+      )}
+
+      {step === 3 && (
+        <>
+          {/* Typed once and in sight: it has to be dictated to the person. */}
+          <PasswordField
+            name="password"
+            label={t('temporaryPasswordLabel')}
+            value={values.password}
+            onChange={set('password')}
+            errors={of('password')}
+            visible
+            autoComplete="off"
+          />
+          <p className="hint">{t('temporaryNote')}</p>
+        </>
+      )}
+
+      {step === 4 && (
+        <dl className="record panel">
+          <div>
+            <dt>{t('personName')}</dt>
+            <dd>{[values.given_name, values.first_surname, values.second_surname].map((part) => part.trim()).filter(Boolean).join(' ')}</dd>
+          </div>
+          <div>
+            <dt>{t('username')}</dt>
+            <dd>{values.username}</dd>
+          </div>
+          <div>
+            <dt>{t('userRoles')}</dt>
+            <dd>{chosenNames.length > 0 ? roleNames(chosenNames) : t('withoutRoles')}</dd>
+          </div>
+          <div>
+            <dt>{t('temporaryPasswordLabel')}</dt>
+            <dd>{values.password}</dd>
+          </div>
+        </dl>
+      )}
+
+      <div className="form-actions">
+        {step > 1 && (
+          <button type="button" onClick={() => setStep(step - 1)}>
+            {t('previous')}
+          </button>
+        )}
+        <button type="submit" className="primary" disabled={sending}>
+          {step < 4 ? t('next') : t(sending ? 'creatingAccount' : 'createAccount')}
+        </button>
+        <a className="button plain" href={USERS_PATH}>
+          {t('cancel')}
+        </a>
+      </div>
+    </form>
+  )
+}
+
+/** One account: its roles and what can be done to its access. Never the own account. */
+export function UserScreen({ id, action }: { id: string; action?: string }) {
+  const load = useLoad(`user/${id}`, () => Promise.all([api.users(), api.assignableRoles()]))
+  return (
+    <Loaded load={load}>
+      {([users, roles]) => {
+        const user = users.find((candidate) => candidate.id === id)
+        return user ? <UserDetail key={user.id} initial={user} roles={roles} action={action} /> : <p role="alert">{t('notFound')}</p>
+      }}
+    </Loaded>
+  )
+}
+
+function UserDetail({ initial, roles, action }: { initial: UserAccount; roles: NamedRole[]; action?: string }) {
+  const me = useAccount()
+  const [user, setUser] = useState(initial)
+  const [chosen, setChosen] = useState(() => initial.roles.map((role) => role.id))
+  const [asking, setAsking] = useState<'deactivate' | 'password' | null>(action === 'password' ? 'password' : null)
+  const [temporary, setTemporary] = useState('')
+  const [errors, setErrors] = useState<FieldError[]>([])
+  const [problem, setProblem] = useState('')
+  const [said, setSaid] = useState('')
+  const [sending, setSending] = useState(false)
+
+  const isOwn = user.id === me.account.id
+
+  async function change(what: UserChange) {
+    if (sending) return
+    setSending(true)
+    setErrors([])
+    setProblem('')
+    setSaid('')
+    try {
+      const next = await api.updateUser(user.id, what)
+      setUser(next)
+      setChosen(next.roles.map((role) => role.id))
+      setAsking(null)
+      setTemporary('')
+      setSaid(t('done'))
+    } catch (error) {
+      const refusal = refusalOf(error)
+      setErrors(refusal.fields)
+      setProblem(refusal.problem)
+    } finally {
+      setSending(false)
+    }
+  }
+
+  return (
+    <>
+      <ScreenHeader eyebrow={t('usersEyebrow')} title={user.name}>
+        <a className="button" href={USERS_PATH}>
+          {t('backToList')}
+        </a>
+      </ScreenHeader>
+
+      <dl className="record panel">
+        <div>
+          <dt>{t('username')}</dt>
+          <dd>{user.username}</dd>
+        </div>
+        <div>
+          <dt>{t('personName')}</dt>
+          <dd>{user.name}</dd>
+        </div>
+        <div>
+          <dt>{t('state')}</dt>
+          <dd>
+            <StateTag user={user} />
+          </dd>
+        </div>
+      </dl>
+
+      <FormProblem problem={problem}>
+        {errors
+          .filter((error) => error.field === 'roles')
+          .map((error) => (
+            <p key={error.code}>{describeError(error)}</p>
+          ))}
+      </FormProblem>
+      {said && <p role="status">{said}</p>}
+
+      {isOwn ? (
+        <p className="notice">{t('ownAccount')}</p>
+      ) : (
+        <>
+          <form
+            className="form"
+            onSubmit={(event) => {
+              event.preventDefault()
+              void change({ roles: chosen })
+            }}
+          >
+            <RoleChoices roles={roles} chosen={chosen} onChange={setChosen} />
+            <div className="form-actions">
+              <button type="submit" className="primary" disabled={sending}>
+                {t('saveRoles')}
+              </button>
+            </div>
+          </form>
+
+          <section className="panel" aria-labelledby="access-title">
+            <h2 id="access-title">{t('access')}</h2>
+
+            {user.isLocked && (
+              <div className="action-row">
+                <div>
+                  <strong>{t('unlock')}</strong>
+                  <p className="hint">{t('unlockEffect')}</p>
+                </div>
+                <button type="button" disabled={sending} onClick={() => void change({ unlock: true })}>
+                  {t('unlock')}
+                </button>
+              </div>
+            )}
+
+            <div className="action-row">
+              <div>
+                <strong>{t('setTemporary')}</strong>
+                <p className="hint">{t('setTemporaryEffect')}</p>
+              </div>
+              {asking === 'password' ? (
+                <form
+                  className="form"
+                  style={{ flex: '1 1 100%' }}
+                  onSubmit={(event) => {
+                    event.preventDefault()
+                    void change({ password: temporary })
+                  }}
+                >
+                  <PasswordField
+                    name="password"
+                    label={t('temporaryPasswordLabel')}
+                    value={temporary}
+                    onChange={setTemporary}
+                    errors={errors.filter((error) => error.field === 'password')}
+                    visible
+                    autoComplete="off"
+                  />
+                  <div className="form-actions">
+                    <button type="submit" className="primary" disabled={sending}>
+                      {t('setTemporary')}
+                    </button>
+                    <button type="button" className="plain" onClick={() => setAsking(null)}>
+                      {t('cancel')}
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <button type="button" onClick={() => setAsking('password')}>
+                  {t('setTemporary')}
+                </button>
+              )}
+            </div>
+
+            {user.isActive ? (
+              <div className="action-row">
+                <div>
+                  <strong>{t('deactivate')}</strong>
+                  <p className="hint">{t('deactivateEffect')}</p>
+                </div>
+                {asking === 'deactivate' ? (
+                  <div className="form-actions" role="group" aria-label={t('confirmDeactivate', { name: user.name })}>
+                    <span>{t('confirmDeactivate', { name: user.name })}</span>
+                    <button type="button" className="danger" disabled={sending} onClick={() => void change({ is_active: false })}>
+                      {t('confirm')}
+                    </button>
+                    <button type="button" className="plain" onClick={() => setAsking(null)}>
+                      {t('cancel')}
+                    </button>
+                  </div>
+                ) : (
+                  <button type="button" className="danger" onClick={() => setAsking('deactivate')}>
+                    {t('deactivate')}
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="action-row">
+                <div>
+                  <strong>{t('reactivate')}</strong>
+                  <p className="hint">{t('reactivateEffect')}</p>
+                </div>
+                <button type="button" disabled={sending} onClick={() => void change({ is_active: true })}>
+                  {t('reactivate')}
+                </button>
+              </div>
+            )}
+          </section>
+        </>
+      )}
+    </>
+  )
+}

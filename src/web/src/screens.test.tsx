@@ -3,13 +3,12 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test } from 'vitest'
 import App from './App'
-import { ok, record, rejected, request, serve } from './test-helpers'
+import { frame, ok, record, rejected, request, serve } from './test-helpers'
 
-const META = 'GET /api/meta'
 const DESCRIPTION = 'GET /api/meta/sample.request'
 const LIST = 'GET /api/docs/sample.request'
 const CREATE = 'POST /api/docs/sample.request'
-const base = { [META]: ok([{ key: request.key, label: request.label }]), [DESCRIPTION]: ok(request) }
+const base = { ...frame(), [DESCRIPTION]: ok(request) }
 
 function open(hash: string) {
   window.location.hash = hash
@@ -20,7 +19,8 @@ test('the list shows the records in the order received, with the columns of the 
   serve({ ...base, [LIST]: ok([record('2', 'Newest', 'two'), record('1', 'Oldest')]) })
   open('#/sample.request')
 
-  expect(screen.getByRole('status')).toHaveTextContent('Cargando')
+  // An answer that comes quickly shows nothing of loading: nothing blinks.
+  expect(screen.queryByRole('status')).not.toBeInTheDocument()
   const rows = await screen.findAllByRole('row')
 
   expect(within(rows[0]).getAllByRole('columnheader').map((th) => th.textContent)).toEqual(['Subject', 'Kind', 'Created'])

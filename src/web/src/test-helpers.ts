@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 import { vi } from 'vitest'
-import type { DocumentDescription, DocumentRecord, FieldDescription } from './api'
+import type { DocumentDescription, DocumentRecord, FieldDescription, Grant, PackageSummary, SignedIn } from './api'
 
 const field = (name: string, label: string, type: FieldDescription['type'], rest: Partial<FieldDescription> = {}): FieldDescription => ({
   name, label, type, required: false, readOnly: false, maxLength: null, options: null, default: null, inList: true, ...rest,
@@ -10,6 +10,7 @@ const field = (name: string, label: string, type: FieldDescription['type'], rest
 export const request: DocumentDescription = {
   key: 'sample.request',
   label: 'Request',
+  package: 'sample',
   fields: [
     field('subject', 'Subject', 'text', { required: true, maxLength: 50 }),
     field('notes', 'Notes', 'long_text', { inList: false }),
@@ -24,6 +25,32 @@ export const request: DocumentDescription = {
 
 export const record = (id: string, subject: string, kind = 'one'): DocumentRecord => ({
   id, subject, notes: null, kind, created_at: '2026-11-27T15:30:00Z',
+})
+
+export const sampleModule: PackageSummary = { name: 'sample', version: '1.0.0', label: 'Sample module', hasLogo: false }
+
+/** Permissions as "key" or "key:own". */
+export const grants = (...keys: string[]): Grant[] =>
+  keys.map((key) => (key.endsWith(':own') ? { key: key.slice(0, -4), scope: 'own' } : { key, scope: 'all' }))
+
+export const everything = grants('sample.request.read', 'sample.request.create', 'core.users', 'core.roles', 'core.access_settings')
+
+/** A signed-in account as the server describes it; an administrator unless told otherwise. */
+export const account = (over: Partial<SignedIn> = {}): SignedIn => ({
+  state: 'signed_in',
+  company: { name: 'Acme' },
+  account: { id: 'me', username: 'admin', name: 'Ana Admin', mustChangePassword: false },
+  isAdministrator: true,
+  roles: [{ id: 'r-admin', name: 'core.administrator' }],
+  permissions: everything,
+  ...over,
+})
+
+/** What the frame of the application asks for before any screen: the session, the documents and the packages. */
+export const frame = (state: unknown = account(), modules: PackageSummary[] = [sampleModule]) => ({
+  'GET /api/session': ok(state),
+  'GET /api/meta': ok([{ key: request.key, label: request.label, package: request.package }]),
+  'GET /api/packages': ok(modules),
 })
 
 export const ok = (data: unknown) => ({ ok: true, data, error: null })

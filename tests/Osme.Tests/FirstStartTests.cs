@@ -14,7 +14,7 @@ public class FirstStartTests
 
     private static object Form(string? code = null, string password = OsmeApp.Password) => new
     {
-        company_name = "Acme", name = "Ana Admin", username = "admin", password, code,
+        company_name = "Acme", given_name = "Ana", first_surname = "Admin", username = "admin", password, code,
     };
 
     private static string? CodeOf((HttpStatusCode Status, JsonElement Body) response) =>
@@ -275,7 +275,7 @@ public class FirstStartTests
 
         var response = await ApiTests.Send(app.Browser(from), HttpMethod.Post, Setup, new
         {
-            company_name = "Other", name = "Someone Else", username = "other", password = OsmeApp.Password, code,
+            company_name = "Other", given_name = "Someone", first_surname = "Else", username = "other", password = OsmeApp.Password, code,
         });
 
         Assert.Equal(HttpStatusCode.Conflict, response.Status);

@@ -1,0 +1,306 @@
+// SPDX-License-Identifier: LGPL-3.0-or-later
+import { useState } from 'react'
+import { api, ApiFailure, type FieldError, type Grant, type PermissionCatalog, type Role } from './api'
+import { FormProblem, TextField } from './forms'
+import { describeError, type MessageKey, named, t } from './messages'
+import { NEW_ROLE_PATH, rolePath, ROLES_PATH } from './paths'
+import { Loaded } from './screens'
+import { ScreenHeader } from './shell'
+import { useLoad } from './useLoad'
+
+const USERS_VIEW = 'core.users'
+
+const originOf = (role: Role): MessageKey => (role.isSystem ? 'origin.system' : role.origin ? 'origin.factory' : 'origin.own')
+
+/** What a role grants, in one line, worded from the catalog the server delivers. */
+function summaryOf(role: Role, catalog: PermissionCatalog): string {
+  if (role.isSystem) return t('grantsEverything')
+  const scope = (key: string) => role.permissions.find((permission) => permission.key === key)?.scope
+  const parts: string[] = []
+  for (const document of catalog.packages.flatMap((module) => module.documents)) {
+    const see = scope(document.read)
+    if (!see) continue
+    const actions = [`${t('see')}: ${t(see === 'all' ? 'see.all' : 'see.own')}`]
+    if (scope(document.create)) actions.push(t('createPermission'))
+    parts.push(`${document.label} (${actions.join(', ')})`)
+  }
+  for (const view of catalog.core) if (scope(view)) parts.push(named('view', view))
+  return parts.length > 0 ? parts.join(' · ') : t('grantsNothing')
+}
+
+/** The roles. Creating and opening one lead to another screen. */
+export function RolesScreen() {
+  const load = useLoad('roles', () => Promise.all([api.roles(), api.permissions()]))
+
+  return (
+    <>
+      <ScreenHeader eyebrow={t('rolesEyebrow')} title={t('roles')}>
+        <a className="button primary" href={NEW_ROLE_PATH}>
+          {t('newRole')}
+        </a>
+      </ScreenHeader>
+      <Loaded load={load}>
+        {([roles, catalog]) => (
+          <div className="panel table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">{t('roleName')}</th>
+                  <th scope="col">{t('origin')}</th>
+                  <th scope="col">{t('state')}</th>
+                  <th scope="col">{t('grants')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {roles.map((role) => (
+                  <tr key={role.id}>
+                    <td>
+                      <a href={rolePath(role.id)}>{named('role', role.name)}</a>
+                    </td>
+                    <td>{t(originOf(role))}</td>
+                    <td>
+                      <span className={role.isActive ? 'tag' : 'tag muted'}>{t(role.isActive ? 'roleState.active' : 'roleState.inactive')}</span>
+                    </td>
+                    <td className="muted">{summaryOf(role, catalog)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Loaded>
+    </>
+  )
+}
+
+/** One role, or a new one when there is no id: its name and what it grants. */
+export function RoleScreen({ id }: { id: string | null }) {
+  const load = useLoad(`role/${id ?? 'new'}`, () => Promise.all([api.roles(), api.permissions()]))
+  return (
+    <Loaded load={load}>
+      {([roles, catalog]) => {
+        const role = id === null ? null : roles.find((candidate) => candidate.id === id)
+        if (role === undefined) return <p role="alert">{t('notFound')}</p>
+        return <RoleForm key={role?.id ?? 'new'} initial={role} catalog={catalog} />
+      }}
+    </Loaded>
+  )
+}
+
+type See = 'none' | 'own' | 'all'
+
+function RoleForm({ initial, catalog }: { initial: Role | null; catalog: PermissionCatalog }) {
+  const [role, setRole] = useState(initial)
+  const [name, setName] = useState(initial?.name ?? '')
+  const [granted, setGranted] = useState<Grant[]>(initial?.permissions ?? [])
+  const [errors, setErrors] = useState<FieldError[]>([])
+  const [problem, setProblem] = useState('')
+  const [said, setSaid] = useState('')
+  const [sending, setSending] = useState(false)
+  const [asking, setAsking] = useState(false)
+
+  const scopeOf = (key: string) => granted.find((permission) => permission.key === key)?.scope
+  const without = (keys: string[]) => granted.filter((permission) => !keys.includes(permission.key))
+
+  function setSee(read: string, create: string, see: See) {
+    // Without seeing there is no creating: taking the first away takes the second.
+    if (see === 'none') setGranted(without([read, create]))
+    else setGranted([...without([read]), { key: read, scope: see }])
+  }
+
+  function setCreate(read: string, create: string, on: boolean) {
+    if (!on) return setGranted(without([create]))
+    // Creating requires seeing, at least one's own records: marking it marks that too.
+    const seeing: Grant[] = scopeOf(read) ? [] : [{ key: read, scope: 'own' }]
+    setGranted([...without([create]), ...seeing, { key: create, scope: 'all' }])
+  }
+
+  const setView = (view: string, on: boolean) => setGranted(on ? [...without([view]), { key: view, scope: 'all' }] : without([view]))
+
+  async function send(action: () => Promise<Role>, after?: (saved: Role) => void) {
+    if (sending) return
+    setSending(true)
+    setErrors([])
+    setProblem('')
+    setSaid('')
+    try {
+      const saved = await action()
+      setRole(saved)
+      setName(saved.name)
+      setGranted(saved.permissions)
+      setAsking(false)
+      setSaid(t('done'))
+      after?.(saved)
+    } catch (error) {
+      const failure = error instanceof ApiFailure ? error : null
+      const rejected = failure?.code === 'validation' ? failure.fields : []
+      setErrors(rejected)
+      setProblem(t(failure?.code === 'system_role' ? 'systemRole' : rejected.length > 0 ? 'saveRejected' : 'saveFailed'))
+    } finally {
+      setSending(false)
+    }
+  }
+
+  const save = () =>
+    role
+      ? send(() => api.updateRole(role.id, { name, permissions: granted }))
+      : send(
+          () => api.createRole(name, granted),
+          (saved) => (window.location.hash = rolePath(saved.id)),
+        )
+
+  const title = role ? named('role', role.name) : t('newRole')
+  const back = (
+    <a className="button" href={ROLES_PATH}>
+      {t('backToList')}
+    </a>
+  )
+
+  if (role?.isSystem) {
+    return (
+      <>
+        <ScreenHeader eyebrow={t('rolesEyebrow')} title={title}>
+          {back}
+        </ScreenHeader>
+        <p className="notice">{t('systemRole')}</p>
+      </>
+    )
+  }
+
+  return (
+    <>
+      <ScreenHeader eyebrow={t('rolesEyebrow')} title={title}>
+        {back}
+      </ScreenHeader>
+      <form
+        className="form"
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault()
+          void save()
+        }}
+      >
+        <FormProblem problem={problem}>
+          {errors
+            .filter((error) => error.field === 'permissions')
+            .map((error) => (
+              <p key={error.code}>{describeError(error)}</p>
+            ))}
+        </FormProblem>
+        {said && <p role="status">{said}</p>}
+
+        <TextField
+          name="name"
+          label={t('roleName')}
+          value={name}
+          onChange={setName}
+          errors={errors.filter((error) => error.field === 'name')}
+          maxLength={100}
+          autoComplete="off"
+        />
+
+        {/* Drawn from the catalog of the server: a new document shows up here without touching the interface. */}
+        {catalog.packages.map((module) => (
+          <section key={module.name} className="panel" aria-label={module.label}>
+            <h2>{module.label}</h2>
+            {module.documents.map((document) => {
+              const see: See = scopeOf(document.read) ?? 'none'
+              return (
+                <div key={document.key} className="panel-body">
+                  <fieldset>
+                    <legend>
+                      {document.label}: {t('see')}
+                    </legend>
+                    {(['none', 'own', 'all'] as const).map((option) => (
+                      <label key={option} className="choice">
+                        <input
+                          type="radio"
+                          name={`see-${document.key}`}
+                          checked={see === option}
+                          onChange={() => setSee(document.read, document.create, option)}
+                        />
+                        {t(`see.${option}`)}
+                      </label>
+                    ))}
+                  </fieldset>
+                  <label className="choice">
+                    <input
+                      type="checkbox"
+                      checked={scopeOf(document.create) !== undefined}
+                      onChange={(event) => setCreate(document.read, document.create, event.target.checked)}
+                    />
+                    <span>
+                      {document.label}: {t('createPermission')}
+                      <span className="hint">{t('createNeedsSee')}</span>
+                    </span>
+                  </label>
+                </div>
+              )
+            })}
+          </section>
+        ))}
+
+        <section className="panel" aria-label={t('coreGroup')}>
+          <h2>{t('coreGroup')}</h2>
+          <div className="panel-body">
+            {catalog.core.map((view) => (
+              <label key={view} className="choice">
+                <input type="checkbox" checked={scopeOf(view) !== undefined} onChange={(event) => setView(view, event.target.checked)} />
+                <span>
+                  {named('view', view)}
+                  {view === USERS_VIEW && <span className="hint">{t('usersViewWarning')}</span>}
+                </span>
+              </label>
+            ))}
+          </div>
+        </section>
+
+        <div className="form-actions">
+          <button type="submit" className="primary" disabled={sending}>
+            {t(sending ? 'saving' : 'save')}
+          </button>
+          <a className="button plain" href={ROLES_PATH}>
+            {t('cancel')}
+          </a>
+        </div>
+      </form>
+
+      {role && (
+        <section className="panel" aria-label={t('state')}>
+          {role.isActive ? (
+            <div className="action-row">
+              <div>
+                <strong>{t('deactivateRole')}</strong>
+                <p className="hint">{t('deactivateRoleEffect')}</p>
+              </div>
+              {asking ? (
+                <div className="form-actions">
+                  <button type="button" className="danger" disabled={sending} onClick={() => void send(() => api.updateRole(role.id, { is_active: false }))}>
+                    {t('confirm')}
+                  </button>
+                  <button type="button" className="plain" onClick={() => setAsking(false)}>
+                    {t('cancel')}
+                  </button>
+                </div>
+              ) : (
+                <button type="button" className="danger" onClick={() => setAsking(true)}>
+                  {t('deactivateRole')}
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="action-row">
+              <div>
+                <strong>{t('reactivateRole')}</strong>
+                <p className="hint">{t('reactivateRoleEffect')}</p>
+              </div>
+              <button type="button" disabled={sending} onClick={() => void send(() => api.updateRole(role.id, { is_active: true }))}>
+                {t('reactivateRole')}
+              </button>
+            </div>
+          )}
+        </section>
+      )}
+    </>
+  )
+}

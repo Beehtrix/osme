@@ -39,18 +39,25 @@ public sealed class InitialSetup(NpgsqlDataSource dataSource, TimeProvider clock
         return await command.ExecuteScalarAsync(cancel) as Guid?;
     }
 
+    /// <summary>The name of the company of the installation, or null while the setup has not been done.</summary>
+    public async Task<string?> CompanyNameAsync(CancellationToken cancel = default)
+    {
+        await using var command = dataSource.CreateCommand("SELECT name FROM core.company ORDER BY created_at, id LIMIT 1");
+        return await command.ExecuteScalarAsync(cancel) as string;
+    }
+
     public async Task<SetupResult> RunAsync(
-        string companyName, string name, string username, string password, CancellationToken cancel = default)
+        string companyName, PersonName name, string username, string password, CancellationToken cancel = default)
     {
         // Checked before the data: an installation that is already set up says so and nothing else.
         if (await IsDoneAsync(cancel)) return new SetupResult(SetupStatus.AlreadyDone, Guid.Empty, []);
 
         companyName = companyName.Trim();
-        name = name.Trim();
+        name = name.Normalized();
 
         var errors = new List<FieldError>();
         CheckName(errors, "company_name", companyName, CompanyNameMaxLength);
-        CheckName(errors, "name", name, PersonNameMaxLength);
+        name.Check(errors, PersonNameMaxLength);
         errors.AddRange(UsernameRules.Check(username).Select(code => new FieldError("username", code)));
         errors.AddRange(PasswordRules.Check(password).Select(code => new FieldError("password", code)));
         if (errors.Count > 0) return new SetupResult(SetupStatus.Invalid, Guid.Empty, errors);
@@ -75,13 +82,16 @@ public sealed class InitialSetup(NpgsqlDataSource dataSource, TimeProvider clock
 
         // The account and the company name this same administrator as their author.
         await using (var account = new NpgsqlCommand("""
-            INSERT INTO core.user_account (id, username, display_name, password_hash, created_at, created_by, updated_at, updated_by)
-            VALUES ($1, $2, $3, $4, $5, $1, $5, $1)
+            INSERT INTO core.user_account
+                (id, username, given_name, first_surname, second_surname, password_hash, created_at, created_by, updated_at, updated_by)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $1, $7, $1)
             """, connection, transaction))
         {
             account.Parameters.AddWithValue(accountId);
             account.Parameters.AddWithValue(UsernameRules.Normalize(username));
-            account.Parameters.AddWithValue(name);
+            account.Parameters.AddWithValue(name.GivenName);
+            account.Parameters.AddWithValue(name.FirstSurname);
+            account.Parameters.AddWithValue((object?)name.SecondSurname ?? DBNull.Value);
             account.Parameters.AddWithValue(hash);
             account.Parameters.AddWithValue(now);
             await account.ExecuteNonQueryAsync(cancel);

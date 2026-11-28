@@ -18,7 +18,8 @@ public sealed record Account(
 }
 
 /// <summary>Accounts (core.user_account) and what their owner can do with their own.</summary>
-public sealed class Accounts(NpgsqlDataSource dataSource, Sessions sessions, PermissionCatalog catalog, TimeProvider clock)
+public sealed class Accounts(
+    NpgsqlDataSource dataSource, Sessions sessions, PermissionCatalog catalog, TimeProvider clock, AccessLog? log = null)
 {
     /// <summary>
     /// The account with its active roles and what they add up to, or null when it does not exist.
@@ -29,7 +30,7 @@ public sealed class Accounts(NpgsqlDataSource dataSource, Sessions sessions, Per
         string username, name;
         bool isActive, mustChangePassword;
         await using (var find = dataSource.CreateCommand(
-            "SELECT username, display_name, is_active, must_change_password FROM core.user_account WHERE id = $1"))
+            "SELECT username, concat_ws(' ', given_name, first_surname, second_surname), is_active, must_change_password FROM core.user_account WHERE id = $1"))
         {
             find.Parameters.AddWithValue(id);
             await using var reader = await find.ExecuteReaderAsync(cancel);
@@ -96,6 +97,7 @@ public sealed class Accounts(NpgsqlDataSource dataSource, Sessions sessions, Per
     {
         var now = clock.GetUtcNow();
         var errors = new List<FieldError>();
+        string username;
 
         await using (var connection = await dataSource.OpenConnectionAsync(cancel))
         await using (var transaction = await connection.BeginTransactionAsync(cancel))
@@ -104,7 +106,7 @@ public sealed class Accounts(NpgsqlDataSource dataSource, Sessions sessions, Per
             int failedAttempts;
             DateTimeOffset? lockedUntil;
             await using (var find = new NpgsqlCommand(
-                "SELECT password_hash, failed_attempts, locked_until FROM core.user_account WHERE id = $1 FOR UPDATE",
+                "SELECT password_hash, failed_attempts, locked_until, username FROM core.user_account WHERE id = $1 FOR UPDATE",
                 connection, transaction))
             {
                 find.Parameters.AddWithValue(accountId);
@@ -113,6 +115,7 @@ public sealed class Accounts(NpgsqlDataSource dataSource, Sessions sessions, Per
                 hash = reader.GetString(0);
                 failedAttempts = reader.GetInt32(1);
                 lockedUntil = reader.IsDBNull(2) ? null : reader.GetFieldValue<DateTimeOffset>(2);
+                username = reader.GetString(3);
             }
 
             // A wrong current password counts as a failed attempt, in the same count as signing in;
@@ -125,9 +128,11 @@ public sealed class Accounts(NpgsqlDataSource dataSource, Sessions sessions, Per
             }
             else
             {
-                isRight = await SignIn.VerifyCountingAsync(
+                (isRight, var locked) = await SignIn.VerifyCountingAsync(
                     connection, transaction, accountId, hash, failedAttempts, lockedUntil, currentPassword, now, cancel);
+                if (locked) log?.Warn("account {Username} locked for {Minutes} minutes", username, (int)SignIn.LockTime.TotalMinutes);
             }
+            if (!isRight) log?.Warn("{Username} gave a wrong current password when changing it", username);
 
             if (!isRight) errors.Add(new FieldError("current_password", "wrong_password"));
             errors.AddRange(PasswordRules.Check(password).Select(code => new FieldError("password", code)));
@@ -151,7 +156,11 @@ public sealed class Accounts(NpgsqlDataSource dataSource, Sessions sessions, Per
             await transaction.CommitAsync(cancel);
         }
 
-        if (errors.Count == 0) await sessions.CloseAllAsync(accountId, except: sessionId, cancel);
+        if (errors.Count == 0)
+        {
+            await sessions.CloseAllAsync(accountId, except: sessionId, cancel);
+            log?.Info("{Username} changed their password", username);
+        }
         return errors;
     }
 }

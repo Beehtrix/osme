@@ -25,3 +25,6 @@ Una decisión por archivo: qué se decidió, por qué y qué se descartó. Los n
 | 0019 | [Convenciones de base de datos](0019-convenciones-de-base-de-datos.md) |
 | 0020 | [Roles editables y creables por el cliente](0020-roles-editables.md) |
 | 0021 | [Acceso: contraseñas, sesiones y conexión cifrada](0021-acceso.md) |
+| 0022 | [Lenguaje visual de la interfaz: "Institucional" con navegación lateral](0022-lenguaje-visual.md) |
+| 0023 | [Esquinas redondeadas en la interfaz](0023-esquinas-redondeadas.md) |
+| 0024 | [La interfaz aprovecha el ancho de la pantalla](0024-aprovechar-el-ancho.md) |

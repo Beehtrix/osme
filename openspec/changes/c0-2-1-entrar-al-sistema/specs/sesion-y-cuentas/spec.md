@@ -90,6 +90,40 @@ Cuando no esté permitido, entrar en un equipo SHALL terminar las demás sesione
 - **THEN** la petición se rechaza
 - **AND** el ajuste queda como estaba
 
+### Requirement: La lista de usuarios ofrece las acciones de cada cuenta
+La interfaz SHALL ofrecer en cada renglón de la lista de usuarios, salvo en el de la cuenta propia, editar la cuenta y un menú con poner contraseña temporal, desbloquear cuando la cuenta está bloqueada, y desactivar o reactivar según su estado. Desbloquear y reactivar SHALL actuar desde la lista; desactivar SHALL pedir confirmación en el mismo renglón; editar y poner contraseña temporal SHALL llevar a la pantalla de la cuenta. La lista NO SHALL mostrar ningún formulario.
+
+#### Scenario: Desactivar desde la lista
+- **WHEN** elige desactivar una cuenta en el menú de su renglón y confirma
+- **THEN** la cuenta queda inactiva y el renglón lo muestra, sin salir de la lista
+
+#### Scenario: Cancelar la confirmación
+- **WHEN** elige desactivar y cancela
+- **THEN** la cuenta no cambia
+
+#### Scenario: Contraseña temporal desde la lista
+- **WHEN** elige poner contraseña temporal en el menú de un renglón
+- **THEN** ve la pantalla de esa cuenta con el campo de contraseña temporal abierto
+
+#### Scenario: Cuenta propia
+- **WHEN** mira el renglón de su propia cuenta
+- **THEN** no hay acciones, solo la leyenda de que es su cuenta
+
+### Requirement: La contraseña se evalúa mientras se escribe
+La interfaz SHALL marcar cada regla de contraseña como cumplida en cuanto lo escrito la cumple, sin enviar nada al servidor, y SHALL señalar una regla como incumplida solo si el servidor la rechazó al guardar y hasta que lo escrito la cumpla. Donde la contraseña se escribe dos veces, SHALL decir si la repetición coincide en cuanto ese campo tiene algo. La interfaz y el servidor SHALL juzgar igual una misma contraseña, y el servidor SHALL decidir al guardar.
+
+#### Scenario: Regla que se cumple al escribir
+- **WHEN** escribe una contraseña y agrega un número
+- **THEN** la regla del número queda marcada como cumplida sin haber guardado
+
+#### Scenario: Regla rechazada que se corrige
+- **WHEN** el servidor rechazó la contraseña por no tener mayúscula y escribe una mayúscula
+- **THEN** la regla de la mayúscula deja de estar señalada y queda como cumplida
+
+#### Scenario: Repetición que no coincide
+- **WHEN** escribe en "repetir contraseña" algo distinto de la contraseña
+- **THEN** el campo dice que no coincide, sin haber guardado
+
 ### Requirement: Las contraseñas cumplen reglas mínimas y no se pueden leer
 
 El sistema SHALL aceptar como contraseña solo un texto de entre 8 y 128 caracteres que tenga al menos una mayúscula, una minúscula, un número y un símbolo, y SHALL rechazar las demás diciendo qué regla falló.
@@ -110,9 +144,9 @@ El sistema NO SHALL guardar la contraseña de forma que pueda recuperarse, y NO 
 
 ### Requirement: Quien tiene la vista Usuarios crea cuentas y les asigna roles
 
-El sistema SHALL permitir, a quien tiene la vista Usuarios, crear una cuenta con nombre, usuario, contraseña temporal y roles, consultar la lista de cuentas y cambiar los roles de otra cuenta. Una cuenta NO SHALL tener más datos que esos.
+El sistema SHALL permitir, a quien tiene la vista Usuarios, crear una cuenta con nombre, apellido paterno, apellido materno, usuario, contraseña temporal y roles, consultar la lista de cuentas y cambiar los roles de otra cuenta. Una cuenta NO SHALL tener más datos que esos.
 
-El nombre de la persona SHALL tener como máximo 100 caracteres.
+El nombre de la persona SHALL guardarse en tres partes: nombre, apellido paterno y apellido materno. El nombre y el apellido paterno SHALL ser obligatorios y el apellido materno opcional. Cada parte SHALL tener como máximo 100 caracteres. Donde se muestra el nombre completo, SHALL ir en el orden nombre, apellido paterno, apellido materno.
 
 El usuario SHALL tener entre 3 y 50 caracteres, solo letras sin acento, números, punto, guion y guion bajo, y SHALL guardarse en minúsculas.
 
@@ -164,6 +198,41 @@ El sistema NO SHALL permitir a quien no tiene la vista Usuarios crear, consultar
 - **WHEN** se pide la lista de cuentas sin sesión iniciada
 - **THEN** la petición se rechaza por falta de sesión
 - **AND** no recibe ningún dato
+
+### Requirement: La cuenta se da de alta por pasos
+
+La interfaz SHALL pedir los datos de una cuenta nueva en cuatro pasos, en este orden: datos (nombre, apellido paterno, apellido materno y usuario), roles, contraseña temporal y revisión. La interfaz SHALL mostrar en qué paso se está y cuáles ya se hicieron, y SHALL permitir volver a un paso anterior sin perder lo escrito.
+
+La cuenta NO SHALL crearse antes de confirmar en el paso de revisión.
+
+La contraseña temporal SHALL escribirse una sola vez, en un campo que la muestra.
+
+#### Scenario: Recorrer los pasos y crear
+- **WHEN** alguien con la vista Usuarios llena los tres primeros pasos y confirma en la revisión
+- **THEN** la cuenta queda creada con esos datos y esos roles
+- **AND** la pantalla recuerda dictarle a la persona su usuario y su contraseña temporal
+
+#### Scenario: Cuenta sin apellido materno
+- **WHEN** crea una cuenta con nombre "John" y apellido paterno "Smith", sin apellido materno
+- **THEN** la cuenta se crea y se muestra como "John Smith"
+
+#### Scenario: Cuenta sin apellido paterno
+- **WHEN** intenta crear una cuenta sin apellido paterno
+- **THEN** el alta se rechaza señalando el apellido paterno y no se crea nada
+
+#### Scenario: Volver a un paso anterior
+- **WHEN** en el paso de roles vuelve al de datos y avanza otra vez
+- **THEN** el nombre, el usuario y los roles que había puesto siguen ahí
+
+#### Scenario: Abandonar a la mitad
+- **WHEN** cancela en cualquier paso antes de confirmar
+- **THEN** vuelve a la lista de cuentas
+- **AND** no se creó ninguna cuenta
+
+#### Scenario: El servidor rechaza al confirmar
+- **WHEN** confirma y el servidor rechaza un dato, por ejemplo un usuario repetido
+- **THEN** la cuenta no se crea
+- **AND** la interfaz vuelve al paso de ese dato y lo señala con el motivo
 
 ### Requirement: La contraseña que pone otra persona es temporal
 

@@ -12,7 +12,7 @@
 
 | Carpeta | Contenido |
 |---|---|
-| [arquitectura/](arquitectura/arquitectura.md) | Diseño general del sistema y [convenciones de base de datos](arquitectura/base-de-datos.md) |
+| [arquitectura/](arquitectura/arquitectura.md) | Diseño general del sistema, [convenciones de base de datos](arquitectura/base-de-datos.md) y [guía de interfaz](arquitectura/interfaz.md) |
 | [decisiones/](decisiones/README.md) | Una decisión por archivo, numeradas |
 | [hoja-de-ruta/](hoja-de-ruta/hoja-de-ruta.md) | Fases y su orden |
 | [fases/](fases/) | Diseño detallado de cada fase, una carpeta por fase |

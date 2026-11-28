@@ -17,8 +17,23 @@ public sealed record PackageManifest(string Name, string Version, IReadOnlyList<
             : null;
 }
 
+/// <param name="Folder">Where the package lives on disk; null for the core, which is not a package folder.</param>
 public sealed record LoadedPackage(
-    PackageManifest Manifest, IReadOnlyList<DocumentDescription> Documents, IReadOnlyList<FactoryRole> FactoryRoles);
+    PackageManifest Manifest, IReadOnlyList<DocumentDescription> Documents, IReadOnlyList<FactoryRole> FactoryRoles,
+    string? Folder = null)
+{
+    /// <summary>The two logos a package may bring next to its assembly, for light and for dark backgrounds.</summary>
+    public static readonly IReadOnlyDictionary<string, string> LogoFiles =
+        new Dictionary<string, string> { ["logo"] = "logo.svg", ["logo-dark"] = "logo-dark.svg" };
+
+    /// <summary>The path of one of its logos, or null when the package does not bring it.</summary>
+    public string? LogoPath(string logo) =>
+        Folder is not null && LogoFiles.TryGetValue(logo, out var file) && File.Exists(Path.Combine(Folder, file))
+            ? Path.Combine(Folder, file)
+            : null;
+
+    public bool HasLogo => LogoPath("logo") is not null;
+}
 
 /// <summary>Each package gets its own context; anything the host already has is shared from the host.</summary>
 public sealed class PackageLoadContext(string assemblyPath)
@@ -73,7 +88,7 @@ public static class PackageLoader
                 continue;
             }
 
-            loaded.Add(new LoadedPackage(ready.Manifest, documents, factoryRoles));
+            loaded.Add(new LoadedPackage(ready.Manifest, documents, factoryRoles, ready.Folder));
             logger.LogInformation("Loaded package {Package} {Version}", ready.Manifest.Name, ready.Manifest.Version);
         }
 
@@ -88,7 +103,7 @@ public static class PackageLoader
         return loaded;
     }
 
-    private sealed record Candidate(PackageManifest Manifest, Assembly Assembly, PackageLoadContext Context);
+    private sealed record Candidate(PackageManifest Manifest, Assembly Assembly, PackageLoadContext Context, string Folder);
 
     private static List<Candidate> Discover(string packagesPath, ILogger logger)
     {
@@ -119,7 +134,7 @@ public static class PackageLoader
                 context.Unload();
                 continue;
             }
-            candidates.Add(new Candidate(manifest!, assembly, context));
+            candidates.Add(new Candidate(manifest!, assembly, context, Path.GetFullPath(folder)));
         }
         return candidates;
     }

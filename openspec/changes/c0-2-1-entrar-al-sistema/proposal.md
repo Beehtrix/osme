@@ -15,6 +15,7 @@ Segundo change de la entrega 0.1 (`documents/fases/fase-00-base-ti-interno/disen
 - **Administración mínima de usuarios**: crear, desactivar, desbloquear y asignar roles. Usuarios, Roles y Ajustes de acceso son vistas que se conceden a un rol.
 - **El servidor se abre a la red local** al existir el acceso; se retira la restricción a la propia máquina.
 - **TI interno trae sus primeros roles de fábrica**: técnico de sistemas y solicitante.
+- **La interfaz adopta el lenguaje visual "Institucional"**, con navegación lateral (`documents/decisiones/0022-lenguaje-visual.md`, `documents/arquitectura/interfaz.md`).
 
 ## Historias
 
@@ -56,6 +57,7 @@ Las preguntas que siguen abiertas están en `design.md`, sección "Open Question
 
 - `motor-de-documentos`: la API de documentos exige sesión y permiso; se retira el requisito de atender solo a la propia máquina.
 - `tickets-de-ti`: quién puede levantar y quién puede ver tickets.
+- `pantallas-genericas`: navegación lateral por módulo con grupos plegables y buscador, registros y edición en pantallas separadas, y una interfaz que no depende de servidores externos (`documents/decisiones/0022-lenguaje-visual.md`).
 
 ## Impact
 

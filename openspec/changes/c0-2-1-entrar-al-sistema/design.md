@@ -13,11 +13,11 @@ Restricciones heredadas:
 
 **Todas las decisiones de abajo las tomó DataDave-Dev el 2026-11-27**, respondiendo preguntas con opciones. Donde eligió algo distinto de lo recomendado se dice. Lo que nadie ha decidido está en "Open Questions", sin valor.
 
-**Verificado ejecutándolo:** que NSec.Cryptography calcula Argon2id en Linux con .NET 10 y da el mismo resultado que otras cuatro librerías (comparativa de la decisión 2). También las tareas 2.1 a 2.4, con pruebas contra PostgreSQL real: el núcleo crea sus siete tablas y el rol de administrador y un segundo arranque no cambia nada; reglas de contraseña y hash Argon2id en formato PHC; sesiones con sus dos vencimientos y el ajuste de varias sesiones; entrada con bloqueo por intentos fallidos. Y las tareas 3.1 a 3.4, con pruebas de integración contra el servidor real en memoria y PostgreSQL real: alta inicial con candado, código de instalación, rutas de estado, entrar, salir y cambiar la contraseña propia, y la puerta que exige `Origin`, JSON, empresa y sesión en todo `/api`. Y las tareas 4.1 a 4.5: catálogo de permisos, roles de fábrica declarados con atributos y sembrados una sola vez, resolución de permisos por cuenta y rutas de roles. Y las tareas 5.1 a 5.3, 7.1 y 7.2: la API de documentos aplica permiso y alcance en un solo punto, el motor llena autor y empresa y agrega las llaves foráneas hacia el núcleo, y TI interno trae sus dos roles de fábrica. Lo demás de este change sigue sin construir. Del anterior sigue en pie lo que su `design.md` lista como verificado.
+**Verificado ejecutándolo:** que NSec.Cryptography calcula Argon2id en Linux con .NET 10 y da el mismo resultado que otras cuatro librerías (comparativa de la decisión 2). También las tareas 2.1 a 2.4, con pruebas contra PostgreSQL real: el núcleo crea sus siete tablas y el rol de administrador y un segundo arranque no cambia nada; reglas de contraseña y hash Argon2id en formato PHC; sesiones con sus dos vencimientos y el ajuste de varias sesiones; entrada con bloqueo por intentos fallidos. Y las tareas 3.1 a 3.4, con pruebas de integración contra el servidor real en memoria y PostgreSQL real: alta inicial con candado, código de instalación, rutas de estado, entrar, salir y cambiar la contraseña propia, y la puerta que exige `Origin`, JSON, empresa y sesión en todo `/api`. Y las tareas 4.1 a 4.5: catálogo de permisos, roles de fábrica declarados con atributos y sembrados una sola vez, resolución de permisos por cuenta y rutas de roles. Y las tareas 5.1 a 5.3, 7.1 y 7.2: la API de documentos aplica permiso y alcance en un solo punto, el motor llena autor y empresa y agrega las llaves foráneas hacia el núcleo, y TI interno trae sus dos roles de fábrica. Y las tareas 6.1 a 6.5: rutas de cuentas y del ajuste de varias sesiones, y los eventos de acceso en el registro del servidor. Y las tareas 8.1 y 8.2: certificado propio de la instalación y servidor abierto a la red solo por HTTPS. Lo demás de este change sigue sin construir. Del anterior sigue en pie lo que su `design.md` lista como verificado.
 
 **Supuesto** (cada uno lo cierra una tarea):
 
-- Que Kestrel acepte un certificado generado en el arranque y lo sirva sin más configuración en Windows y Linux.
+- Que Kestrel acepte un certificado generado en el arranque y lo sirva sin más configuración en Windows y Linux. **Verificado en Windows en la tarea 8.1,** con el servidor real; en Linux sigue sin verificar.
 - Que la publicación autocontenida empaquete sola el binario nativo de libsodium en Windows.
 - Que agregar llaves foráneas a tablas ya creadas quepa en "crear lo que falta" sin romper los registros con esas columnas vacías. **Verificado en la tarea 5.3.**
 - Que las pruebas de integración (servidor en memoria, sin Kestrel) puedan simular una petición que no viene de la propia máquina. **Verificado en la tarea 3.2:** el servidor en memoria no trae dirección de quien llama, y un filtro de arranque de las pruebas la fija; sin dirección, el servidor trata la petición como de otra máquina.
@@ -51,7 +51,7 @@ Tablas escritas a mano en el esquema `core`, siguiendo `base-de-datos.md`, con r
 | Tabla | Guarda |
 |---|---|
 | `core.company` | La empresa. Una sola fila en este change; solo su nombre |
-| `core.user_account` | Cuenta: usuario, nombre, hash de contraseña, `is_active`, intentos fallidos, bloqueo, si debe cambiar contraseña |
+| `core.user_account` | Cuenta: usuario, nombre en tres partes (decisión 20), hash de contraseña, `is_active`, intentos fallidos, bloqueo, si debe cambiar contraseña |
 | `core.role` | Rol: nombre, `is_active`, si es del sistema, y de qué rol de fábrica nació |
 | `core.role_permission` | Qué permisos concede cada rol y con qué alcance |
 | `core.role_user_account` | Qué roles tiene cada cuenta |
@@ -316,6 +316,129 @@ PATCH /api/roles/{id}  { "name"?, "permissions"?, "is_active"? }
 - Rechazos por campo (422 `validation`): `name` con `required`, `too_long` y `taken`; `permissions` con `unknown_permission`, `create_without_read` e `invalid_scope`. El rechazo trae en `values` las claves o los documentos que lo causan.
 - Cambiar el rol de administrador: 409 `system_role`. Rol que no existe: 404 `not_found`.
 
+### 15. Cuentas, ajuste de sesiones y registro: lo que faltaba decidir
+
+Decidió DataDave-Dev el 2026-11-27, antes de empezar la sección 6 de tareas, respondiendo preguntas con opciones. En las cuatro eligió lo recomendado.
+
+**Forma de las rutas.**
+
+```
+GET   /api/users
+[ { "id", "username", "name", "isActive", "mustChangePassword", "isLocked",
+    "roles": [ { "id", "name" } ] } ]
+
+POST  /api/users        { "username", "name", "password", "roles": [ids] }
+PATCH /api/users/{id}   { "roles"?: [ids], "is_active"?: bool, "unlock"?: true, "password"?: "temporal nueva" }
+
+GET   /api/settings/access   { "allowMultipleSessions": true }
+PATCH /api/settings/access   { "allow_multiple_sessions": false }
+```
+
+- La lista y cada cuenta traen solo sus roles activos. En un cambio, `roles` reemplaza los roles activos de la cuenta; la asignación a un rol desactivado no se muestra y se conserva, para que vuelva al reactivarlo.
+- Lo que no viene en un cambio no se toca.
+- Poner una contraseña temporal también quita el bloqueo por intentos fallidos.
+- Rechazos por campo (422 `validation`): `username` y `name` como en el alta inicial, más `taken`; `password` con las reglas de contraseña; `roles` con `unknown_role` y en `values` los identificadores que no existen o están desactivados.
+- Cambiar la cuenta propia: 409 `own_account`. Desactivar o quitar el rol al último administrador activo: 409 `last_administrator`. Cuenta que no existe: 404 `not_found`.
+
+**Lo demás.**
+
+- **La contraseña temporal cumple las mismas reglas que cualquier otra.** **Descartado: que baste con no estar vacía.**
+- **Nada sobre la cuenta propia desde la ruta de usuarios:** ni roles ni baja (decisión 10), ni contraseña temporal ni desbloqueo. La contraseña propia se cambia solo por su ruta, que pide la actual. **Descartado: prohibir solo roles y baja.**
+- **De una entrada fallida se registra el usuario solo si es una cuenta**, y siempre la dirección de quien llama; si no existe se escribe `unknown user`, sin el texto tecleado, que puede ser una contraseña puesta en el campo equivocado. **Descartado: registrar siempre lo tecleado** y **no registrar la dirección.**
+- Los eventos llevan el prefijo `Access:` y dicen quién hizo qué y sobre quién; las entradas fallidas, los bloqueos y cada asignación del rol de administrador van como advertencia, lo demás como información.
+
+### 16. Certificado y puerto: lo que faltaba decidir
+
+Decidió DataDave-Dev el 2026-11-27, antes de empezar la sección 8 de tareas, respondiendo preguntas con opciones. En las cuatro eligió lo recomendado.
+
+- **El certificado y su llave se guardan en un solo archivo PFX sin contraseña**, `osme-certificate.pfx`, en la carpeta de datos. Lo protegen los permisos del archivo. **Descartado: dos archivos PEM** y **PFX con una contraseña guardada junto a él.**
+- **Permisos del archivo:** en Linux y Mac, lectura y escritura solo para el dueño (600); **en Windows, sin herencia y con acceso solo para la cuenta que ejecuta el servidor, SYSTEM y Administradores.** **Descartado: dejar en Windows lo que herede de la carpeta.**
+- **El puerto de fábrica sigue siendo 5080**, ahora por HTTPS; sigue configurable con `Osme:Port`. **Descartado: 5443** y **443.**
+- **La vigencia se revisa al arrancar y una vez al día**, y el certificado se cambia en caliente, sin reiniciar. **Descartado: revisarla solo al arrancar.**
+
+### 17. Pantallas: lo que faltaba decidir
+
+Decidió DataDave-Dev el 2026-11-27, antes de empezar la sección 9 de tareas, respondiendo preguntas con opciones. En las cuatro eligió lo recomendado.
+
+- **La barra tiene dos grupos:** a la izquierda los documentos, como hasta ahora; a la derecha Usuarios, Roles y Ajustes de acceso (cada uno solo para quien tiene la vista), el nombre de la cuenta y Salir. **Descartado: un menú desplegable "Administración".**
+- **Las reglas de contraseña son una lista fija bajo el campo; al guardar, las que el servidor rechaza quedan marcadas.** Las reglas se escriben una sola vez, en el servidor. **Descartado: una lista que se va marcando al escribir**, que las duplicaría en la interfaz.
+- **La contraseña se escribe dos veces en las pantallas propias** (alta inicial y cambio de contraseña), y la interfaz avisa si no coinciden antes de enviar. **La temporal que se pone a otra cuenta se escribe una vez, en un campo visible.** **Descartado: nunca repetirla** y **repetirla siempre.**
+- **Usuarios y roles son lista y pantalla de detalle**, como los documentos: `#/users`, `#/users/new`, `#/users/<id>`, `#/roles`, `#/roles/new`, `#/roles/<id>`. Desactivar pide confirmar en la misma pantalla. **Descartado: todo en la lista.**
+
+### 18. La interfaz sigue el lenguaje visual "Institucional", con navegación lateral
+
+Decidió DataDave-Dev el 2026-11-27, tras ver treinta direcciones dibujadas en las doce pantallas del módulo. Vale para todo el proyecto, así que la decisión vive en `documents/decisiones/0022-lenguaje-visual.md` y el detalle en `documents/arquitectura/interfaz.md`; aquí solo queda lo que cambia en este change.
+
+- **Reemplaza de la decisión 17 la barra de dos grupos:** la navegación es una barra lateral con las opciones agrupadas por módulo, cada grupo plegable, y un buscador arriba que las filtra por nombre. El encabezado conserva el logo, la empresa, el nombre de la cuenta y Salir. **Descartado: riel angosto de módulos con panel de opciones** y **grupos fijos sin plegar ni buscador.**
+- **Reemplaza de la decisión 17 el alta de cuenta como formulario:** el alta de una cuenta es un asistente de cuatro pasos (datos, roles, contraseña temporal, revisión). El servidor no cambia: la cuenta se crea con una sola llamada al terminar.
+- Se mantienen de la decisión 17: lista y detalle en pantallas separadas, las reglas de contraseña como lista fija que el servidor marca, la contraseña escrita dos veces en las pantallas propias y una vez, visible, la temporal, y la confirmación antes de desactivar.
+- **Public Sans va incluida en la aplicación**, servida por el propio servidor. **Descartado: fuentes del sistema.**
+- **Solo tema claro;** el tema oscuro que traía la interfaz del change 0-1-1 se retira. **Descartado: derivar un tema oscuro ahora.**
+- **Los logos de `brand/` pasan a la interfaz.**
+
+### 19. Lo que la maqueta dejó sin decidir
+
+Decidió DataDave-Dev el 2026-11-27, antes de empezar la sección 9 de tareas. El detalle y lo descartado están en `documents/arquitectura/interfaz.md`, sección 9; en dos eligió algo distinto de lo recomendado (logo y subtítulo del encabezado).
+
+- El encabezado lleva el logo y el nombre del módulo donde se está; en pantallas del núcleo, el logo de OSME y ningún subtítulo.
+- La barra lateral mide 260 px, se oculta con un botón, y el navegador recuerda grupos plegados y barra oculta.
+- Las listas van planas; agrupar y filtrar queda para un change propio.
+- Solo entran textos que vienen de las specs.
+- Las variantes de logo para fondo oscuro se generan de los SVG de `brand/`.
+
+**Logos de paquete.** Cada paquete puede traer `logo.svg` y `logo-dark.svg` junto a su ensamblado. El servidor:
+
+```
+GET /api/packages                       [ { name, version, label, hasLogo } ]
+GET /api/packages/{nombre}/logo         logo.svg
+GET /api/packages/{nombre}/logo-dark    logo-dark.svg
+GET /api/meta                           [ { key, label, package } ]
+```
+
+- Las dos rutas de logo exigen sesión, responden `image/svg+xml` con una política de contenido que impide scripts, y 404 `not_found` cuando el paquete no está cargado o no trae el archivo.
+- `GET /api/meta` gana el paquete de cada documento, que la interfaz necesita para agrupar la barra lateral.
+
+### 20. El nombre de la persona va en tres partes
+
+Decidió DataDave-Dev el 2026-11-27, con la interfaz ya construida y al ver el alta en el navegador. Reemplaza el campo único de nombre de las decisiones anteriores.
+
+- **Tres columnas con nombres neutros:** `given_name`, `first_surname`, `second_surname` en `core.user_account`, en lugar de `display_name`. En pantalla dicen "Nombre", "Apellido paterno" y "Apellido materno"; ese texto vive en `messages.ts`. **Descartado: `paternal_surname` y `maternal_surname`**, que meten la convención de un país en el núcleo.
+- **Nombre y apellido paterno obligatorios; apellido materno opcional**, guardado como `NULL` cuando no hay. Cada parte, hasta 100 caracteres (el límite que tenía el nombre completo). **Descartado: las tres obligatorias** y **solo el nombre obligatorio**.
+- **El nombre completo se muestra como "Nombre Paterno Materno"** en el encabezado, la lista de usuarios (una sola columna) y los avisos. **Descartado: "Paterno Materno, Nombre"** y **tres columnas en la lista**.
+- **Entra en este change:** la tabla nace aquí y no hay instalaciones; se cambia la definición sin migrar datos. Una base de desarrollo creada antes se vuelve a crear. **Descartado: un change nuevo con migración.**
+
+Consecuencias en la API: `POST /api/setup` y `POST /api/users` reciben `given_name`, `first_surname` y `second_surname` en lugar de `name`, y rechazan cada parte por su nombre. Las respuestas siguen trayendo `name` con el nombre completo ya armado; las partes no se devuelven porque ninguna pantalla las edita (propuesta del agente, pendiente de autorizar: Open Questions 10).
+
+### 21. La contraseña se evalúa mientras se escribe
+
+Decidió DataDave-Dev el 2026-11-27, al probar el alta en el navegador. **Reemplaza de la decisión 17** el punto "las reglas de contraseña son una lista fija que el servidor marca al guardar", que había descartado justo esto, y lo que la decisión 18 mantenía de él.
+
+- **Las reglas se evalúan en el navegador**, con una copia de las cinco reglas en la interfaz (`password-rules.ts`). El servidor sigue decidiendo al guardar. Las dos copias corren los mismos ejemplos (`src/web/src/password-rules.examples.json`, que leen `PasswordTests` y `password-rules.test.tsx`), así una no cambia sin la otra. **Descartado: una ruta del servidor que evalúe mientras se escribe**, que hace viajar la contraseña a medio escribir y se nota lenta.
+- **Una regla se marca como cumplida en cuanto se cumple; las pendientes quedan neutras.** Solo se ponen rojas las que el servidor rechazó al guardar, y dejan de estarlo cuando lo escrito las cumple. **Descartado: cumplida o roja desde la primera tecla.**
+- **Aplica a los cuatro campos de contraseña:** alta inicial, cambio de contraseña, temporal del asistente de cuenta nueva y temporal al editar una cuenta. **Descartado: solo las contraseñas propias.**
+- **"Repetir contraseña" dice si coincide en cuanto tiene algo escrito;** vacío no dice nada hasta intentar guardar. **Descartado: señalarlo solo al guardar.**
+
+### 22. La pantalla de carga
+
+Decidió DataDave-Dev el 2026-11-28, al ver el arranque en el navegador: el texto "Cargando…" solo, sobre el fondo, no iba con el diseño.
+
+- **Al arrancar, toda la pantalla va en petróleo** con el logo de OSME al centro, una barra delgada teal que avanza y "Cargando…" debajo. **Descartado: el encabezado de la entrada con la barra al centro** (lo recomendado por el agente) y **una silueta de la aplicación**.
+- **Se muestra solo si la respuesta tarda más de 300 ms**, para que no parpadee. **Descartado: mostrarla siempre.**
+- **Dentro de la aplicación, cada pantalla que espera sus datos usa la misma barra** con "Cargando…", en el área de contenido y con la misma espera. **Descartado: cambiar solo el arranque.**
+
+Propuesta del agente, pendiente de autorizar: con la preferencia de movimiento reducido del sistema, la barra queda quieta.
+
+### 23. La lista de Usuarios lleva una columna de acciones
+
+Decidió DataDave-Dev el 2026-11-28, al ver la lista en el navegador.
+
+- **Cada renglón ofrece cuatro acciones:** editar, contraseña temporal, desbloquear (solo en cuentas bloqueadas) y desactivar o reactivar según el estado.
+- **Se ven como un botón "Editar" y un menú "Más"** con el resto. **Descartado: un botón con texto por acción** (lo recomendado por el agente) y **solo iconos**.
+- **Lo que no necesita escribir nada actúa en la lista:** desbloquear y reactivar con un clic; desactivar pide confirmación en el mismo renglón. **Lo que necesita un formulario lleva a la pantalla de la cuenta:** editar, y contraseña temporal, que abre la cuenta con ese formulario ya abierto (`#/users/<id>/password`). Así se mantiene que la lista no mezcla registros con formularios (decisión 17). **Descartado: que todos los botones solo lleven a la cuenta.**
+- **El renglón de la cuenta propia no ofrece botones:** dice "Tu cuenta". **Descartado: dejarle solo "Editar"** (lo recomendado por el agente).
+
+Propuestas del agente, pendientes de autorizar: el menú se cierra con Escape, al hacer clic fuera y al desplazar la página; un rechazo del servidor (por ejemplo, última cuenta de administrador) se dice sobre la lista; la confirmación en el renglón dice "¿Desactivar?".
+
 ## Risks / Trade-offs
 
 - **La vista Usuarios permite nombrar administradores** (decisión 10). → Decisión de DataDave-Dev. La pantalla de roles lo dice junto a esa casilla, y cada asignación del rol de administrador va al registro.
@@ -325,6 +448,7 @@ PATCH /api/roles/{id}  { "name"?, "permissions"?, "is_active"? }
 - **Argon2id trae una dependencia nueva al núcleo, con binario nativo** por sistema operativo. → La publicación autocontenida lo empaqueta; lo comprueba el change del instalador (`c0-5-1`) en Windows.
 - **Las pruebas existentes de la API dejan de pasar** porque toda ruta exige sesión. → `TestSupport` gana un cliente que hace el alta inicial y entra.
 - **El permiso se resuelve en un solo punto:** si falla, falla para todo. → Una prueba de integración por cada fila de la tabla de la decisión 8, y revisión de seguridad antes de archivar.
+- **La interfaz existente se rehace** con el lenguaje visual nuevo, pruebas de componente incluidas. → La sección 9 de tareas empieza por la base visual y el marco, antes de las pantallas.
 - **El change pasa de un sprint.** → Decidido llevarlo completo en `0-2-1`; conserva su clave. **Descartado: partir la edición de roles a un `0-2-2`.**
 
 ## Migration Plan
@@ -338,4 +462,18 @@ Vuelta atrás: el código anterior ignora el esquema `core` y las llaves foráne
 
 ## Open Questions
 
-Ninguna. Las ocho que había se resolvieron el 2026-11-27 (decisiones 1, 2, 3, 4, 5, 6 y 12).
+Las ocho que había al empezar se resolvieron el 2026-11-27 (decisiones 1, 2, 3, 4, 5, 6 y 12), y siete de las ocho que nacieron con el lenguaje visual también (decisión 19). Queda una, sin valor asumido:
+
+1. Si las doce pantallas de la maqueta se exportan como imágenes al repositorio (`documents/arquitectura/interfaz.md`, sección 10).
+
+Al construir la interfaz (sección 9, 2026-11-27) el agente escribió lo siguiente sin que un desarrollador lo decidiera. Está hecho y probado, pero **queda pendiente de autorizar**; cada punto se puede retirar o cambiar:
+
+2. **Ruta `GET /api/users/roles`.** Entrega id y nombre de los roles activos a quien tiene la vista Usuarios, para poder asignarlos sin tener la vista Roles. No entrega permisos. Alternativa: exigir también la vista Roles para asignar.
+3. **`company.name` en el estado de sesión**, para el encabezado y las migas de pan.
+4. **El nombre de la cuenta en el encabezado lleva a `#/password`**, como entrada al cambio voluntario de contraseña.
+5. **Logos de OSME copiados a `src/web/src/brand/`** (duplican `brand/osme/`), porque la interfaz los empaqueta.
+6. **Redacción de los textos de apoyo** en `messages.ts`: lo que hace cada acción (desactivar, contraseña temporal, desbloquear, reactivar), los avisos del asistente de alta, la ayuda del código de instalación y la de la entrada, el nombre del grupo "Acceso" y las etiquetas sobre el título. Describen comportamiento de las specs, pero la redacción es del agente y no se cotejó frase por frase contra ellas.
+7. **Dos eventos más en el registro** (alta inicial; contraseña actual incorrecta al cambiarla) y **`unlock: false` aceptado sin efecto** en `PATCH /api/users/{id}`.
+8. **En pantallas angostas (menos de 820 px) la barra lateral pasa arriba a todo el ancho.**
+9. **La pestaña del navegador no tiene icono** (el navegador pide `/favicon.ico` y recibe 404): falta decidir si lleva uno y cuál.
+10. **Las respuestas de la API traen el nombre completo armado (`name`) y no sus tres partes.** Y el campo opcional lleva "(opcional)" junto a su etiqueta, texto que no viene de las specs.

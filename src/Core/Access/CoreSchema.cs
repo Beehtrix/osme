@@ -22,7 +22,9 @@ public static class CoreSchema
         CREATE TABLE IF NOT EXISTS core.user_account (
             id                   uuid        NOT NULL,
             username             text        NOT NULL,
-            display_name         text        NOT NULL,
+            given_name           text        NOT NULL,
+            first_surname        text        NOT NULL,
+            second_surname       text,
             password_hash        text        NOT NULL,
             is_active            boolean     NOT NULL DEFAULT true,
             must_change_password boolean     NOT NULL DEFAULT false,

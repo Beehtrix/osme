@@ -5,6 +5,26 @@ namespace Osme.Tests;
 
 public class PasswordTests
 {
+    /// <summary>
+    /// The interface judges a password while it is typed with its own copy of the rules. Both copies
+    /// run the same examples, so one cannot change without the other.
+    /// </summary>
+    [Fact]
+    public void The_rules_judge_the_examples_shared_with_the_interface_as_written()
+    {
+        var file = Path.Combine(Repo.Root, "src", "web", "src", "password-rules.examples.json");
+        using var examples = System.Text.Json.JsonDocument.Parse(File.ReadAllText(file));
+
+        Assert.True(examples.RootElement.GetArrayLength() >= 10);
+        Assert.All(examples.RootElement.EnumerateArray(), example =>
+        {
+            var password = example.GetProperty("password").GetString()!;
+            Assert.Equal(
+                example.GetProperty("broken").EnumerateArray().Select(code => code.GetString()!),
+                PasswordRules.Check(password));
+        });
+    }
+
     [Fact]
     public void A_password_with_every_class_and_enough_length_passes() =>
         Assert.Empty(PasswordRules.Check("Abcdef1!"));

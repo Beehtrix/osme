@@ -2,7 +2,7 @@
 
 ### Requirement: Una instalación vacía pide crear la empresa y su administrador
 
-El sistema SHALL, mientras no exista ninguna empresa, ofrecer como única pantalla el alta inicial, que pide el nombre de la empresa y el nombre, usuario y contraseña de la cuenta de administrador. De la empresa NO SHALL pedir ningún otro dato. El nombre de la empresa SHALL tener como máximo 200 caracteres y el de la persona 100.
+El sistema SHALL, mientras no exista ninguna empresa, ofrecer como única pantalla el alta inicial, que pide el nombre de la empresa y el nombre, apellido paterno, apellido materno (opcional), usuario y contraseña de la cuenta de administrador. De la empresa NO SHALL pedir ningún otro dato. El nombre de la empresa SHALL tener como máximo 200 caracteres y cada parte del nombre de la persona 100.
 
 Al completarla, el sistema SHALL crear la empresa y la cuenta de administrador juntas o ninguna, y SHALL dejar a esa persona dentro del sistema con su sesión iniciada.
 

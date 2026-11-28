@@ -36,7 +36,7 @@ public class ApiTests
 
         Assert.Equal(HttpStatusCode.OK, status);
         Assert.Equal(
-            """[{"name":"core","version":"0.1.0"},{"name":"itdesk","version":"0.1.0"}]""",
+            """[{"name":"core","version":"0.1.0","label":"core","hasLogo":false},{"name":"itdesk","version":"0.1.0","label":"TI interno","hasLogo":true}]""",
             body.GetProperty("data").GetRawText());
     }
 
@@ -51,7 +51,7 @@ public class ApiTests
         var packages = await Send(client, HttpMethod.Get, "/api/packages");
         var documents = await Send(client, HttpMethod.Get, "/api/meta");
 
-        Assert.Equal("""[{"name":"core","version":"0.1.0"}]""", packages.Body.GetProperty("data").GetRawText());
+        Assert.Equal("""[{"name":"core","version":"0.1.0","label":"core","hasLogo":false}]""", packages.Body.GetProperty("data").GetRawText());
         Assert.Equal("[]", documents.Body.GetProperty("data").GetRawText());
         AssertNotFound(await Send(client, HttpMethod.Get, Tickets));
         Directory.Delete(empty);

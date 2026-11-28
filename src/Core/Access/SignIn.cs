@@ -7,7 +7,7 @@ namespace Osme.Core.Access;
 public sealed record SignInResult(string Token, Guid UserAccountId, bool MustChangePassword);
 
 /// <summary>Signing in with username and password, and the brake on repeated failures.</summary>
-public sealed class SignIn(NpgsqlDataSource dataSource, Sessions sessions, TimeProvider clock)
+public sealed class SignIn(NpgsqlDataSource dataSource, Sessions sessions, TimeProvider clock, AccessLog? log = null)
 {
     public const int MaxFailedAttempts = 5;
     public static readonly TimeSpan LockTime = TimeSpan.FromMinutes(15);
@@ -16,9 +16,13 @@ public sealed class SignIn(NpgsqlDataSource dataSource, Sessions sessions, TimeP
     /// Null when the sign-in is refused. An unknown user, a wrong password, a deactivated account
     /// and a locked one get the same answer after the same work, so nothing tells them apart.
     /// </summary>
-    public async Task<SignInResult?> SignInAsync(string username, string password, CancellationToken cancel = default)
+    /// <param name="from">Where the attempt comes from, for the log.</param>
+    public async Task<SignInResult?> SignInAsync(
+        string username, string password, string? from = null, CancellationToken cancel = default)
     {
         var now = clock.GetUtcNow();
+        var address = from ?? "an unknown address";
+        username = UsernameRules.Normalize(username);
         Guid id;
         bool mustChangePassword;
 
@@ -36,11 +40,13 @@ public sealed class SignIn(NpgsqlDataSource dataSource, Sessions sessions, TimeP
                 FROM core.user_account WHERE username = $1 FOR UPDATE
                 """, connection, transaction))
             {
-                find.Parameters.AddWithValue(username.Trim().ToLowerInvariant());
+                find.Parameters.AddWithValue(username);
                 await using var reader = await find.ExecuteReaderAsync(cancel);
                 if (!await reader.ReadAsync(cancel))
                 {
                     PasswordHasher.VerifyAgainstNothing(password);
+                    // Not the text that was typed: it may be a password in the wrong field.
+                    log?.Warn("sign-in failed for unknown user from {Address}", address);
                     return null;
                 }
                 id = reader.GetGuid(0);
@@ -55,25 +61,33 @@ public sealed class SignIn(NpgsqlDataSource dataSource, Sessions sessions, TimeP
             if (!isActive || lockedUntil > now)
             {
                 PasswordHasher.VerifyAgainstNothing(password);
+                log?.Warn("sign-in failed for {Username} from {Address}", username, address);
                 return null;
             }
 
-            var isRight = await VerifyCountingAsync(
+            var (isRight, locked) = await VerifyCountingAsync(
                 connection, transaction, id, hash, failedAttempts, lockedUntil, password, now, cancel);
             await transaction.CommitAsync(cancel);
 
-            if (!isRight) return null;
+            if (!isRight)
+            {
+                log?.Warn("sign-in failed for {Username} from {Address}", username, address);
+                if (locked) log?.Warn("account {Username} locked for {Minutes} minutes", username, (int)LockTime.TotalMinutes);
+                return null;
+            }
         }
 
-        return new SignInResult(await sessions.CreateAsync(id, cancel), id, mustChangePassword);
+        var token = await sessions.CreateAsync(id, cancel);
+        log?.Info("signed in {Username} from {Address}", username, address);
+        return new SignInResult(token, id, mustChangePassword);
     }
 
     /// <summary>
     /// Checks a password against an account that is not waiting and keeps its count of failures:
     /// the fifth in a row starts the wait, a right one starts the count again. The caller holds
-    /// the row locked and commits.
+    /// the row locked and commits. Says too whether this failure started the wait.
     /// </summary>
-    internal static async Task<bool> VerifyCountingAsync(
+    internal static async Task<(bool IsRight, bool Locked)> VerifyCountingAsync(
         NpgsqlConnection connection, NpgsqlTransaction transaction, Guid id, string hash,
         int failedAttempts, DateTimeOffset? lockedUntil, string password, DateTimeOffset now, CancellationToken cancel)
     {
@@ -89,6 +103,6 @@ public sealed class SignIn(NpgsqlDataSource dataSource, Sessions sessions, TimeP
         update.Parameters.AddWithValue(locks ? 0 : failures);
         update.Parameters.AddWithValue(locks ? now + LockTime : DBNull.Value);
         await update.ExecuteNonQueryAsync(cancel);
-        return isRight;
+        return (isRight, locks);
     }
 }

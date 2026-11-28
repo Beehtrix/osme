@@ -5,11 +5,11 @@ import type { FieldDescription, FieldError } from './api'
 // Change c0-4-1 turns this table into real translations.
 const messages = {
   appName: 'OSME',
-  mainNavigation: 'Documentos',
   loading: 'Cargando…',
   loadFailed: 'No se pudo hablar con el servidor. Revisa que esté encendido e inténtalo de nuevo.',
   retry: 'Reintentar',
   notFound: 'No se encontró lo que buscas.',
+  forbidden: 'Tu cuenta no tiene permiso para esto.',
   noDocuments: 'Todavía no hay ningún módulo instalado.',
   empty: 'Todavía no hay ninguno.',
   createFirst: 'Crear el primero',
@@ -23,11 +23,178 @@ const messages = {
   noOption: 'Sin elegir',
   saveFailed: 'No se pudo guardar. Inténtalo de nuevo.',
   saveRejected: 'Hay datos por corregir.',
+  open: 'Abrir',
+  yes: 'Sí',
+  no: 'No',
+
+  // Frame
+  mainNavigation: 'Secciones',
+  breadcrumbs: 'Migas de pan',
+  coreGroup: 'Acceso',
+  users: 'Usuarios',
+  roles: 'Roles',
+  accessSettings: 'Ajustes de acceso',
+  searchOptions: 'Buscar opción',
+  noOptionsFound: 'Ninguna opción coincide.',
+  hideSidebar: 'Ocultar el menú',
+  showSidebar: 'Mostrar el menú',
+  changePasswordLink: 'cambiar contraseña',
+  signOut: 'Salir',
+  encrypted: 'Conexión cifrada',
+  noRoles: 'Tu cuenta no tiene nada asignado. Habla con tu administrador.',
+
+  // Sign in
+  signInTitle: 'Entrar',
+  username: 'Usuario',
+  password: 'Contraseña',
+  signIn: 'Entrar',
+  signingIn: 'Entrando…',
+  forgotPassword: '¿Olvidaste tu contraseña? Pide una temporal a quien administra los usuarios.',
+  invalidCredentials: 'El usuario o la contraseña no son correctos.',
+
+  // Initial setup
+  setupTitle: 'Crea tu empresa y tu cuenta de administrador',
+  setupLead: 'Es el primer arranque de esta instalación. Se hace una sola vez.',
+  companyName: 'Nombre de la empresa',
+  personName: 'Nombre',
+  firstSurname: 'Apellido paterno',
+  secondSurname: 'Apellido materno',
+  optional: 'opcional',
+  repeatPassword: 'Repetir contraseña',
+  installationCode: 'Código de instalación',
+  installationCodeHint: 'Aparece en la consola del servidor. Solo se pide desde otro equipo.',
+  setupSubmit: 'Crear empresa y entrar',
+  setupSubmitting: 'Creando…',
+  invalidCode: 'El código de instalación no es correcto.',
+  codeExhausted: 'Se agotaron los intentos del código de instalación. Reinicia el servidor para obtener uno nuevo.',
+  usernameRule: 'De 3 a 50 caracteres: letras sin acento, números, punto, guion y guion bajo.',
+
+  // Password
+  passwordTitle: 'Cambiar contraseña',
+  temporaryPassword: 'Tu contraseña es temporal. Cámbiala para continuar.',
+  currentPassword: 'Contraseña actual',
+  newPassword: 'Contraseña nueva',
+  repeatNewPassword: 'Repetir contraseña nueva',
+  changePassword: 'Cambiar contraseña',
+  changingPassword: 'Cambiando…',
+  passwordChanged: 'La contraseña se cambió. Las sesiones en otros equipos se cerraron.',
+  'rule.length': 'De 8 a 128 caracteres',
+  'rule.uppercase': 'Una mayúscula',
+  'rule.lowercase': 'Una minúscula',
+  'rule.digit': 'Un número',
+  'rule.symbol': 'Un símbolo',
+  ruleBroken: 'Falta: ',
+  ruleKept: 'Cumple: ',
+  passwordsMatch: 'Coincide con la contraseña.',
+
+  // Users
+  usersEyebrow: 'Acceso · Registro',
+  newUser: 'Nuevo usuario',
+  userRoles: 'Roles',
+  state: 'Estado',
+  'state.active': 'Activa',
+  'state.locked': 'Bloqueada',
+  'state.temporary': 'Temporal',
+  'state.inactive': 'Inactiva',
+  withoutRoles: 'Sin roles',
+  actions: 'Acciones',
+  edit: 'Editar',
+  editOf: 'Editar a {name}',
+  more: 'Más',
+  moreOf: 'Más acciones de {name}',
+  yourAccount: 'Tu cuenta',
+  confirmDeactivateShort: '¿Desactivar?',
+  rolesSum: 'Lo que puede hacer es la suma de sus roles.',
+  mayHaveNoRoles: 'Puede quedar sin roles: entrará y verá un aviso de que no tiene nada asignado.',
+  saveRoles: 'Guardar roles',
+  access: 'Acceso',
+  unlock: 'Desbloquear',
+  unlockEffect: 'Se desbloquea sola en 15 minutos, o antes desde aquí.',
+  setTemporary: 'Poner contraseña temporal',
+  setTemporaryEffect: 'Cierra sus sesiones; al entrar tendrá que cambiarla.',
+  temporaryPasswordLabel: 'Contraseña temporal',
+  deactivate: 'Desactivar cuenta',
+  deactivateEffect: 'Pierde el acceso de inmediato. Conserva sus roles y lo que creó.',
+  reactivate: 'Reactivar cuenta',
+  reactivateEffect: 'Vuelve a poder entrar con sus mismos roles y su misma contraseña.',
+  confirmDeactivate: '¿Desactivar la cuenta de {name}?',
+  confirm: 'Sí, desactivar',
+  ownAccount: 'Es tu propia cuenta: no puedes cambiarla desde aquí. Tu contraseña se cambia desde tu nombre, arriba.',
+  lastAdministrator: 'Es la última cuenta de administrador activa: no se puede desactivar ni quitarle el rol.',
+  done: 'Hecho.',
+
+  // New user, by steps
+  steps: 'Pasos',
+  stepOf: 'Paso {n} de {total}',
+  'step.data': 'Datos',
+  'step.roles': 'Roles',
+  'step.password': 'Contraseña temporal',
+  'step.review': 'Revisar',
+  next: 'Siguiente',
+  previous: 'Anterior',
+  createAccount: 'Crear cuenta',
+  creatingAccount: 'Creando…',
+  temporaryNote: 'Se la dictas tú; al entrar por primera vez tendrá que cambiarla.',
+  accountCreated: 'Cuenta creada',
+  accountCreatedLead: 'Díctale a {name} su usuario, {username}, y la contraseña temporal. Al entrar se le pedirá cambiarla.',
+  createAnother: 'Crear otra cuenta',
+
+  // Roles
+  rolesEyebrow: 'Acceso · Registro',
+  newRole: 'Nuevo rol',
+  roleName: 'Nombre',
+  origin: 'Origen',
+  'origin.system': 'Del sistema',
+  'origin.factory': 'De fábrica',
+  'origin.own': 'Propio',
+  grants: 'Concede',
+  grantsEverything: 'Todo',
+  grantsNothing: 'Nada',
+  'roleState.active': 'Activo',
+  'roleState.inactive': 'Inactivo',
+  'role.core.administrator': 'Administrador',
+  systemRole: 'El rol de administrador concede todo y no se puede editar, renombrar ni desactivar.',
+  permissions: 'Permisos',
+  see: 'Ver',
+  'see.none': 'No',
+  'see.own': 'Solo los propios',
+  'see.all': 'Todos',
+  createPermission: 'Dar de alta',
+  createNeedsSee: 'Dar de alta exige poder ver, al menos los propios.',
+  'view.core.users': 'Usuarios',
+  'view.core.roles': 'Roles',
+  'view.core.access_settings': 'Ajustes de acceso',
+  usersViewWarning: 'Quien tiene esta vista puede nombrar administradores.',
+  deactivateRole: 'Desactivar rol',
+  deactivateRoleEffect: 'No se borra: deja de conceder permisos y conserva sus asignaciones.',
+  reactivateRole: 'Reactivar rol',
+  reactivateRoleEffect: 'Vuelve a conceder sus permisos a las mismas cuentas.',
+
+  // Access settings
+  settingsEyebrow: 'Acceso · Ajustes',
+  allowMultipleSessions: 'Permitir varias sesiones a la vez',
+  allowMultipleSessionsEffect:
+    'Si lo desactivas, entrar en un equipo cierra las demás sesiones de esa cuenta. Vale para todas las cuentas y aplica en la siguiente entrada, sin reiniciar.',
+  settingsSaved: 'Ajuste guardado.',
+
+  // Rejections
   'error.required': 'Este dato es obligatorio.',
   'error.too_long': 'Máximo {maxLength} caracteres.',
+  'error.too_long.bare': 'Es demasiado largo.',
+  'error.too_short': 'Es demasiado corto.',
+  'error.invalid_format': 'Tiene caracteres que no se permiten.',
+  'error.taken': 'Ya existe; elige otro.',
   'error.invalid_option': 'Elige una de estas: {options}.',
   'error.unknown_field': 'El servidor no reconoce el dato «{field}».',
   'error.invalid_type': 'El valor no tiene la forma esperada.',
+  'error.wrong_password': 'La contraseña actual no es correcta.',
+  'error.same_as_current': 'La contraseña nueva debe ser distinta de la actual.',
+  'error.mismatch': 'No coincide con la contraseña.',
+  'error.password_rules': 'No cumple las reglas marcadas.',
+  'error.unknown_role': 'Uno de los roles ya no existe o está desactivado. Vuelve a cargar la pantalla.',
+  'error.unknown_permission': 'Uno de los permisos ya no existe. Vuelve a cargar la pantalla.',
+  'error.create_without_read': 'Dar de alta exige poder ver, al menos los propios.',
+  'error.invalid_scope': 'El alcance elegido no es válido.',
   'error.other': 'El valor no es válido.',
 } as const
 
@@ -37,9 +204,16 @@ export function t(key: MessageKey, values: Record<string, string | number> = {})
   return messages[key].replace(/\{(\w+)\}/g, (_, name: string) => String(values[name] ?? ''))
 }
 
+/** The text of a key the server names (a role, a view), or the name itself when there is none. */
+export function named(prefix: 'role' | 'view', name: string): string {
+  const key = `${prefix}.${name}`
+  return key in messages ? t(key as MessageKey) : name
+}
+
 /** Words a rejection code from the server for the person filling the form. */
 export function describeError(error: FieldError, field?: FieldDescription): string {
-  const key = `error.${error.code}`
+  const bare = `error.${error.code}.bare`
+  const key = error.maxLength == null && bare in messages ? bare : `error.${error.code}`
   const labels = (error.options ?? []).map(
     (value) => field?.options?.find((option) => option.value === value)?.label ?? value,
   )

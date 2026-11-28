@@ -7,13 +7,17 @@ const port = 5080
 export default defineConfig({
   testDir: './e2e',
   use: {
-    baseURL: `http://localhost:${port}`,
+    baseURL: `https://localhost:${port}`,
+    // The server's certificate is its own, self-signed.
+    ignoreHTTPSErrors: true,
     // Set PLAYWRIGHT_CHROMIUM to use a browser already installed instead of Playwright's download.
     launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM || undefined },
   },
   webServer: {
     command: 'dotnet run --project ../Host',
-    url: `http://localhost:${port}/api/packages`,
+    // The state answers without a session; everything else asks for one.
+    url: `https://localhost:${port}/api/session`,
+    ignoreHTTPSErrors: true,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
   },

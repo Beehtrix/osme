@@ -53,8 +53,9 @@ public static class TestAccounts
     {
         var id = Guid.CreateVersion7();
         await using var command = database.DataSource.CreateCommand("""
-            INSERT INTO core.user_account (id, username, display_name, password_hash, is_active, must_change_password, created_at, updated_at)
-            VALUES ($1, $2, $2, $3, $4, $5, now(), now())
+            INSERT INTO core.user_account
+                (id, username, given_name, first_surname, password_hash, is_active, must_change_password, created_at, updated_at)
+            VALUES ($1, $2, $2, 'Test', $3, $4, $5, now(), now())
             """);
         command.Parameters.AddWithValue(id);
         command.Parameters.AddWithValue(username);
