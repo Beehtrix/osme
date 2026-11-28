@@ -26,7 +26,7 @@ Regla completa en [proceso/openspec.md](../../proceso/openspec.md). Cada change 
 
 - El sprint es aquel en que el change **empieza**, contado dentro de la fase. Si un change se alarga a otro sprint, conserva su clave: las claves no se renumeran, porque los documentos se citan por ellas.
 - La carpeta antepone una `c` a la clave (`c0-1-1-...`) porque OpenSpec no acepta nombres que empiecen con número.
-- Hoy está planeado un change por sprint. Si en un sprint caben dos, el segundo será `0-1-2`.
+- Hoy está planeado un change por sprint, salvo el sprint 3, que lleva dos (`0-3-1` y `0-3-2`). Si en un sprint caben dos, el segundo será `0-1-2`.
 
 ## Orden
 
@@ -35,6 +35,7 @@ Regla completa en [proceso/openspec.md](../../proceso/openspec.md). Cada change 
 | 0-1-1 | `c0-1-1-un-ticket-de-punta-a-punta` | El servidor carga núcleo y TI interno; se levanta un ticket desde el navegador y queda guardado | Terminado y archivado el 2026-11-27 |
 | 0-2-1 | `c0-2-1-entrar-al-sistema` | Primer arranque crea empresa y administrador; inicio de sesión; roles editables y permisos por módulo; se abre a la red local | Diseño, specs y tareas listos el 2026-11-27, sin preguntas abiertas; código sin empezar |
 | 0-3-1 | `c0-3-1-el-ticket-se-atiende` | Asignar, cambiar estado, comentar, adjuntar, cerrar; bitácora de cambios | Propuesta con historias |
+| 0-3-2 | `c0-3-2-…` (nombre por definir) | Mecanismo de catálogos configurables ([decisión 0022](../../decisiones/0022-catalogos-configurables.md)): campo de referencia, desactivar, valores de fábrica; la prioridad del ticket pasa a catálogo | Decidido el 2026-11-28; change sin crear |
 | 0-4-1 | `c0-4-1-dos-idiomas-y-celular` | Todo en español e inglés; interfaz adaptable a celular | Propuesta con historias |
 | 0-5-1 | `c0-5-1-se-instala-con-doble-clic` | Instalador de Windows; paquetes instalables desde archivo | Propuesta con historias |
 
