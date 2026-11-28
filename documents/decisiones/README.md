@@ -26,3 +26,4 @@ Una decisión por archivo: qué se decidió, por qué y qué se descartó. Los n
 | 0020 | [Roles editables y creables por el cliente](0020-roles-editables.md) |
 | 0021 | [Acceso: contraseñas, sesiones y conexión cifrada](0021-acceso.md) |
 | 0022 | [Catálogos configurables como documentos declarados](0022-catalogos-configurables.md) |
+| 0023 | [Dependencias entre módulos: obligatoria, condicional y opcional](0023-dependencias-entre-modulos.md) |

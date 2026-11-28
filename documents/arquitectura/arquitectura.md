@@ -131,7 +131,7 @@ Tres conceptos distintos: **usuario** (cuenta para entrar), **empleado** (person
 
 Cada paquete declara:
 
-- **Manifiesto**: nombre, versión, dependencias obligatorias y opcionales.
+- **Manifiesto**: nombre, versión y dependencias, cada una obligatoria, condicional u opcional ([0023](../decisiones/0023-dependencias-entre-modulos.md)).
 - **Documentos**: campos, relaciones, estados, permisos.
 - **Servicios públicos**: las únicas funciones que otros paquetes pueden llamar.
 - **Eventos** que emite y a los que se suscribe.
@@ -141,7 +141,7 @@ Cada paquete declara:
 Reglas:
 
 1. Cada paquete tiene su propio esquema de Postgres. Nadie toca tablas ajenas; solo servicios públicos y eventos. **[D]**
-2. Las dependencias entre módulos de negocio son opcionales siempre que se pueda. Ejemplo: Ventas emite `factura.emitida`; si Contabilidad está instalada, se suscribe y genera la póliza; si no, Ventas funciona igual.
+2. Las dependencias entre módulos de negocio son opcionales siempre que se pueda; cuando no, son condicionales u obligatorias, según la regla y el mapa de la [0023](../decisiones/0023-dependencias-entre-modulos.md). Ejemplo: Ventas emite `factura.emitida`; si Contabilidad está instalada, se suscribe y genera la póliza; si no, Ventas funciona igual.
 3. Eventos dentro del mismo proceso y la misma transacción: factura y póliza se guardan juntas o ninguna. Sin sincronización entre bases.
 4. Como los eventos quedan guardados, un módulo instalado después puede procesar la historia desde la fecha que el cliente elija (ejemplo: Contabilidad instalada tras un año de facturas genera esas pólizas).
 5. Los servicios externos no entran en la transacción. Ejemplo: la factura se guarda como "pendiente de timbrar" y una tarea la timbra con reintentos; el estado fiscal es un estado más del documento.
@@ -189,7 +189,7 @@ Contabilidad · Ventas/Facturación · Compras · Inventario · Bancos/Tesorerí
 
 Orden de construcción: ver [hoja de ruta](../hoja-de-ruta/hoja-de-ruta.md).
 
-Paquetes base, chicos y fuera del núcleo: **Productos** (artículos, listas de precios) e **Impuestos** (motor de cálculo neutro; las tasas y reglas las pone la localización). Ventas, Compras e Inventario dependen de ellos, y así ninguno necesita a otro para funcionar solo.
+Paquetes base, chicos y fuera del núcleo: **Productos** (artículos, listas de precios) e **Impuestos** (motor de cálculo neutro; las tasas y reglas las pone la localización). Ventas, Compras e Inventario dependen de ellos, y así ninguno necesita a otro para instalarse. Ventas y Compras sin Inventario solo manejan servicios y artículos que no controlan existencia ([0023](../decisiones/0023-dependencias-entre-modulos.md)). Requisiciones es parte de Compras.
 
 ### 4.7 Inteligencia artificial
 
@@ -220,7 +220,7 @@ Además **[D]**:
 
 - Búsqueda formal de marca para OSME (IMPI, USPTO) y compra de dominio.
 - Porcentaje de comisión de la tienda.
-- Relación Ventas–Inventario, a definir bien al diseñar esos módulos: cómo se vende cuando Inventario no está instalado o no hay existencia (apartar al pedir o descontar al facturar, permitir o no venta sin existencia). DataDave-Dev lo marcó como punto delicado: no tiene sentido vender sin control de inventario.
+- Relación Ventas–Inventario con Inventario instalado, a definir al diseñar la fase 4: apartar al pedir o descontar al facturar, permitir o no venta sin existencia. Qué pasa cuando Inventario no está instalado ya quedó decidido en la [0023](../decisiones/0023-dependencias-entre-modulos.md).
 
 ## 6. Queda al constructor
 
