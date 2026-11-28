@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
-import { act, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from './App'
 import { LOADING_DELAY_MS } from './loading'
-import { frame, ok, record, request, serve } from './test-helpers'
+import { frame, ok, record, request, serve, signedOut } from './test-helpers'
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -23,7 +23,7 @@ function held<T>(answer: T) {
 }
 
 test('a slow start shows the whole screen with the logo and the bar, and only after the wait', async () => {
-  const session = held(ok({ state: 'signed_out' }))
+  const session = held(ok(signedOut))
   serve({ 'GET /api/session': session.answer })
   render(<App />)
 
@@ -34,8 +34,13 @@ test('a slow start shows the whole screen with the logo and the bar, and only af
   const splash = screen.getByRole('status')
   expect(splash).toHaveClass('splash')
   expect(splash).toHaveTextContent('Cargando…')
-  expect(within(splash).getByRole('img', { name: 'OSME' })).toBeInTheDocument()
+  expect(within(splash).getByRole('img', { name: 'OSME IT Desk' })).toHaveAttribute('src', '/api/packages/itdesk/logo-dark')
   expect(splash.querySelector('.progress')).not.toBeNull()
+  expect(within(splash).getByText('OSME · LGPL-3.0-or-later')).toBeInTheDocument()
+
+  // A module without a logo: the one of OSME takes its place.
+  fireEvent.error(within(splash).getByRole('img'))
+  expect(within(splash).getByRole('img', { name: 'OSME' })).not.toHaveAttribute('src', expect.stringContaining('/api/'))
 
   session.release()
   await pass(0)
@@ -44,7 +49,7 @@ test('a slow start shows the whole screen with the logo and the bar, and only af
 })
 
 test('a start that answers before the wait never shows the loading screen', async () => {
-  serve({ 'GET /api/session': ok({ state: 'signed_out' }) })
+  serve({ 'GET /api/session': ok(signedOut) })
   render(<App />)
 
   await pass(0)
@@ -74,4 +79,15 @@ test('a slow screen shows the same bar where its content will be, inside the fra
   await pass(0)
   expect(screen.getByRole('cell', { name: 'Only' })).toBeInTheDocument()
   expect(screen.queryByRole('status')).not.toBeInTheDocument()
+})
+
+test('the loading screens are drawn: the stylesheet lays out the whole screen, the bar and its movement', async () => {
+  vi.useRealTimers()
+  const styles = (await import('./styles.css?raw')).default
+
+  for (const rule of ['.splash {', '.progress {', '.progress::before {', '.loading {', '@keyframes progress-travel']) {
+    expect(styles).toContain(rule)
+  }
+  expect(styles).toMatch(/\.splash \{[^}]*min-height: 100vh;[^}]*background: var\(--petrol\);/)
+  expect(styles).toMatch(/prefers-reduced-motion: reduce[\s\S]*\.progress::before \{\s*animation: none;/)
 })

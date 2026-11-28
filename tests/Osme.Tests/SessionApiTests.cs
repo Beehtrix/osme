@@ -148,7 +148,7 @@ public class SessionApiTests
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal("""{"state":"signed_out"}""", body.GetProperty("data").GetRawText());
+        Assert.Equal("""{"state":"signed_out","company":{"name":"Acme"}}""", body.GetProperty("data").GetRawText());
         Assert.Contains("__Host-osme_session=;", Assert.Single(response.Headers.GetValues("Set-Cookie")));
         AssertUnauthenticated(await ApiTests.Send(computer, HttpMethod.Get, Tickets));
         Assert.Equal("signed_out", StateOf(await ApiTests.Send(computer, HttpMethod.Get, Session)));

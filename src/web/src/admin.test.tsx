@@ -207,6 +207,25 @@ test('a new account is asked in four steps and created only when the review is c
   expect(screen.getByRole('link', { name: 'Volver a la lista' })).toHaveAttribute('href', '#/users')
 })
 
+test('leaving the new account halfway goes back to the list and creates nothing', async () => {
+  const fetchMock = open('#/users/new', {
+    'GET /api/users/roles': ok(assignable),
+    'GET /api/users': ok([me]),
+    'POST /api/users': ok(user()),
+  })
+
+  await userEvent.type(await screen.findByLabelText('Nombre'), 'Rosa')
+  await userEvent.type(screen.getByLabelText('Apellido paterno'), 'Soto')
+  await userEvent.type(screen.getByLabelText('Usuario'), 'rsoto')
+  await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Technician' }))
+  await userEvent.click(screen.getByRole('link', { name: 'Cancelar' }))
+
+  expect(await screen.findByRole('link', { name: 'Nuevo usuario' })).toBeInTheDocument()
+  expect(screen.queryByText(/Paso \d de 4/)).not.toBeInTheDocument()
+  expect(sent(fetchMock, 'POST', '/api/users')).toEqual([])
+})
+
 test('a rejected new account goes back to the step of what was rejected, with what was typed', async () => {
   open('#/users/new', {
     'GET /api/users/roles': ok(assignable),

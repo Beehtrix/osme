@@ -150,17 +150,16 @@ public sealed class Accounts(
                 update.Parameters.AddWithValue(PasswordHasher.Hash(password));
                 update.Parameters.AddWithValue(now);
                 await update.ExecuteNonQueryAsync(cancel);
+
+                // The sessions on other devices end with the change, in the same transaction.
+                await sessions.CloseAllAsync(connection, transaction, accountId, except: sessionId, cancel);
             }
 
             // Committed either way: a failure has to keep its count.
             await transaction.CommitAsync(cancel);
         }
 
-        if (errors.Count == 0)
-        {
-            await sessions.CloseAllAsync(accountId, except: sessionId, cancel);
-            log?.Info("{Username} changed their password", username);
-        }
+        if (errors.Count == 0) log?.Info("{Username} changed their password", username);
         return errors;
     }
 }

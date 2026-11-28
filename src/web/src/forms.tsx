@@ -20,6 +20,8 @@ interface TextFieldProps {
   /** Said next to the label: nothing is asked of a field that can stay empty. */
   optional?: boolean
   maxLength?: number
+  /** A control that lives inside the box, at its end, such as the one that shows a password. */
+  control?: ReactNode
   /** Extra content tied to the field, such as the list of password rules. */
   children?: ReactNode
   describedBy?: string
@@ -32,24 +34,35 @@ export function TextField(props: TextFieldProps) {
   const said = problem ? [problem] : errors.map((error) => describeError(error))
   const described = [hint && `${id}-hint`, describedBy, said.length > 0 && `${id}-error`].filter(Boolean).join(' ')
 
+  const input = (
+    <input
+      id={id}
+      name={name}
+      type={type}
+      value={value}
+      readOnly={props.readOnly}
+      maxLength={props.maxLength}
+      autoComplete={props.autoComplete}
+      aria-invalid={said.length > 0 ? true : undefined}
+      aria-describedby={described || undefined}
+      onChange={(event) => onChange(event.target.value)}
+    />
+  )
+
   return (
     <div className="field">
       <label htmlFor={id}>
         {label}
         {props.optional && <span className="field-required"> ({t('optional')})</span>}
       </label>
-      <input
-        id={id}
-        name={name}
-        type={type}
-        value={value}
-        readOnly={props.readOnly}
-        maxLength={props.maxLength}
-        autoComplete={props.autoComplete}
-        aria-invalid={said.length > 0 ? true : undefined}
-        aria-describedby={described || undefined}
-        onChange={(event) => onChange(event.target.value)}
-      />
+      {props.control ? (
+        <div className="field-control">
+          {input}
+          {props.control}
+        </div>
+      ) : (
+        input
+      )}
       {hint && (
         <p className="hint" id={`${id}-hint`}>
           {hint}

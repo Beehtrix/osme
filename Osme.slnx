@@ -11,6 +11,7 @@
     <Project Path="src/Modules/ItDesk/Osme.Modules.ItDesk.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Osme.E2E.Reset/Osme.E2E.Reset.csproj" />
     <Project Path="tests/Osme.Tests/Osme.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/TestPackages/" />

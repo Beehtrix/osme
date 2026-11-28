@@ -3,7 +3,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test } from 'vitest'
 import App from './App'
-import { account, frame, grants, ok, record, request, sampleModule, serve } from './test-helpers'
+import { account, frame, grants, ok, record, request, sampleModule, serve, signedOut } from './test-helpers'
 
 const LIST = 'GET /api/docs/sample.request'
 const DESCRIPTION = 'GET /api/meta/sample.request'
@@ -167,7 +167,7 @@ test('a screen of the core is closed to whoever lacks its view', async () => {
 })
 
 test('leaving goes to the sign-in screen', async () => {
-  const fetchMock = serve({ ...frame(), ...screens, 'DELETE /api/session': ok({ state: 'signed_out' }) })
+  const fetchMock = serve({ ...frame(), ...screens, 'DELETE /api/session': ok(signedOut) })
   open('#/sample.request')
   await screen.findByRole('cell', { name: 'Only' })
 

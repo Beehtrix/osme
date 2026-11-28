@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 import { useEffect, useState } from 'react'
-import osmeLogoDark from './brand/osme-logo-dark.svg'
+import { FrontLogo } from './brand-logo'
 import { t } from './messages'
 
 /** How long an answer may take before saying that it is loading: a fast one shows nothing, so nothing blinks. */
@@ -19,14 +19,15 @@ function Progress() {
   return <div className="progress" aria-hidden="true" />
 }
 
-/** The application starting: the whole screen in the colour of the header, with the logo. */
+/** The application starting: the whole screen in the colour of the header, with the logo of the module at its centre. */
 export function Splash() {
   if (!useDelayed()) return null
   return (
     <div className="splash" role="status">
-      <img className="logo" src={osmeLogoDark} alt={t('appName')} />
+      <FrontLogo />
       <Progress />
       <p>{t('loading')}</p>
+      <p className="licence">{t('doorLicence')}</p>
     </div>
   )
 }

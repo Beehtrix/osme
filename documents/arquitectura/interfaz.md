@@ -1,6 +1,6 @@
 # OSME — guía de interfaz
 
-Fecha: 2026-11-27 · Estado: **decidido** lo marcado **[D]**; lo marcado **[P]** es pregunta abierta, sin valor · Relacionado: [arquitectura](arquitectura.md), [decisión 0024](../decisiones/0024-lenguaje-visual.md), [decisión 0025](../decisiones/0025-esquinas-redondeadas.md), [decisión 0026](../decisiones/0026-aprovechar-el-ancho.md)
+Fecha: 2026-11-27 · Estado: **decidido** lo marcado **[D]**; lo marcado **[P]** es pregunta abierta, sin valor · Relacionado: [arquitectura](arquitectura.md), [decisión 0024](../decisiones/0024-lenguaje-visual.md), [decisión 0025](../decisiones/0025-esquinas-redondeadas.md), [decisión 0026](../decisiones/0026-aprovechar-el-ancho.md), [decisión 0027](../decisiones/0027-entrada-con-logo-de-modulo.md)
 
 Esta guía vale para el núcleo, los módulos oficiales, las localizaciones y las extensiones. Casi ninguna pantalla se escribe a mano: las dibuja la interfaz a partir de la declaración de cada documento, y es la interfaz quien aplica esta guía. Una pantalla propia del núcleo (entrada, usuarios, roles) la sigue igual.
 
@@ -80,7 +80,11 @@ Solo los dos colores de la marca, sus derivados y neutros fríos.
 - **Contenido.** Usa todo el ancho disponible, sin ancho máximo ([decisión 0026](../decisiones/0026-aprovechar-el-ancho.md), DataDave-Dev, 2026-11-28).
 - **Formularios y detalle.** En dos columnas a partir de 720 px de área de contenido, nunca más de dos. En un formulario comparten renglón los campos cortos; textos largos, listas de opciones, avisos, pasos y botones ocupan el ancho completo. En el detalle van dos datos por renglón y un texto largo ocupa el renglón completo.
 
-Las pantallas sin sesión (entrada, alta inicial, cambio de contraseña obligatorio) no llevan barra lateral ni encabezado: van en dos mitades, a la izquierda una franja petróleo con el logo de OSME y a la derecha el formulario centrado en vertical, con la nota de conexión cifrada abajo. En pantalla angosta la franja pasa arriba. El alta inicial usa dos columnas de campos.
+Las pantallas sin sesión (entrada, alta inicial, cambio de contraseña obligatorio) no llevan barra lateral ni encabezado: van en dos mitades de 45 % y 55 %, separadas por una franja turquesa de 4 px ([decisión 0027](../decisiones/0027-entrada-con-logo-de-modulo.md), DataDave-Dev, 2026-11-28).
+
+- **Mitad petróleo, a la izquierda.** Arriba el logo del módulo (TI interno, fijo por ahora; el de OSME si el módulo no trae logo). Al centro el rótulo "Empresa" y el nombre de la empresa en 32 px, cuando ya existe. Abajo, sobre una línea, "OSME · LGPL-3.0-or-later". Solo la entrada agrega, bajo la empresa, una línea turquesa corta y el texto de bienvenida.
+- **Mitad clara, a la derecha.** El formulario centrado en vertical y, abajo, la nota de conexión cifrada (o Salir, en el cambio obligatorio de contraseña). En la entrada el formulario va dentro de un panel de 460 px con el rótulo del módulo, el título, la línea petróleo de 2 px, el botón a todo el ancho del panel y un control para mostrar la contraseña dentro de su campo. El alta inicial usa dos columnas de campos y, como el cambio de contraseña, no lleva panel.
+- **En pantalla angosta** la mitad petróleo pasa arriba como una franja con el logo y el nombre de la empresa, y nada más.
 
 ## 6. Componentes **[D]**
 
@@ -119,13 +123,11 @@ La maqueta dejó ocho puntos sin decidir. DataDave-Dev respondió siete el 2026-
 - **Bajo el nombre de la empresa va el nombre visible del módulo actual;** en pantallas del núcleo, nada. **Descartado: dejar solo la empresa**, que era lo recomendado.
 - **La barra lateral mide 260 px y un botón del encabezado la oculta y la muestra.** **Descartado: siempre visible** y **240 px.**
 - **La interfaz recuerda en ese navegador qué grupos quedaron plegados y si la barra está oculta.** No se guarda en el servidor ni viaja a otros equipos. **Descartado: no recordarlo** y **guardarlo con la cuenta.**
-- **Cada paquete trae su logo y el servidor lo sirve.** Dos SVG con nombre fijo en la carpeta del paquete, `logo.svg` (fondo claro) y `logo-dark.svg` (fondo oscuro), entregados por `GET /api/packages/{nombre}/logo` y `/logo-dark`, solo con sesión, como imagen y con una política de contenido que impide scripts. Sin archivo responde no encontrado y la interfaz usa el logo de OSME. Los logos de OSME van compilados con la interfaz. **Descartado: logos de módulos compilados en la interfaz por nombre**, que dejaría sin logo a las extensiones.
+- **Cada paquete trae su logo y el servidor lo sirve.** Dos SVG con nombre fijo en la carpeta del paquete, `logo.svg` (fondo claro) y `logo-dark.svg` (fondo oscuro), entregados por `GET /api/packages/{nombre}/logo` y `/logo-dark`, sin pedir sesión desde la [decisión 0027](../decisiones/0027-entrada-con-logo-de-modulo.md) (antes, solo con sesión), como imagen y con una política de contenido que impide scripts. Sin archivo responde no encontrado y la interfaz usa el logo de OSME. Los logos de OSME van compilados con la interfaz. **Descartado: logos de módulos compilados en la interfaz por nombre**, que dejaría sin logo a las extensiones.
 - **Las listas van planas en el change `0-2-1`.** Agrupar y filtrar se diseña para todos los documentos en un change propio. **Descartado: agrupar solo usuarios y roles** y **todo como en la maqueta.**
 - **Solo entran los textos que vienen de las specs;** las frases de ayuda que redactó quien dibujó la maqueta no. **Descartado: elegirlas una por una** y **usarlas todas.**
 - **Las variantes de los logos para fondo oscuro se generan de los SVG de `brand/`**, cambiando el petróleo por blanco y conservando el color de acento, y se guardan junto a los originales. **Descartado: esperar archivos de quien hizo los logos.**
 
-## 10. Pregunta abierta **[P]**
+## 10. Referencia visual **[D]**
 
-Sin valor asumido.
-
-1. **Referencia visual en el repositorio.** La maqueta vive en un lienzo privado. ¿Se exportan las doce pantallas como imágenes a `documents/`?
+La maqueta vive en un lienzo privado y sus doce pantallas **no se exportan al repositorio** (DataDave-Dev, 2026-11-28; decisión 27 del `design.md` del change `0-2-1`). La referencia son esta guía y las pantallas construidas. No queda ninguna pregunta abierta en este documento.

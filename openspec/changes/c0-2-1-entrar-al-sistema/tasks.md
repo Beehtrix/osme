@@ -110,11 +110,55 @@ Sigue `documents/arquitectura/interfaz.md` (decisión 0024 y decisión 18 de `de
   - 2026-11-28: `loading.tsx` y `loading.test.tsx` (3 casos); interfaz 90 de 90. Visto en el navegador real retrasando la primera respuesta: pantalla petróleo con logo y barra, y después la entrada.
 - [x] 9.13 Columna de acciones en la lista de Usuarios (decisión 23): botón "Editar" y menú "Más" con contraseña temporal, desbloquear y desactivar o reactivar; desbloquear y reactivar actúan en la lista, desactivar confirma en el renglón, contraseña temporal abre la cuenta con su formulario; la cuenta propia dice "Tu cuenta". Cierra: pruebas de componente por acción, menú según el estado, cancelar, rechazo del servidor y cuenta propia.
   - 2026-11-28: `users.tsx` (`UsersTable`, `MoreMenu`) y seis casos nuevos en `admin.test.tsx`; interfaz 96 de 96. Visto en el navegador real en una instalación desechable: menú, confirmación en el renglón y cuenta desactivada.
+- [x] 9.14 Pantallas sin sesión con el logo del módulo (decisión 24 y decisión 0027): mitad petróleo con el logo de TI interno, la empresa y la licencia; en la entrada, texto de bienvenida, formulario en panel y control para mostrar la contraseña; el alta inicial y el cambio obligatorio de contraseña heredan la mitad petróleo; en el servidor, los logos de paquete pasan sin sesión y el estado sin sesión trae el nombre de la empresa. Cierra: pruebas de integración de logo sin sesión y antes del alta inicial, lista de paquetes que sigue pidiendo sesión y estado con empresa; pruebas de componente de la mitad de la marca, logo de respaldo y mostrar contraseña.
+  - 2026-11-28: `PackageLogoTests` y `SessionApiTests` con los casos nuevos; del servidor se corrieron las cuatro clases tocadas (`PackageLogoTests`, `SessionApiTests`, `FirstStartTests`, `ApiTests`), 192 de 192, no la batería completa. Interfaz 100 de 100 con cuatro casos nuevos en `access.test.tsx`. La entrada se vio en el navegador real a 1568 px de ancho contra un servidor con el código nuevo. No se vieron en el navegador el alta inicial, el cambio de contraseña ni la pantalla angosta. `pnpm build` no pasa por un error ajeno a esta tarea en `e2e/` (importación sin extensión en `access.spec.ts` y `ticket.spec.ts`).
+- [x] 9.15 Pantalla de carga redibujada (decisión 25): estilos de la pantalla de arranque, de la barra y de la espera dentro de la aplicación, que faltaban; logo de TI interno con el de OSME de respaldo y licencia al pie. Cierra: pruebas de componente del logo, el respaldo y la licencia, y una que comprueba que la hoja de estilos trae las reglas de la carga.
+  - 2026-11-28: `brand-logo.tsx` (logo compartido con las pantallas sin sesión), `loading.tsx` y la sección "Waiting" de `styles.css`; interfaz 101 de 101. No se vio en el navegador real.
 
 ## 10. De punta a punta
 
-- [ ] 10.1 Prueba de navegador sobre una base vacía: alta inicial desde la propia máquina → crear un rol a la medida → crear una cuenta con rol solicitante → salir → entrar con la temporal → cambiarla → levantar un ticket → no ver el del administrador. Cierra: la prueba pasa contra el servidor y Postgres reales, por HTTPS.
+- [x] 10.1 Prueba de navegador sobre una base vacía: alta inicial desde la propia máquina → crear un rol a la medida → crear una cuenta con rol solicitante → salir → entrar con la temporal → cambiarla → levantar un ticket → no ver el del administrador. Cierra: la prueba pasa contra el servidor y Postgres reales, por HTTPS.
+  - 2026-11-28: `src/web/e2e/access.spec.ts` recorre todo el camino y pasa contra el servidor y PostgreSQL reales por HTTPS; `pnpm e2e` 4 de 4, tres corridas seguidas. La base se vacía antes con `tests/Osme.E2E.Reset` (decisión 26). El rol a la medida solo se crea, no se asigna: el camino de la tarea le da a la cuenta el rol de solicitante. `ticket.spec.ts` se adaptó a entrar primero.
 - [ ] 10.2 Sobre una base vacía, hacer el alta inicial desde otro equipo o celular de la red local con el código del registro, y entrar. Cierra: comprobación visible, anotada en este archivo con fecha.
 - [ ] 10.3 Actualizar `documents/arquitectura/base-de-datos.md` sección 12 (las llaves foráneas ya existen) y el README (dirección HTTPS, advertencia del certificado con captura, alta inicial y dónde ver el código de instalación). Cierra: una persona sigue el README en limpio y llega a la pantalla de alta inicial.
-- [ ] 10.4 Revisión de seguridad del change (contraseñas, sesiones, permisos, alta inicial, certificado), corrigiendo lo crítico y lo alto. Cierra: el informe queda sin hallazgos críticos ni altos, anotado en este archivo con fecha.
-- [ ] 10.5 Anotar en `design.md` qué supuestos quedaron verificados y cuáles cambiaron. Cierra: la sección de contexto ya no dice que nada está verificado.
+  - 2026-11-28: escritos la sección 12 de `base-de-datos.md` (cotejada con `\d itdesk.ticket` en la base real) y el README, con la captura en `documents/imagenes/advertencia-certificado.png`. **Sigue sin marcar:** ninguna persona ha seguido el README en limpio.
+- [x] 10.4 Revisión de seguridad del change (contraseñas, sesiones, permisos, alta inicial, certificado), corrigiendo lo crítico y lo alto. Cierra: el informe queda sin hallazgos críticos ni altos, anotado en este archivo con fecha.
+  - 2026-11-28: revisión hecha por un agente sin el contexto de quien construyó, leyendo el código. **Sin hallazgos críticos ni altos.** 3 medios, 5 bajos y 5 informativos; el detalle y lo que falta decidir, en la sección 11.
+- [x] 10.5 Anotar en `design.md` qué supuestos quedaron verificados y cuáles cambiaron. Cierra: la sección de contexto ya no dice que nada está verificado.
+  - 2026-11-28: la sección de contexto de `design.md` dice qué quedó verificado y qué no, supuesto por supuesto. Kestrel con certificado propio en Linux y la publicación autocontenida arrancando sin .NET siguen sin verificar.
+
+## 11. Cierre de calidad
+
+Lo que pide `documents/proceso/calidad.md` (decisión 0028) para cerrar el change. Evidencia del 2026-11-28, con el árbol de trabajo de esa fecha.
+
+- [x] 11.1 Criterio 1, compila sin advertencias. `dotnet build`: 0 advertencias, 0 errores. `pnpm --dir src/web build`: pasa.
+- [x] 11.2 Criterio 2, todas las pruebas pasan. Servidor `dotnet test`: 378 de 378, contra PostgreSQL real. Interfaz `pnpm test`: 102 de 102. Navegador `pnpm e2e`: 4 de 4, tres corridas seguidas.
+  - Una corrida anterior tuvo una falla en `ticket.spec.ts`: la prueba navegaba antes de que la aplicación terminara de abrir su primera pantalla. Se corrigió la prueba, no la aplicación.
+- [ ] 11.3 Criterio 3, lint limpio. `pnpm lint` termina sin errores y con 7 advertencias `react(only-export-components)` en `session.tsx`, `forms.tsx` y `shell.tsx`. **Falta decidir** si "limpio" admite advertencias o se corrigen.
+- [ ] 11.4 Criterio 4, trazabilidad. En `trazabilidad.md`: de 122 escenarios, 105 cubiertos, 17 parciales y ninguno sin prueba. **Falta decidir** qué pasa con los parciales: `calidad.md` solo dice que un escenario sin prueba impide cerrar.
+- [ ] 11.5 Criterio 5, sin pendientes de autorizar. Decididos el icono de la pestaña y la maqueta (decisión 27). **Faltan:** los puntos 2 a 8 y 10 de "Open Questions"; las propuestas al pie de las decisiones 23, 24, 25 y 26; y la firma de las tres correcciones de la decisión 28.
+- [ ] 11.6 Criterio 6, comprobación manual en equipo real. Falta la tarea 10.2. Tampoco se han visto en un navegador real el alta inicial, el cambio de contraseña, la pantalla angosta ni la pantalla de carga redibujada (tareas 9.11, 9.14 y 9.15).
+- [x] 11.7 Criterio 7, reglas de arquitectura. Revisadas por el agente de la revisión de código, sin hallazgos: frontera entre paquetes (TI interno solo cambió su `.csproj`), aviso de licencia en todo archivo de código del change, textos visibles en `messages.ts`, nada de un país en el núcleo, SQL con parámetros, sin secretos. Dos notas: `locked_until` no lleva el sufijo `_at` que pide `base-de-datos.md` (ya venía del change anterior), y un texto con el carácter nulo llega a la base sin validar (11.9, B-nulo).
+- [ ] 11.8 Criterio 8, revisión de seguridad. Sin críticos ni altos. **Falta decidir cada uno de estos:**
+  - Medio · La entrada no tiene límite de intentos por dirección ni de peticiones a la vez; cada intento calcula un hash de 19 MiB con una conexión tomada (`SignIn.cs`). Unos cientos en paralelo dejan el servidor sin responder. Sin corregir.
+  - Medio · La API acepta cuerpos de hasta 30 MB y la descripción del ticket no tiene máximo (`Program.cs`, `Ticket.cs`, `DocumentStore.cs`). Sin corregir: los topes son valores por decidir.
+  - Medio · Se podía saber qué usuarios existen midiendo tiempos con entradas simultáneas. **Corregido** (decisión 28), con prueba en `SignInTests`.
+  - Bajo · Cierre de sesiones fuera de la transacción. **Corregido** (decisión 28), con pruebas en `SessionsTests` y `SignInTests`.
+  - Bajo · Faltan cabeceras de seguridad en la interfaz (`Content-Security-Policy`, `nosniff`, `Referrer-Policy`) y `no-store` en la API. Sin corregir.
+  - Bajo · El nombre de un rol admite saltos de línea y puede falsificar líneas del registro (`RolesApi.cs`). Sin corregir.
+  - Bajo · Un texto con el carácter nulo o un sustituto suelto responde 500 con traza en el registro, también sin sesión. Sin confirmar ejecutándolo. Sin corregir.
+  - Bajo · La contraseña no tiene tope de longitud al entrar ni al dar la actual. Sin corregir.
+  - Informativos, sin corregir: el bloqueo por intentos puede dejar fuera al único administrador (sale de la decisión 9); versiones de TLS sin fijar; el proxy de Vite no anuncia el reenvío; `IsIdentifier` acepta un salto de línea final; un PFX ya existente se carga sin revisar sus permisos.
+- [ ] 11.9 Criterio 9, revisión de código. Hecha por un agente sin el contexto de quien construyó, leyendo el código, sin ejecutarlo. Sin críticos ni altos. **Falta decidir cada uno de estos:**
+  - Medio · Cierre de sesiones fuera de la transacción. **Corregido** (decisión 28).
+  - Medio · `Osme.E2E.Reset` solo se protege por el nombre del host y usa la base del trabajo diario. **Corregido en parte:** ya lee `OSME_DB` solo del entorno, como el servidor, así que no borra una base que el servidor no vaya a usar. Falta decidir la señal explícita (decisión 26).
+  - Bajo · B-nulo: un carácter nulo en nombre, empresa o rol responde 500 en vez de un rechazo. Sin corregir.
+  - Bajo · Un doble clic en "Siguiente" del paso 3 del alta de cuenta podría crearla sin pasar por la revisión. Sin reproducir en un navegador. Sin corregir.
+  - Bajo · Una dirección con `%` mal codificado deja la interfaz en blanco (`App.tsx`). Sin corregir.
+  - Bajo · El campo de contraseña sigue marcado como inválido después de corregir la regla que el servidor rechazó (`forms.tsx`). Sin corregir.
+  - Bajo · Con una sola sesión, dos entradas simultáneas dejaban dos. **Corregido** (decisión 28), con prueba en `SessionsTests`.
+  - Bajo · La prueba de la revisión diaria del certificado no ejercita el temporizador. Sin corregir.
+  - Bajo · La prueba de navegador crea el rol a la medida y no lo asigna. Se corrigió el comentario que prometía más; la prueba sigue igual.
+  - Bajo · Una prueba dice "cambia su contraseña" y solo comprueba el enlace Cancelar (`access.test.tsx`). Sin corregir.
+  - Notas, sin corregir: el mensaje `passwordChanged` no se usa; el bucle diario del certificado termina en silencio ante una excepción no prevista; la interfaz no refresca los permisos tras un `forbidden`.
+- [ ] 11.10 Firma del cierre por un desarrollador, con nombre y fecha.

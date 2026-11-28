@@ -13,12 +13,14 @@ Restricciones heredadas:
 
 **Todas las decisiones de abajo las tomó DataDave-Dev el 2026-11-27**, respondiendo preguntas con opciones. Donde eligió algo distinto de lo recomendado se dice. Lo que nadie ha decidido está en "Open Questions", sin valor.
 
-**Verificado ejecutándolo:** que NSec.Cryptography calcula Argon2id en Linux con .NET 10 y da el mismo resultado que otras cuatro librerías (comparativa de la decisión 2). También las tareas 2.1 a 2.4, con pruebas contra PostgreSQL real: el núcleo crea sus siete tablas y el rol de administrador y un segundo arranque no cambia nada; reglas de contraseña y hash Argon2id en formato PHC; sesiones con sus dos vencimientos y el ajuste de varias sesiones; entrada con bloqueo por intentos fallidos. Y las tareas 3.1 a 3.4, con pruebas de integración contra el servidor real en memoria y PostgreSQL real: alta inicial con candado, código de instalación, rutas de estado, entrar, salir y cambiar la contraseña propia, y la puerta que exige `Origin`, JSON, empresa y sesión en todo `/api`. Y las tareas 4.1 a 4.5: catálogo de permisos, roles de fábrica declarados con atributos y sembrados una sola vez, resolución de permisos por cuenta y rutas de roles. Y las tareas 5.1 a 5.3, 7.1 y 7.2: la API de documentos aplica permiso y alcance en un solo punto, el motor llena autor y empresa y agrega las llaves foráneas hacia el núcleo, y TI interno trae sus dos roles de fábrica. Y las tareas 6.1 a 6.5: rutas de cuentas y del ajuste de varias sesiones, y los eventos de acceso en el registro del servidor. Y las tareas 8.1 y 8.2: certificado propio de la instalación y servidor abierto a la red solo por HTTPS. Lo demás de este change sigue sin construir. Del anterior sigue en pie lo que su `design.md` lista como verificado.
+**Verificado ejecutándolo:** que NSec.Cryptography calcula Argon2id en Linux con .NET 10 y da el mismo resultado que otras cuatro librerías (comparativa de la decisión 2). También las tareas 2.1 a 2.4, con pruebas contra PostgreSQL real: el núcleo crea sus siete tablas y el rol de administrador y un segundo arranque no cambia nada; reglas de contraseña y hash Argon2id en formato PHC; sesiones con sus dos vencimientos y el ajuste de varias sesiones; entrada con bloqueo por intentos fallidos. Y las tareas 3.1 a 3.4, con pruebas de integración contra el servidor real en memoria y PostgreSQL real: alta inicial con candado, código de instalación, rutas de estado, entrar, salir y cambiar la contraseña propia, y la puerta que exige `Origin`, JSON, empresa y sesión en todo `/api`. Y las tareas 4.1 a 4.5: catálogo de permisos, roles de fábrica declarados con atributos y sembrados una sola vez, resolución de permisos por cuenta y rutas de roles. Y las tareas 5.1 a 5.3, 7.1 y 7.2: la API de documentos aplica permiso y alcance en un solo punto, el motor llena autor y empresa y agrega las llaves foráneas hacia el núcleo, y TI interno trae sus dos roles de fábrica. Y las tareas 6.1 a 6.5: rutas de cuentas y del ajuste de varias sesiones, y los eventos de acceso en el registro del servidor. Y las tareas 8.1 y 8.2: certificado propio de la instalación y servidor abierto a la red solo por HTTPS. Y las tareas 9.1 a 9.13: la interfaz con el lenguaje visual nuevo, con pruebas de componente. Y la tarea 10.1 (2026-11-28): una prueba de navegador recorre, sobre una base vacía y contra el servidor y PostgreSQL reales por HTTPS, alta inicial, rol a la medida, cuenta con rol de solicitante, entrada con la contraseña temporal, cambio de contraseña y un ticket propio sin ver el del administrador. Del change anterior sigue en pie lo que su `design.md` lista como verificado.
 
-**Supuesto** (cada uno lo cierra una tarea):
+**Sin verificar todavía:** el alta inicial desde otro equipo de la red con el código de instalación en un navegador real (tarea 10.2); por pruebas de integración sí está cubierta (tarea 3.2).
 
-- Que Kestrel acepte un certificado generado en el arranque y lo sirva sin más configuración en Windows y Linux. **Verificado en Windows en la tarea 8.1,** con el servidor real; en Linux sigue sin verificar.
-- Que la publicación autocontenida empaquete sola el binario nativo de libsodium en Windows.
+**Supuestos** con los que empezó el change, y en qué quedó cada uno:
+
+- Que Kestrel acepte un certificado generado en el arranque y lo sirva sin más configuración en Windows y Linux. **Verificado en Windows** en la tarea 8.1 con el servidor real, y de nuevo en la 10.1 con un navegador. **En Linux sigue sin verificar:** la prueba de navegador de la 10.1 lo ejercita en la integración continua, que corre en Linux, pero hasta el 2026-11-28 no ha corrido ahí.
+- Que la publicación autocontenida empaquete sola el binario nativo de libsodium en Windows. **Verificado a medias el 2026-11-28:** `dotnet publish -r win-x64 --self-contained` deja `libsodium.dll` junto al servidor. Falta arrancar esa publicación en una máquina sin .NET; lo comprueba el change del instalador (`c0-5-1`).
 - Que agregar llaves foráneas a tablas ya creadas quepa en "crear lo que falta" sin romper los registros con esas columnas vacías. **Verificado en la tarea 5.3.**
 - Que las pruebas de integración (servidor en memoria, sin Kestrel) puedan simular una petición que no viene de la propia máquina. **Verificado en la tarea 3.2:** el servidor en memoria no trae dirección de quien llama, y un filtro de arranque de las pruebas la fija; sin dirección, el servidor trata la petición como de otra máquina.
 
@@ -439,7 +441,62 @@ Decidió DataDave-Dev el 2026-11-28, al ver la lista en el navegador.
 
 Propuestas del agente, pendientes de autorizar: el menú se cierra con Escape, al hacer clic fuera y al desplazar la página; un rechazo del servidor (por ejemplo, última cuenta de administrador) se dice sobre la lista; la confirmación en el renglón dice "¿Desactivar?".
 
+### 24. Las pantallas sin sesión llevan el logo del módulo, la empresa y la licencia
+
+Decidió DataDave-Dev el 2026-11-28, al ver la entrada en el navegador y elegir entre dos variantes dibujadas. El detalle y lo descartado están en la [decisión 0027](../../../documents/decisiones/0027-entrada-con-logo-de-modulo.md).
+
+- **La mitad petróleo lleva el logo de TI interno, el nombre de la empresa y la licencia;** la entrada agrega un texto de bienvenida. **Descartado: encabezado petróleo con panel centrado.**
+- **El formulario de la entrada va en un panel** y su contraseña se puede mostrar. El alta inicial y el cambio obligatorio de contraseña heredan la mitad petróleo, sin panel.
+- **Reemplaza de la decisión 19** que las rutas de logo exijan sesión: `GET /api/packages/{nombre}/logo` y `/logo-dark` pasan la puerta sin sesión y antes del alta inicial. La puerta las reconoce por su forma exacta (cinco partes y un nombre de archivo de la lista fija); `GET /api/packages` sigue pidiendo sesión.
+- **Reemplaza de la decisión 13** la forma del estado sin sesión: `{ "state": "signed_out", "company": { "name": "Acme" } }`, también en la respuesta de salir.
+- **La interfaz pide el logo de `itdesk` por nombre** y, si la imagen no carga, muestra el de OSME, que va compilado.
+
+Propuestas del agente, pendientes de autorizar: las cuatro que lista la decisión 0027 (empresa en el cambio de contraseña, un solo texto para el control de la contraseña, texto alternativo del logo y candado junto a "Conexión cifrada").
+
+### 25. La pantalla de carga, redibujada
+
+Decidió DataDave-Dev el 2026-11-28, al ver en el navegador la pantalla de carga sin estilos (fondo gris, logo a tamaño completo y el texto suelto: las reglas de `.splash`, `.progress` y `.loading` nunca llegaron al repositorio) y elegir entre dos variantes dibujadas.
+
+- **Variante "centrada":** toda la pantalla en petróleo y, al centro, el logo a 320 px, 40 px abajo una barra de 240 px por 3 px con un tramo turquesa que la recorre, y "Cargando…" en 14 px; al pie, centrada, la licencia. **Descartado: la composición de la mitad petróleo de la entrada** (logo arriba a la izquierda y "Cargando…" grande), que era lo recomendado por el agente, y **reparar sin redibujar.**
+- **Reemplaza de la decisión 22 el logo:** va el de TI interno, igual que en la entrada, y el de OSME si el módulo no trae logo. **Descartado: dejar el de OSME.**
+- **Dentro de la aplicación, la misma barra** centrada en el área de contenido, con el riel en la línea de renglón y el tramo en petróleo, y "Cargando…" debajo.
+- La espera de 300 ms de la decisión 22 no cambia.
+
+Propuestas del agente, pendientes de autorizar: el tramo mide el 40 % de la barra y da una vuelta cada 1.4 s; con movimiento reducido queda quieto a media barra (lo que la decisión 22 ya dejaba propuesto); una prueba comprueba que la hoja de estilos trae las reglas de la carga, para que no vuelvan a faltar.
+
+### 26. La prueba de navegador vacía la base de desarrollo
+
+Decidió DataDave-Dev el 2026-11-28, al llegar a la tarea 10.1, respondiendo preguntas con opciones.
+
+- **La prueba de navegador corre contra la base que nombra `OSME_DB` y la deja vacía antes de empezar.** Se pierde lo que haya en ella cada vez que corre `pnpm e2e`. **Descartado: una base y un servidor desechables en otro puerto**, que era lo recomendado por el agente.
+- **La vacía un proyecto .NET pequeño con Npgsql** (`tests/Osme.E2E.Reset`), que borra la base y la crea de nuevo; Playwright lo corre y luego levanta el servidor. **Descartado: el paquete `pg` de npm** y **`docker compose exec`, solo en local.**
+- **La prueba de navegador del change 0-1-1 (`ticket.spec.ts`) se adapta a entrar primero** como administrador. **Descartado: borrarla** y **dejarla como estaba.**
+- **La captura de la advertencia del certificado la toma el agente con Chromium**, en español, y va en `documents/imagenes/advertencia-certificado.png`. **Descartado: que la tome el desarrollador** y **el README sin captura.**
+
+Consecuencias, escritas por el agente: `pnpm e2e` ya no reutiliza un servidor que esté corriendo, porque su base no estaría vacía, así que exige el puerto 5080 libre; las pruebas de navegador corren una tras otra y en orden, porque la primera hace el alta inicial y las demás entran con el administrador que deja.
+
+Propuestas del agente, pendientes de autorizar: la herramienta se niega si el host de `OSME_DB` no es `localhost`, `127.0.0.1` o `::1`, o si la base se llama `postgres`; y lee `OSME_DB` solo del entorno, igual que el servidor. La revisión de código señaló que el nombre del host frena pero no prueba que la base sea de esta máquina (un puerto reenviado también responde como `localhost`); falta decidir si se exige además una señal explícita, y cuál.
+
+### 27. Icono de la pestaña y maqueta
+
+Decidió DataDave-Dev el 2026-11-28, respondiendo preguntas con opciones.
+
+- **La pestaña del navegador lleva un icono de OSME**, hecho del logo de `brand/osme/` y servido por la propia instalación. **Descartado: sin icono por ahora** y **un icono que cambie con el módulo en pantalla.** Todavía no está construido: el agente lo muestra antes de darlo por bueno.
+- **Las doce pantallas de la maqueta no se exportan al repositorio.** La guía de interfaz y las pantallas construidas son la referencia. **Descartado: exportarlas a `documents/imagenes/`.**
+
+### 28. Correcciones tras las revisiones independientes
+
+El 2026-11-28 un agente sin el contexto de quien construyó hizo la revisión de seguridad y otro la de código ([proceso de calidad](../../../documents/proceso/calidad.md)). Ninguna dejó hallazgos críticos ni altos. Los informes y lo que falta decidir están en `tasks.md`, sección 11.
+
+DataDave-Dev no decidió hallazgo por hallazgo: dijo que se siguiera, y el agente aplicó lo que había recomendado. **Estas tres correcciones quedan pendientes de su firma:**
+
+- **Las sesiones se cierran en la misma transacción que quita el acceso** (desactivar, contraseña temporal, cambio de contraseña propia), y **la sesión de una entrada nace con la fila de la cuenta todavía bloqueada**. Antes iban después del `COMMIT`: un corte en ese hueco dejaba la cuenta cambiada con sus sesiones vivas, contra "Al desactivarla, el sistema SHALL terminar todas sus sesiones". De paso, con el ajuste de una sola sesión, dos entradas a la vez ya no dejan dos sesiones.
+- **Los intentos de entrada sobre un mismo usuario van uno tras otro, exista la cuenta o no**, con un candado asesor por nombre de usuario. Antes solo hacían fila los de una cuenta real, y esa diferencia se podía medir: incumplía la decisión 9 ("responden igual, y tardan lo mismo").
+- **Dos pruebas que faltaban**: abandonar a la mitad el alta de una cuenta, y que quien pide por `http://` no recibe datos.
+
 ## Risks / Trade-offs
+
+- **Sin sesión se sabe el nombre de la empresa y qué módulos tienen logo** (decisión 24). → Decisión de DataDave-Dev. No se entrega ningún otro dato; la lista de paquetes y todo lo demás siguen detrás de la sesión.
 
 - **La vista Usuarios permite nombrar administradores** (decisión 10). → Decisión de DataDave-Dev. La pantalla de roles lo dice junto a esa casilla, y cada asignación del rol de administrador va al registro.
 - **La vista Roles permite ampliar un rol que uno mismo tiene.** → Misma naturaleza que el anterior; queda en el registro.
@@ -462,9 +519,7 @@ Vuelta atrás: el código anterior ignora el esquema `core` y las llaves foráne
 
 ## Open Questions
 
-Las ocho que había al empezar se resolvieron el 2026-11-27 (decisiones 1, 2, 3, 4, 5, 6 y 12), y siete de las ocho que nacieron con el lenguaje visual también (decisión 19). Queda una, sin valor asumido:
-
-1. Si las doce pantallas de la maqueta se exportan como imágenes al repositorio (`documents/arquitectura/interfaz.md`, sección 10).
+Las ocho que había al empezar se resolvieron el 2026-11-27 (decisiones 1, 2, 3, 4, 5, 6 y 12), y siete de las ocho que nacieron con el lenguaje visual también (decisión 19). La que quedaba se resolvió el 2026-11-28 (decisión 27): las doce pantallas de la maqueta no se exportan al repositorio. No queda ninguna pregunta abierta de las del principio.
 
 Al construir la interfaz (sección 9, 2026-11-27) el agente escribió lo siguiente sin que un desarrollador lo decidiera. Está hecho y probado, pero **queda pendiente de autorizar**; cada punto se puede retirar o cambiar:
 
@@ -475,5 +530,5 @@ Al construir la interfaz (sección 9, 2026-11-27) el agente escribió lo siguien
 6. **Redacción de los textos de apoyo** en `messages.ts`: lo que hace cada acción (desactivar, contraseña temporal, desbloquear, reactivar), los avisos del asistente de alta, la ayuda del código de instalación y la de la entrada, el nombre del grupo "Acceso" y las etiquetas sobre el título. Describen comportamiento de las specs, pero la redacción es del agente y no se cotejó frase por frase contra ellas.
 7. **Dos eventos más en el registro** (alta inicial; contraseña actual incorrecta al cambiarla) y **`unlock: false` aceptado sin efecto** en `PATCH /api/users/{id}`.
 8. **En pantallas angostas (menos de 820 px) la barra lateral pasa arriba a todo el ancho.**
-9. **La pestaña del navegador no tiene icono** (el navegador pide `/favicon.ico` y recibe 404): falta decidir si lleva uno y cuál.
+9. ~~La pestaña del navegador no tiene icono.~~ **Decidido el 2026-11-28 (decisión 27):** lleva un icono de OSME. Falta construirlo.
 10. **Las respuestas de la API traen el nombre completo armado (`name`) y no sus tres partes.** Y el campo opcional lleva "(opcional)" junto a su etiqueta, texto que no viene de las specs.

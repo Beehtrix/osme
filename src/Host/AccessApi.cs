@@ -2,6 +2,7 @@
 using System.Net;
 using System.Text.Json;
 using Osme.Core.Access;
+using Osme.Core.Packages;
 
 namespace Osme.Host;
 
@@ -20,6 +21,7 @@ public sealed class AccessApi(
     private const string SessionPath = "/api/session";
     private const string PasswordPath = "/api/session/password";
     private const string SetupPath = "/api/setup";
+    private const string PackagesPath = "/api/packages";
     private static readonly object CallerKey = new();
 
     // A company never goes away, so a yes is remembered; a no is asked again.
@@ -109,6 +111,13 @@ public sealed class AccessApi(
         var isSignIn = HttpMethods.IsPost(method) && Is(path, SessionPath);
         var isSetup = HttpMethods.IsPost(method) && Is(path, SetupPath);
 
+        // The screens before a session show the logo of a module: a logo needs no session and no company.
+        if (HttpMethods.IsGet(method) && IsPackageLogo(path))
+        {
+            await next(context);
+            return;
+        }
+
         if (!await IsSetUpAsync(context.RequestAborted))
         {
             if (isState || isSetup) await next(context);
@@ -148,7 +157,9 @@ public sealed class AccessApi(
         {
             if (!await IsSetUpAsync(cancel))
                 return Api.Ok(new { State = "setup_required", CodeRequired = !IsServerMachine(context) });
-            return await ResolveAsync(context) is { } caller ? Api.Ok(await SignedInAsync(caller.Account, cancel)) : Api.Ok(SignedOut);
+            return await ResolveAsync(context) is { } caller
+                ? Api.Ok(await SignedInAsync(caller.Account, cancel))
+                : Api.Ok(await SignedOutAsync(cancel));
         });
 
         app.MapPost(SetupPath, async (HttpContext context, CancellationToken cancel) =>
@@ -203,7 +214,7 @@ public sealed class AccessApi(
             await sessions.CloseAsync(CallerOf(context).Token, cancel);
             log.Info("signed out {Username}", CallerOf(context).Account.Username);
             context.Response.Cookies.Delete(CookieName, Cookie(maxAge: null));
-            return Api.Ok(SignedOut);
+            return Api.Ok(await SignedOutAsync(cancel));
         });
 
         app.MapPost(PasswordPath, async (HttpContext context, CancellationToken cancel) =>
@@ -222,15 +233,19 @@ public sealed class AccessApi(
         });
     }
 
-    private static readonly object SignedOut = new { State = "signed_out" };
-
     // The company of an installation does not change in this change, so its name is read once.
     private string? _companyName;
+
+    private async Task<object> CompanyAsync(CancellationToken cancel) =>
+        new { Name = _companyName ??= await setup.CompanyNameAsync(cancel) ?? "" };
+
+    /// <summary>Nobody signed in: the sign-in screen says which company is being entered, and nothing else.</summary>
+    private async Task<object> SignedOutAsync(CancellationToken cancel) => new { State = "signed_out", Company = await CompanyAsync(cancel) };
 
     private async Task<object> SignedInAsync(Account account, CancellationToken cancel) => new
     {
         State = "signed_in",
-        Company = new { Name = _companyName ??= await setup.CompanyNameAsync(cancel) ?? "" },
+        Company = await CompanyAsync(cancel),
         Account = new { account.Id, account.Username, account.Name, account.MustChangePassword },
         account.IsAdministrator,
         account.Roles,
@@ -285,6 +300,13 @@ public sealed class AccessApi(
         && string.Equals(origin[0], $"{request.Scheme}://{request.Host.Value}", StringComparison.OrdinalIgnoreCase);
 
     private static bool Is(string path, string route) => string.Equals(path, route, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>`/api/packages/{name}/logo` or `/logo-dark`, and nothing else under the packages.</summary>
+    private static bool IsPackageLogo(string path)
+    {
+        var parts = path.Split('/');
+        return parts.Length == 5 && Is($"/{parts[1]}/{parts[2]}", PackagesPath) && LoadedPackage.LogoFiles.ContainsKey(parts[4]);
+    }
 
     /// <summary>A text of the body; whatever is missing or is not a text counts as empty.</summary>
     private static string Text(JsonElement body, string name) =>

@@ -173,11 +173,12 @@ public sealed class AccountAdministration(NpgsqlDataSource dataSource, Sessions 
             WHERE id = $1
             """, cancel, id, staysActive, password is null ? DBNull.Value : PasswordHasher.Hash(password), clearsLock, now, by.Id);
 
+        // Whoever is deactivated or gets a new password is out on their next request: their
+        // sessions end in this same transaction, so the change never stands without it.
+        if (!staysActive || password is not null) await sessions.CloseAllAsync(connection, transaction, id, cancel: cancel);
+
         var account = (await ReadAsync(connection, transaction, id, cancel)).Single();
         await transaction.CommitAsync(cancel);
-
-        // Whoever is deactivated or gets a new password is out on their next request.
-        if (!staysActive || password is not null) await sessions.CloseAllAsync(id, cancel: cancel);
 
         if (assignable is not null)
         {

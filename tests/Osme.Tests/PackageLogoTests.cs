@@ -61,16 +61,61 @@ public class PackageLogoTests
         Assert.Equal("""{"ok":false,"data":null,"error":{"code":"not_found","fields":null}}""", body.GetRawText());
     }
 
-    [Fact]
-    public async Task Without_a_session_no_logo_is_served()
+    [Theory]
+    [InlineData("logo")]
+    [InlineData("logo-dark")]
+    public async Task A_logo_is_served_without_a_session_because_the_sign_in_screen_shows_it(string file)
     {
         var (database, app, _) = await StartAsync();
         await using var __ = database; await using var ___ = app;
 
-        var response = await ApiTests.Send(app.Browser(), HttpMethod.Get, "/api/packages/itdesk/logo");
+        using var response = await app.Browser().GetAsync($"/api/packages/itdesk/{file}");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("image/svg+xml", response.Content.Headers.ContentType?.MediaType);
+        Assert.Contains("sandbox", string.Join(";", response.Headers.GetValues("Content-Security-Policy")));
+    }
+
+    [Fact]
+    public async Task A_logo_is_served_before_the_initial_setup_because_its_screen_shows_it()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var app = new OsmeApp(database.ConnectionString, Repo.MixedPackages);
+
+        using var logo = await app.Browser().GetAsync("/api/packages/itdesk/logo-dark");
+        var missing = await ApiTests.Send(app.Browser(), HttpMethod.Get, "/api/packages/gamma/logo-dark");
+        var list = await ApiTests.Send(app.Browser(), HttpMethod.Get, "/api/packages");
+
+        Assert.Equal(HttpStatusCode.OK, logo.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, missing.Status);
+        Assert.Equal((HttpStatusCode.Conflict, "setup_required"),
+            (list.Status, list.Body.GetProperty("error").GetProperty("code").GetString()));
+    }
+
+    [Theory]
+    [InlineData("/api/packages")]
+    [InlineData("/api/packages/itdesk")]
+    [InlineData("/api/packages/itdesk/logo/more")]
+    public async Task Without_a_session_nothing_else_of_the_packages_is_served(string url)
+    {
+        var (database, app, _) = await StartAsync();
+        await using var __ = database; await using var ___ = app;
+
+        var response = await ApiTests.Send(app.Browser(), HttpMethod.Get, url);
 
         Assert.Equal((HttpStatusCode.Unauthorized, "unauthenticated"),
             (response.Status, response.Body.GetProperty("error").GetProperty("code").GetString()));
+    }
+
+    [Fact]
+    public async Task Nobody_signed_in_is_told_the_name_of_the_company_and_nothing_else()
+    {
+        var (database, app, _) = await StartAsync();
+        await using var __ = database; await using var ___ = app;
+
+        var state = (await ApiTests.Send(app.Browser(), HttpMethod.Get, "/api/session")).Body.GetProperty("data");
+
+        Assert.Equal("""{"state":"signed_out","company":{"name":"Acme"}}""", state.GetRawText());
     }
 
     [Fact]

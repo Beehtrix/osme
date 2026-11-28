@@ -94,8 +94,9 @@ app.MapGet("/api/packages", () =>
         .OrderBy(p => p.Manifest.Name, StringComparer.Ordinal)
         .Select(p => new { p.Manifest.Name, p.Manifest.Version, p.Manifest.Label, p.HasLogo })));
 
-// The logo of a package, for the header of the interface. Looked up by name among the loaded
-// packages and by a fixed list of files: nothing in the request becomes part of a path.
+// The logo of a package, for the header of the interface and for the screens before a session:
+// the gate lets it through without one. Looked up by name among the loaded packages and by a
+// fixed list of files: nothing in the request becomes part of a path.
 app.MapGet("/api/packages/{name}/{logo}", (string name, string logo, HttpContext context) =>
 {
     if (packages.FirstOrDefault(p => p.Manifest.Name == name)?.LogoPath(logo) is not { } path) return Api.NotFound();

@@ -12,6 +12,9 @@ public sealed class SignIn(NpgsqlDataSource dataSource, Sessions sessions, TimeP
     public const int MaxFailedAttempts = 5;
     public static readonly TimeSpan LockTime = TimeSpan.FromMinutes(15);
 
+    /// <summary>First key of the advisory lock that puts the attempts on one username in line ("OSMU").</summary>
+    public const int UsernameLock = 0x4F534D55;
+
     /// <summary>
     /// Null when the sign-in is refused. An unknown user, a wrong password, a deactivated account
     /// and a locked one get the same answer after the same work, so nothing tells them apart.
@@ -25,10 +28,21 @@ public sealed class SignIn(NpgsqlDataSource dataSource, Sessions sessions, TimeP
         username = UsernameRules.Normalize(username);
         Guid id;
         bool mustChangePassword;
+        string token;
 
         await using (var connection = await dataSource.OpenConnectionAsync(cancel))
         await using (var transaction = await connection.BeginTransactionAsync(cancel))
         {
+            // Attempts on one username go one at a time whether the account exists or not: the row
+            // lock below only exists for a real account, and that difference could be timed.
+            await using (var line = new NpgsqlCommand(
+                "SELECT pg_advisory_xact_lock($1, hashtext($2))", connection, transaction))
+            {
+                line.Parameters.AddWithValue(UsernameLock);
+                line.Parameters.AddWithValue(username);
+                await line.ExecuteNonQueryAsync(cancel);
+            }
+
             string hash;
             bool isActive;
             int failedAttempts;
@@ -67,17 +81,22 @@ public sealed class SignIn(NpgsqlDataSource dataSource, Sessions sessions, TimeP
 
             var (isRight, locked) = await VerifyCountingAsync(
                 connection, transaction, id, hash, failedAttempts, lockedUntil, password, now, cancel);
-            await transaction.CommitAsync(cancel);
 
             if (!isRight)
             {
+                // Committed: a failure has to keep its count.
+                await transaction.CommitAsync(cancel);
                 log?.Warn("sign-in failed for {Username} from {Address}", username, address);
                 if (locked) log?.Warn("account {Username} locked for {Minutes} minutes", username, (int)LockTime.TotalMinutes);
                 return null;
             }
+
+            // The session is born with the row still locked: whoever deactivates the account or
+            // gives it a new password right after finds it and ends it.
+            token = await sessions.CreateAsync(connection, transaction, id, cancel);
+            await transaction.CommitAsync(cancel);
         }
 
-        var token = await sessions.CreateAsync(id, cancel);
         log?.Info("signed in {Username} from {Address}", username, address);
         return new SignInResult(token, id, mustChangePassword);
     }

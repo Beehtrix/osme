@@ -43,8 +43,16 @@ const messages = {
   encrypted: 'Conexión cifrada',
   noRoles: 'Tu cuenta no tiene nada asignado. Habla con tu administrador.',
 
+  // Before a session: the half that carries the brand
+  doorModule: 'TI interno',
+  doorModuleLogo: 'OSME IT Desk',
+  doorCompany: 'Empresa',
+  doorLicence: 'OSME · LGPL-3.0-or-later',
+
   // Sign in
   signInTitle: 'Entrar',
+  signInWelcome: 'Mesa de ayuda de TI interno. Entra con tu usuario para ver y registrar tickets.',
+  showPassword: 'Mostrar contraseña',
   username: 'Usuario',
   password: 'Contraseña',
   signIn: 'Entrar',

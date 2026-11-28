@@ -67,8 +67,14 @@ export interface SignedIn {
   permissions: Grant[]
 }
 
+/** Nobody signed in: the sign-in screen says which company is being entered. */
+export interface SignedOut {
+  state: 'signed_out'
+  company: { name: string }
+}
+
 /** What the server says of whoever is in front of it; the interface decides its first screen from this. */
-export type SessionState = { state: 'setup_required'; codeRequired: boolean } | { state: 'signed_out' } | SignedIn
+export type SessionState = { state: 'setup_required'; codeRequired: boolean } | SignedOut | SignedIn
 
 /** An account as the users screen lists it. */
 export interface UserAccount {

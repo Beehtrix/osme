@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test } from 'vitest'
 import App from './App'
-import { account, frame, ok, record, rejected, request, serve } from './test-helpers'
+import { account, frame, ok, record, rejected, request, serve, signedOut } from './test-helpers'
 
 const SESSION = 'GET /api/session'
 const screens = { 'GET /api/meta/sample.request': ok(request), 'GET /api/docs/sample.request': ok([record('1', 'Only')]) }
@@ -30,7 +30,7 @@ test('an installation without company shows the initial setup, and asks for the 
 })
 
 test('nobody signed in shows the sign-in screen and nothing else', async () => {
-  serve({ [SESSION]: ok({ state: 'signed_out' }) })
+  serve({ [SESSION]: ok(signedOut) })
   render(<App />)
 
   expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeInTheDocument()
@@ -62,7 +62,7 @@ test('when the server does not answer at the start the application says so and r
   serve({
     [SESSION]: () => {
       if (!alive) throw new TypeError('Failed to fetch')
-      return ok({ state: 'signed_out' })
+      return ok(signedOut)
     },
   })
   render(<App />)
@@ -78,7 +78,7 @@ test('an answer of no session on any screen leads to the sign-in screen', async 
   let signedIn = true
   serve({
     ...frame(),
-    [SESSION]: () => ok(signedIn ? account() : { state: 'signed_out' }),
+    [SESSION]: () => ok(signedIn ? account() : signedOut),
     'GET /api/meta/sample.request': ok(request),
     'GET /api/docs/sample.request': () => {
       signedIn = false
@@ -91,10 +91,80 @@ test('an answer of no session on any screen leads to the sign-in screen', async 
   expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeInTheDocument()
 })
 
+// ---- The half that carries the brand ----
+
+test('the sign-in screen says which company is entered, with the logo of the module, a welcome and the licence', async () => {
+  serve({ [SESSION]: ok(signedOut) })
+  render(<App />)
+
+  const brand = await screen.findByRole('banner')
+  expect(within(brand).getByRole('img', { name: 'OSME IT Desk' })).toHaveAttribute('src', '/api/packages/itdesk/logo-dark')
+  expect(within(brand).getByText('Empresa')).toBeInTheDocument()
+  expect(within(brand).getByText('Acme')).toBeInTheDocument()
+  expect(within(brand).getByText('Mesa de ayuda de TI interno. Entra con tu usuario para ver y registrar tickets.')).toBeInTheDocument()
+  expect(within(brand).getByText('OSME · LGPL-3.0-or-later')).toBeInTheDocument()
+  expect(within(screen.getByRole('main')).getByText('TI interno')).toBeInTheDocument()
+  expect(screen.getByText('Conexión cifrada')).toBeInTheDocument()
+})
+
+test('when the module brings no logo the screens before a session show the one of OSME', async () => {
+  serve({ [SESSION]: ok(signedOut) })
+  render(<App />)
+
+  fireEvent.error(await screen.findByRole('img', { name: 'OSME IT Desk' }))
+
+  expect(screen.getByRole('img', { name: 'OSME' })).not.toHaveAttribute('src', expect.stringContaining('/api/'))
+  expect(screen.queryByRole('img', { name: 'OSME IT Desk' })).not.toBeInTheDocument()
+})
+
+test('the initial setup and the temporary password carry the same half, without the welcome of the sign-in', async () => {
+  serve({ [SESSION]: ok({ state: 'setup_required', codeRequired: false }) })
+  const first = render(<App />)
+
+  const setup = await screen.findByRole('banner')
+  expect(within(setup).getByRole('img', { name: 'OSME IT Desk' })).toBeInTheDocument()
+  expect(within(setup).getByText('OSME · LGPL-3.0-or-later')).toBeInTheDocument()
+  expect(within(setup).queryByText('Empresa')).not.toBeInTheDocument()
+  expect(screen.queryByText(/Mesa de ayuda/)).not.toBeInTheDocument()
+  first.unmount()
+
+  serve({ [SESSION]: ok(temporary) })
+  render(<App />)
+
+  const change = await screen.findByRole('banner')
+  expect(within(change).getByRole('img', { name: 'OSME IT Desk' })).toBeInTheDocument()
+  expect(within(change).getByText('Acme')).toBeInTheDocument()
+  expect(screen.queryByText(/Mesa de ayuda/)).not.toBeInTheDocument()
+})
+
 // ---- Signing in ----
 
+test('the password of the sign-in can be shown and hidden again, and only there', async () => {
+  serve({ [SESSION]: ok(signedOut) })
+  const first = render(<App />)
+  const password = await screen.findByLabelText('Contraseña')
+  const show = screen.getByRole('button', { name: 'Mostrar contraseña' })
+  await userEvent.type(password, 'Abcdef1!')
+
+  expect(show).toHaveAttribute('aria-pressed', 'false')
+  await userEvent.click(show)
+  expect(password).toHaveAttribute('type', 'text')
+  expect(password).toHaveValue('Abcdef1!')
+  expect(show).toHaveAttribute('aria-pressed', 'true')
+
+  await userEvent.click(show)
+  expect(password).toHaveAttribute('type', 'password')
+  first.unmount()
+
+  serve({ [SESSION]: ok({ state: 'setup_required', codeRequired: false }) })
+  render(<App />)
+  await screen.findByLabelText('Contraseña')
+  expect(screen.queryByRole('button', { name: 'Mostrar contraseña' })).not.toBeInTheDocument()
+})
+
+
 test('the right username and password get into the application, from the keyboard', async () => {
-  const fetchMock = serve({ ...frame(), [SESSION]: ok({ state: 'signed_out' }), 'POST /api/session': ok(account()), ...screens })
+  const fetchMock = serve({ ...frame(), [SESSION]: ok(signedOut), 'POST /api/session': ok(account()), ...screens })
   render(<App />)
 
   await userEvent.type(await screen.findByLabelText('Usuario'), 'admin')
@@ -105,7 +175,7 @@ test('the right username and password get into the application, from the keyboar
 })
 
 test('a refused sign-in says so without saying which was wrong, and can be tried again', async () => {
-  serve({ [SESSION]: ok({ state: 'signed_out' }), 'POST /api/session': rejected('invalid_credentials') })
+  serve({ [SESSION]: ok(signedOut), 'POST /api/session': rejected('invalid_credentials') })
   render(<App />)
 
   await userEvent.type(await screen.findByLabelText('Usuario'), 'admin')
@@ -313,7 +383,7 @@ test('a wrong current password and a new one equal to it are said on their field
 })
 
 test('with a temporary password one can still leave', async () => {
-  serve({ [SESSION]: ok(temporary), 'DELETE /api/session': ok({ state: 'signed_out' }) })
+  serve({ [SESSION]: ok(temporary), 'DELETE /api/session': ok(signedOut) })
   render(<App />)
 
   await userEvent.click(await screen.findByRole('button', { name: 'Salir' }))

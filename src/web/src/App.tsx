@@ -49,8 +49,8 @@ export default function App() {
   const leave = () => api.signOut().then(session.set, session.reload)
 
   if (state.state === 'setup_required') return <SetupScreen codeRequired={state.codeRequired} onDone={session.set} />
-  if (state.state === 'signed_out') return <SignInScreen onDone={session.set} />
-  if (state.account.mustChangePassword) return <TemporaryPasswordScreen onDone={session.set} onLeave={leave} />
+  if (state.state === 'signed_out') return <SignInScreen company={state.company.name} onDone={session.set} />
+  if (state.account.mustChangePassword) return <TemporaryPasswordScreen company={state.company.name} onDone={session.set} onLeave={leave} />
 
   return (
     <AccountProvider value={state}>

@@ -75,7 +75,7 @@ La interfaz SHALL funcionar completa, con su tipografía, sus logos y sus iconos
 
 ### Requirement: La espera se muestra con la pantalla de carga
 
-La interfaz SHALL mostrar, mientras arranca y la respuesta del servidor tarda más de 300 ms, una pantalla completa en el color del encabezado con el logo de OSME, una barra de avance y el texto de carga. Dentro de la aplicación, una pantalla que espera sus datos más de 300 ms SHALL mostrar la misma barra en el área de contenido. Si la respuesta llega antes, la interfaz NO SHALL mostrar nada de carga.
+La interfaz SHALL mostrar, mientras arranca y la respuesta del servidor tarda más de 300 ms, una pantalla completa en el color del encabezado con, al centro, el logo del módulo TI interno (el de OSME si el módulo no trae logo), una barra de avance y el texto de carga, y al pie la licencia "OSME · LGPL-3.0-or-later". Dentro de la aplicación, una pantalla que espera sus datos más de 300 ms SHALL mostrar la misma barra en el área de contenido. Si la respuesta llega antes, la interfaz NO SHALL mostrar nada de carga.
 
 #### Scenario: Arranque lento
 - **WHEN** alguien abre el sistema y el servidor tarda más de 300 ms en responder
@@ -89,3 +89,44 @@ La interfaz SHALL mostrar, mientras arranca y la respuesta del servidor tarda m�
 #### Scenario: Pantalla lenta dentro de la aplicación
 - **WHEN** una lista tarda más de 300 ms en llegar
 - **THEN** la barra de carga aparece en el área de contenido, con el encabezado y la barra lateral en su sitio
+
+### Requirement: Las pantallas sin sesión dicen a qué se entra
+
+Las pantallas sin sesión (entrada, alta inicial y cambio obligatorio de contraseña) SHALL mostrar, en la mitad de la marca, el logo del módulo TI interno y la licencia "OSME · LGPL-3.0-or-later"; cuando la instalación ya tiene empresa, SHALL mostrar además su nombre bajo el rótulo "Empresa". Si el módulo no está cargado o no trae logo, SHALL mostrar el logo de OSME.
+
+La pantalla de entrada SHALL mostrar además el texto "Mesa de ayuda de TI interno. Entra con tu usuario para ver y registrar tickets.", su formulario dentro de un panel con el rótulo "TI interno", y un control que muestra y vuelve a ocultar la contraseña escrita. Ese control NO SHALL aparecer en los demás campos de contraseña.
+
+El servidor SHALL entregar sin sesión el nombre de la empresa, en el estado de quien no ha entrado, y los logos de los paquetes cargados, también antes del alta inicial. NO SHALL entregar sin sesión la lista de paquetes ni ningún otro dato de la instalación.
+
+En pantalla de menos de 820 px de ancho, la mitad de la marca SHALL pasar arriba y mostrar solo el logo y el nombre de la empresa.
+
+#### Scenario: Entrada con empresa
+- **WHEN** alguien sin sesión abre el sistema en una instalación con empresa
+- **THEN** ve el logo de TI interno, el nombre de la empresa, el texto de bienvenida y la licencia
+- **AND** ve el formulario de entrada dentro de un panel
+
+#### Scenario: Módulo sin logo
+- **WHEN** la imagen del logo del módulo no se puede cargar
+- **THEN** la pantalla muestra el logo de OSME en su lugar
+
+#### Scenario: Mostrar la contraseña
+- **WHEN** alguien escribe su contraseña en la entrada y activa el control de mostrar
+- **THEN** ve lo que escribió
+- **AND** al activarlo de nuevo vuelve a quedar oculta
+
+#### Scenario: Alta inicial
+- **WHEN** alguien abre el sistema en una instalación sin empresa
+- **THEN** ve el logo de TI interno y la licencia, sin nombre de empresa ni texto de bienvenida
+- **AND** los campos de contraseña no ofrecen el control de mostrar
+
+#### Scenario: Cambio obligatorio de contraseña
+- **WHEN** alguien entra con una contraseña temporal
+- **THEN** ve el logo de TI interno, el nombre de la empresa y la licencia, sin texto de bienvenida
+
+#### Scenario: Logo pedido sin sesión
+- **WHEN** se pide el logo de un paquete cargado sin haber entrado
+- **THEN** el servidor lo entrega como imagen que no puede ejecutar scripts
+
+#### Scenario: Lista de paquetes sin sesión
+- **WHEN** se pide la lista de paquetes sin haber entrado
+- **THEN** el servidor responde que falta la sesión y no entrega ningún dato

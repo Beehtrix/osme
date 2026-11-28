@@ -129,4 +129,57 @@ public class SignInTests
 
         Assert.True((await access.SignIn.SignInAsync("mlopez", Right))!.MustChangePassword);
     }
+
+    [Theory]
+    [InlineData("mlopez")]
+    [InlineData("nobody")]
+    public async Task Attempts_on_the_same_username_wait_in_line_whether_the_account_exists_or_not(string username)
+    {
+        await using var access = await AccessDatabase.CreateAsync();
+        await access.AddAccountAsync("mlopez");
+
+        // Someone else is in the middle of an attempt on that username.
+        await using var connection = await access.Database.DataSource.OpenConnectionAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
+        await using (var hold = new Npgsql.NpgsqlCommand(
+            "SELECT pg_advisory_xact_lock($1, hashtext($2))", connection, transaction))
+        {
+            hold.Parameters.AddWithValue(Osme.Core.Access.SignIn.UsernameLock);
+            hold.Parameters.AddWithValue(username);
+            await hold.ExecuteNonQueryAsync();
+        }
+
+        var attempt = access.SignIn.SignInAsync(username.ToUpperInvariant(), "Wrong-1234");
+        await Task.Delay(TimeSpan.FromSeconds(1));
+        Assert.False(attempt.IsCompleted);
+
+        await transaction.CommitAsync();
+        Assert.Null(await attempt.WaitAsync(TimeSpan.FromSeconds(30)));
+    }
+
+    [Fact]
+    public async Task A_sign_in_opens_its_session_in_the_same_step_that_checks_the_password()
+    {
+        await using var access = await AccessDatabase.CreateAsync();
+        var account = await access.AddAccountAsync("mlopez");
+
+        // While the row of the account is held, a sign-in can neither check the password nor leave a session behind.
+        await using var connection = await access.Database.DataSource.OpenConnectionAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
+        await using (var hold = new Npgsql.NpgsqlCommand(
+            "UPDATE core.user_account SET is_active = false WHERE id = $1", connection, transaction))
+        {
+            hold.Parameters.AddWithValue(account);
+            await hold.ExecuteNonQueryAsync();
+        }
+        await access.Sessions.CloseAllAsync(connection, transaction, account);
+
+        var attempt = access.SignIn.SignInAsync("mlopez", Right);
+        await Task.Delay(TimeSpan.FromSeconds(1));
+        Assert.False(attempt.IsCompleted);
+
+        await transaction.CommitAsync();
+        Assert.Null(await attempt.WaitAsync(TimeSpan.FromSeconds(30)));
+        Assert.Equal(0L, await access.SessionCountAsync());
+    }
 }

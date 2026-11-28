@@ -53,6 +53,9 @@ export const frame = (state: unknown = account(), modules: PackageSummary[] = [s
   'GET /api/packages': ok(modules),
 })
 
+/** Nobody signed in, as the server says it: the sign-in screen names the company. */
+export const signedOut = { state: 'signed_out', company: { name: 'Acme' } }
+
 export const ok = (data: unknown) => ({ ok: true, data, error: null })
 export const rejected = (code: string, fields: unknown[] = []) => ({ ok: false, data: null, error: { code, fields } })
 
