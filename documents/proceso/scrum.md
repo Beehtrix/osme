@@ -10,3 +10,4 @@ OSME se trabaja con Scrum.
 - **Equipo núcleo y comunidad**: el equipo núcleo trabaja por sprints. La comunidad externa aporta por issues y pull requests, que el Product Owner prioriza.
 - **Capacidad**: DataDave-Dev trabaja a tiempo parcial, solo con IA, sin fecha objetivo. El alcance de cada fase es fijo; la fase termina cuando termina.
 - **Entregas**: cada fase se parte en entregas que funcionan de punta a punta y se pueden instalar y usar. Ver [hoja de ruta](../hoja-de-ruta/hoja-de-ruta.md).
+- **Releases**: al terminar cada entrega se lanza un release, con la versión de la entrega. Ver [releases](releases.md).

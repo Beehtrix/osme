@@ -16,7 +16,7 @@
 | [decisiones/](decisiones/README.md) | Una decisión por archivo, numeradas |
 | [hoja-de-ruta/](hoja-de-ruta/hoja-de-ruta.md) | Fases y su orden |
 | [fases/](fases/) | Diseño detallado de cada fase, una carpeta por fase |
-| [proceso/](proceso/scrum.md) | Forma de trabajo: [Scrum](proceso/scrum.md), [OpenSpec con la clave de los changes](proceso/openspec.md) y [calidad y definición de terminado](proceso/calidad.md) |
+| [proceso/](proceso/scrum.md) | Forma de trabajo: [Scrum](proceso/scrum.md), [OpenSpec con la clave de los changes](proceso/openspec.md), [calidad y definición de terminado](proceso/calidad.md) y [releases](proceso/releases.md) |
 | `../openspec/` | Backlog: un change por rebanada, con historias y criterios de aceptación |
 
 ## Fases
