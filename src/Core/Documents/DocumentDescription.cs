@@ -7,12 +7,26 @@ public enum FieldType { Text, LongText, Option, Datetime }
 /// Internal description of a document. Tables, validation, API and screens read this model,
 /// never the declaring class, so fields that do not come from a class can join it later.
 /// </summary>
-public sealed record DocumentDescription(string Package, string Name, string Label, IReadOnlyList<FieldDescription> Fields)
+public sealed record DocumentDescription(
+    string Package,
+    string Name,
+    string Label,
+    IReadOnlyList<FieldDescription> Fields,
+    string? PluralLabel = null,
+    string? Description = null,
+    string? Icon = null)
 {
     public string Key => $"{Package}.{Name}";
 }
 
-public sealed record FieldOption(string Value, string Label);
+/// <summary>An option and what it means at a glance: one of <see cref="Tones"/>.</summary>
+public sealed record FieldOption(string Value, string Label, string Tone = FieldOption.Neutral)
+{
+    public const string Neutral = "neutral";
+
+    /// <summary>The meanings the interface knows how to show (decision 0032).</summary>
+    public static readonly IReadOnlySet<string> Tones = new HashSet<string> { Neutral, "info", "success", "warning", "danger" };
+}
 
 public sealed record FieldDescription(
     string Name,

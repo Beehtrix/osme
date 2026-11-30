@@ -81,8 +81,15 @@ public class ApiTests
         Assert.All(fields["priority"].GetProperty("options").EnumerateArray(), o => Assert.False(string.IsNullOrEmpty(o.GetProperty("label").GetString())));
         Assert.All(fields.Values, f => Assert.False(string.IsNullOrEmpty(f.GetProperty("label").GetString())));
 
+        // What lets a person recognise the document at a glance: its plural, what it is for, its icon and the tone of each option.
+        Assert.Equal(("Tickets", "ticket"), (data.GetProperty("pluralLabel").GetString(), data.GetProperty("icon").GetString()));
+        Assert.False(string.IsNullOrEmpty(data.GetProperty("description").GetString()));
+        Assert.Equal(["info", "warning", "danger"], fields["priority"].GetProperty("options").EnumerateArray().Select(o => o.GetProperty("tone").GetString()));
+
         var listed = await Send(client, HttpMethod.Get, "/api/meta");
-        Assert.Equal("itdesk.ticket", listed.Body.GetProperty("data")[0].GetProperty("key").GetString());
+        var first = listed.Body.GetProperty("data")[0];
+        Assert.Equal(("itdesk.ticket", "Tickets", "ticket"),
+            (first.GetProperty("key").GetString(), first.GetProperty("pluralLabel").GetString(), first.GetProperty("icon").GetString()));
 
         static (string?, bool, bool) Shape(JsonElement field) =>
             (field.GetProperty("type").GetString(), field.GetProperty("required").GetBoolean(), field.GetProperty("readOnly").GetBoolean());

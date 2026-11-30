@@ -32,3 +32,7 @@ Una decisión por archivo: qué se decidió, por qué y qué se descartó. Los n
 | 0026 | [La interfaz aprovecha el ancho de la pantalla](0026-aprovechar-el-ancho.md) |
 | 0027 | [Las pantallas sin sesión llevan el logo del módulo, la empresa y la licencia](0027-entrada-con-logo-de-modulo.md) |
 | 0028 | [Proceso de calidad: un change se cierra con criterios, revisión independiente y firma](0028-proceso-de-calidad.md) |
+| 0029 | [Cuenta de sistema: la instalación siempre tiene una cuenta de administración](0029-cuenta-de-sistema.md) |
+| 0030 | [El alta inicial va por pasos y con un estilo propio](0030-alta-inicial-por-pasos.md) |
+| 0031 | [Las pantallas sin sesión comparten la mitad petróleo del alta inicial](0031-mitad-petroleo-de-las-pantallas-sin-sesion.md) |
+| 0032 | [Sistema de componentes: colores de estado, iconos y piezas reutilizables](0032-sistema-de-componentes.md) |

@@ -1,0 +1,123 @@
+## Context
+
+Motivo y alcance: ver `proposal.md`. Decisión de proyecto: `documents/decisiones/0032-sistema-de-componentes.md`. El sistema, pieza por pieza: `documents/arquitectura/interfaz.md`.
+
+Estado de partida, leído del código el 2026-11-29:
+
+- La interfaz seguía el lenguaje "Institucional" (decisiones 0024 a 0026): dos colores de marca y un rojo, sin iconos ni sombras, encabezado petróleo con la cuenta a la vista, buscador en la barra lateral, banda de migas y rótulo sobre cada título.
+- Un módulo declaraba de un documento su nombre y sus campos; de un campo de opciones, sus valores y sus textos (`DocumentAttribute`, `FieldAttribute`). La interfaz no sabía nada más.
+- El alta inicial acababa de estrenar un estilo propio (decisión 0030) y las tres pantallas sin sesión compartían mitad petróleo (decisión 0031).
+
+**Verificado ejecutándolo (2026-11-29):**
+
+- `pnpm --dir src/web test`: 115 de 115 en 8 archivos. Las cinco pruebas de la estructura que describían el encabezado anterior se reescribieron; las cuatro nuevas (menú de cuenta, plural e icono declarados, documento sin declarar nada, etiqueta con tono) pasan.
+- `pnpm --dir src/web build` sin errores; el arranque pesa 292 kB (89 kB comprimido), frente a 277 kB antes del change. `pnpm --dir src/web lint` sin avisos nuevos.
+- `dotnet build src/Core`: sin advertencias ni errores.
+- A la vista, a 1440 px, en capturas de una vista previa con datos de ejemplo (sin servidor): lista de tickets con etiquetas de prioridad, detalle, formulario con un rechazo, Usuarios con los cuatro estados de cuenta, detalle de una cuenta bloqueada, Roles y el menú de cuenta abierto. Y la entrada, servida por el servidor real.
+
+**Sin verificar:**
+
+- **Las pruebas del servidor no se corrieron.** `dotnet test` necesita compilar el módulo a `artifacts/packages/`, y el servidor de desarrollo en marcha tiene esa DLL bloqueada. Las pruebas nuevas de `DocumentModelBuilderTests` y `ApiTests` están escritas y no se han visto pasar ni fallar.
+- La lista vacía, el alta de cuenta por pasos, Ajustes de acceso, el formulario de rol, el alta inicial y el cambio obligatorio de contraseña con la forma nueva no se vieron en pantalla.
+- Nada se vio con el servidor real por dentro (el agente no tiene sesión), ni en pantalla angosta, ni con lector de pantalla.
+
+**Un tropiezo al construir, ya reparado.** Un intento de compilar las pruebas con el servidor en marcha borró de `artifacts/packages/Osme.Modules.ItDesk/` los logos y dos archivos de apoyo (no pudo borrar la DLL en uso), y el logo del módulo respondió 404 durante un rato. Se restauraron copiándolos de la salida de compilación del propio módulo; la DLL nunca cambió. No se volvió a compilar nada del servidor.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- Que lo importante se vea de un vistazo, con piezas que valen para cualquier módulo.
+- Que un módulo diga qué significa cada cosa sin diseñar nada.
+- Un solo estilo en todo OSME, también antes de entrar.
+
+**Non-Goals:**
+
+- No construye funciones nuevas del ticket ni de las listas.
+- No cambia la base de datos, las rutas ni los permisos.
+- No adapta la estructura a celular.
+
+## Decisions
+
+Las catorce decisiones de dirección las tomó David De Leon (DataDave-Dev) entre el 2026-11-28 y el 2026-11-29, en tres rondas de preguntas con opciones; están en la decisión 0032 con sus alternativas descartadas. En todas eligió lo recomendado. Aquí quedan las de construcción.
+
+### 1. El significado se declara; la interfaz lo pinta
+
+`[Document]` gana `PluralLabel`, `Description` e `Icon`; `[Field]` gana `OptionTones`, uno por opción. El constructor del modelo rechaza un icono que no esté en minúsculas con guiones y un tono que no sea uno de los cinco, y exige un tono por opción. Lo no declarado vale nulo (o `neutral` en una opción).
+
+- **Descartado: una tabla en la interfaz de documento a icono y de valor a color**: la interfaz tendría que conocer cada módulo, contra la decisión 0003, y una extensión quedaría fuera.
+- **Descartado: declarar un color**: el módulo diseñaría. Declara un significado.
+
+### 2. El icono declarado se busca por nombre en el juego completo, aparte del arranque
+
+`DocumentIcon` pide el catálogo de Lucide y el icono nombrado solo cuando un documento declara uno; mientras llega, o si el nombre no existe, muestra el icono genérico.
+
+- **Descartado: `DynamicIcon` de Lucide tal cual**: mete el catálogo en el arranque (de 277 a 453 kB, medido).
+- **Descartado: una lista corta de iconos permitidos en la interfaz**: un módulo o una extensión no podría nombrar uno fuera de ella sin tocar la interfaz.
+- **Costo aceptado**: el juego completo viaja con la aplicación, unos 2 000 archivos pequeños y 4 MB en `wwwroot`.
+
+### 3. Las piezas viven en un archivo, `ui.tsx`
+
+`Tag`, `Notice`, `EmptyState`, `Initials` y `DocumentIcon`. `ScreenHeader` se queda en `shell.tsx`, con la estructura.
+
+- **Descartado: una carpeta por componente**: son cinco piezas de pocas líneas.
+
+### 4. Una opción solo es etiqueta cuando tiene tono
+
+`FieldValue` muestra una opción con tono declarado como etiqueta de su color, con un punto delante; sin tono, como texto.
+
+- **Descartado: toda opción como etiqueta neutra**: un catálogo cualquiera (un tipo, un área) se llenaría de recuadros sin significado.
+
+### 5. Los estilos se reemplazan desde los cimientos, con los mismos nombres
+
+Las variables de color y forma conservan su nombre con valor nuevo, y se agregan las de estado y sombra; así lo que no se tocó (reglas de contraseña, pasos, detalle) toma la forma nueva sin editarse. Las reglas propias del alta inicial que fijaban radios y altura de control se retiraron.
+
+- **Descartado: una hoja de estilos nueva junto a la anterior**: dos fuentes de verdad durante la transición.
+
+### 6. El buscador en la barra superior trae la barra lateral a la vista
+
+Con algo escrito, la barra lateral se muestra aunque esté oculta, sin cambiar lo que el navegador recuerda.
+
+- **Descartado: no mostrarla**: se escribiría en un buscador sin ver resultados.
+
+### 7. El menú de cuenta es un menú propio, no el de "Más" de las tablas
+
+El de las tablas se coloca contra la ventana para no cortarse dentro de una tabla que se desplaza; el de la cuenta cuelga de su botón.
+
+- **Descartado: generalizar el de las tablas**: mezclaba dos formas de colocarse por ahorrar veinte líneas.
+
+## Risks / Trade-offs
+
+- **La prioridad Normal sale en ámbar**, y ámbar significa "atención". Casi todos los tickets son normales, así que la lista puede pedir atención de más. → Propuesta 5 de la decisión 0032: revisar qué tono declara TI interno.
+- **El change toca casi todos los archivos de la interfaz** encima de dos changes sin cerrar. → Los tres van en la misma rama; conviene cerrarlos juntos o en orden.
+- **Controles de 36 y 40 px en las barras.** → Solo en las barras; se revisa con la adaptación a celular (`0-4-1`).
+- **El menú de cuenta no se recorre con flechas.** → Se recorre con Tab; propuesta 9 de la decisión 0032.
+- **Las pruebas de componente no ven el color.** Comprueban clases, textos y roles; que un tono se vea como debe solo lo dice la vista. → Comprobación manual en las tareas.
+- **La guía describe componentes que no existen** (indicador, actividad, medidor, vistas, paginación). → Marcados como no construidos, para que nadie los dé por hechos.
+
+## Migration Plan
+
+Interfaz y núcleo se despliegan juntos con la compilación de siempre. La interfaz tolera un servidor anterior (trata como ausentes los datos nuevos), así que el orden no importa. Volver atrás es revertir el change; no hay datos que migrar.
+
+## Open Questions
+
+Las dieciocho propuestas del agente de la decisión 0032, sin autorizar. En corto:
+
+1. Valores de los cuatro colores de estado y del rojo de peligro.
+2. Valores de los neutros nuevos.
+3. Nombres en la declaración y en la API.
+4. Formato del nombre del icono y qué pasa si no existe.
+5. Lo que declara TI interno, con la duda sobre la prioridad Normal en ámbar.
+6. Opción con tono como etiqueta con punto; sin tono, texto.
+7. Tono e icono de cada estado de cuenta y de rol.
+8. Iconos de las pantallas del núcleo y el genérico.
+9. Comportamiento del menú de cuenta.
+10. La barra lateral se muestra mientras se busca.
+11. "Más" como tres puntos.
+12. Formularios en tarjeta con franja al pie.
+13. Qué color lleva cada tipo de aviso.
+14. La lista vacía con icono y los textos de siempre.
+15. Barra lateral de 244 px.
+16. Medidas y colores de los pasos en flecha.
+17. Duraciones y alcance del movimiento.
+18. Componentes descritos y no construidos.

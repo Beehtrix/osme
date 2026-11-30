@@ -3,6 +3,7 @@ import { type FormEvent, type ReactNode, useRef, useState } from 'react'
 import { ApiFailure, type FieldError } from './api'
 import { describeError, type MessageKey, t } from './messages'
 import { brokenPasswordRules } from './password-rules'
+import { Notice } from './ui'
 
 interface TextFieldProps {
   name: string
@@ -213,9 +214,9 @@ export function useSubmit<T>(
 export function FormProblem({ problem, children }: { problem: string; children?: ReactNode }) {
   if (!problem) return null
   return (
-    <div role="alert" className="form-problem">
+    <Notice tone="danger" role="alert" className="form-problem">
       <p>{problem}</p>
       {children}
-    </div>
+    </Notice>
   )
 }

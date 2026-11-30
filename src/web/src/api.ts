@@ -2,9 +2,14 @@
 
 export type FieldType = 'text' | 'long_text' | 'option' | 'datetime'
 
+/** What a state means at a glance (decision 0032). */
+export type Tone = 'neutral' | 'info' | 'success' | 'warning' | 'danger'
+
 export interface FieldOption {
   value: string
   label: string
+  /** Declared by the module; an option without one is neutral. */
+  tone?: Tone
 }
 
 export interface FieldDescription {
@@ -24,6 +29,10 @@ export interface DocumentSummary {
   label: string
   /** The package that declares it: the sidebar groups the documents by it. */
   package: string
+  /** What it is called where it is many: its list and the navigation. */
+  pluralLabel?: string | null
+  /** Its icon, by name in the icon set of the interface. */
+  icon?: string | null
 }
 
 export interface PackageSummary {
@@ -34,6 +43,8 @@ export interface PackageSummary {
 }
 
 export interface DocumentDescription extends DocumentSummary {
+  /** One line that says what the document is for. */
+  description?: string | null
   fields: FieldDescription[]
 }
 

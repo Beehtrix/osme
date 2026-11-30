@@ -38,7 +38,7 @@ const messages = {
   noOptionsFound: 'Ninguna opción coincide.',
   hideSidebar: 'Ocultar el menú',
   showSidebar: 'Mostrar el menú',
-  changePasswordLink: 'cambiar contraseña',
+  accountMenu: 'Cuenta',
   signOut: 'Salir',
   encrypted: 'Conexión cifrada',
   noRoles: 'Tu cuenta no tiene nada asignado. Habla con tu administrador.',
@@ -58,11 +58,24 @@ const messages = {
   signIn: 'Entrar',
   signingIn: 'Entrando…',
   forgotPassword: '¿Olvidaste tu contraseña? Pide una temporal a quien administra los usuarios.',
+  rememberUsername: 'Recordar mi usuario',
   invalidCredentials: 'El usuario o la contraseña no son correctos.',
 
   // Initial setup
-  setupTitle: 'Crea tu empresa y tu cuenta de administrador',
-  setupLead: 'Es el primer arranque de esta instalación. Se hace una sola vez.',
+  setupEyebrow: 'Primer arranque',
+  setupHeadline: 'Pon en marcha tu instalación',
+  setupOnce: 'Se hace una sola vez en esta instalación.',
+  'setupStep.company': 'Empresa',
+  'setupStep.account': 'Tu cuenta',
+  'setupStep.access': 'Acceso',
+  'setupTitle.company': '¿Cómo se llama tu empresa?',
+  'setupLead.company': 'Es el nombre que verán todos al entrar.',
+  'setupTitle.account': '¿Quién administra?',
+  'setupLead.account': 'Tus datos: serás la primera persona con acceso.',
+  'setupTitle.access': 'Elige cómo vas a entrar',
+  'setupLead.access': 'Tu usuario y tu contraseña de administrador.',
+  'setupTitle.review': 'Revisa antes de crear',
+  'setupLead.review': 'Nada se crea hasta que confirmes.',
   companyName: 'Nombre de la empresa',
   personName: 'Nombre',
   firstSurname: 'Apellido paterno',
@@ -96,7 +109,6 @@ const messages = {
   passwordsMatch: 'Coincide con la contraseña.',
 
   // Users
-  usersEyebrow: 'Acceso · Registro',
   newUser: 'Nuevo usuario',
   userRoles: 'Roles',
   state: 'Estado',
@@ -148,7 +160,6 @@ const messages = {
   createAnother: 'Crear otra cuenta',
 
   // Roles
-  rolesEyebrow: 'Acceso · Registro',
   newRole: 'Nuevo rol',
   roleName: 'Nombre',
   origin: 'Origen',
@@ -179,7 +190,6 @@ const messages = {
   reactivateRoleEffect: 'Vuelve a conceder sus permisos a las mismas cuentas.',
 
   // Access settings
-  settingsEyebrow: 'Acceso · Ajustes',
   allowMultipleSessions: 'Permitir varias sesiones a la vez',
   allowMultipleSessionsEffect:
     'Si lo desactivas, entrar en un equipo cierra las demás sesiones de esa cuenta. Vale para todas las cuentas y aplica en la siguiente entrada, sin reiniciar.',

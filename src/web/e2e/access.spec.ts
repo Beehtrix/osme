@@ -9,16 +9,24 @@ test('from an empty installation to a requester who only sees their own tickets'
   const administratorTicket = 'El proyector de la sala no enciende'
   const requesterTicket = 'No imprime la impresora del segundo piso'
 
-  // Initial setup, from the server's own machine: no installation code is asked.
+  // Initial setup, in four steps, from the server's own machine: no installation code is asked.
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Crea tu empresa y tu cuenta de administrador' })).toBeVisible()
-  await expect(page.getByLabel('Código de instalación')).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: '¿Cómo se llama tu empresa?' })).toBeVisible()
   await page.getByLabel('Nombre de la empresa').fill(company)
+  await page.getByRole('button', { name: 'Siguiente' }).click()
   await page.getByLabel('Nombre', { exact: true }).fill(administrator.givenName)
   await page.getByLabel('Apellido paterno').fill(administrator.firstSurname)
+  await page.getByRole('button', { name: 'Siguiente' }).click()
+  await expect(page.getByLabel('Código de instalación')).toHaveCount(0)
   await page.getByLabel('Usuario', { exact: true }).fill(administrator.username)
   await page.getByLabel('Contraseña', { exact: true }).fill(administrator.password)
   await page.getByLabel('Repetir contraseña').fill(administrator.password)
+  await page.getByRole('button', { name: 'Siguiente' }).click()
+  // The review: what was typed, and never the password.
+  await expect(page.getByRole('heading', { name: 'Revisa antes de crear' })).toBeVisible()
+  await expect(page.getByRole('main')).toContainText(company)
+  await expect(page.getByRole('main')).toContainText(administrator.username)
+  await expect(page.getByRole('main')).not.toContainText(administrator.password)
   await page.getByRole('button', { name: 'Crear empresa y entrar' }).click()
 
   const sections = page.getByRole('navigation', { name: 'Secciones' })
@@ -51,7 +59,9 @@ test('from an empty installation to a requester who only sees their own tickets'
   await page.getByRole('button', { name: 'Crear cuenta' }).click()
   await expect(page.getByRole('heading', { name: 'Cuenta creada' })).toBeVisible()
 
-  await page.getByRole('button', { name: 'Salir' }).click()
+  // Leaving is in the menu of the account, behind its name in the top bar.
+  await page.getByRole('button', { name: `${administrator.givenName} ${administrator.firstSurname}` }).click()
+  await page.getByRole('menuitem', { name: 'Salir' }).click()
 
   // With the temporary password the only thing to do is change it.
   await signIn(page, requester.username, requester.temporary)

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test } from 'vitest'
 import App from './App'
@@ -12,21 +12,35 @@ const temporary = account({ account: { id: 'me', username: 'rsoto', name: 'Rosa 
 const bodyOf = (fetchMock: ReturnType<typeof serve>, method: string, url: string) =>
   JSON.parse(fetchMock.mock.calls.find(([u, init]) => u === url && init?.method === method)![1]!.body as string)
 
+const SETUP = (codeRequired = false) => ({ [SESSION]: ok({ state: 'setup_required', codeRequired }) })
+const next = () => userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+const posts = (fetchMock: ReturnType<typeof serve>) => fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')
+
+/** Walks the initial setup up to the step that asks for the username and the password. */
+async function toAccessStep() {
+  await screen.findByLabelText('Nombre de la empresa')
+  await next()
+  await next()
+  return screen.getByLabelText('Contraseña')
+}
+
 // ---- The first screen comes from what the server says ----
 
 test('an installation without company shows the initial setup, and asks for the code only when the server wants it', async () => {
   serve({ [SESSION]: ok({ state: 'setup_required', codeRequired: false }) })
   const first = render(<App />)
 
-  expect(await screen.findByRole('heading', { name: 'Crea tu empresa y tu cuenta de administrador' })).toBeInTheDocument()
-  expect(screen.queryByLabelText('Código de instalación')).not.toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: '¿Cómo se llama tu empresa?' })).toBeInTheDocument()
   expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+  await toAccessStep()
+  expect(screen.queryByLabelText('Código de instalación')).not.toBeInTheDocument()
   first.unmount()
 
-  serve({ [SESSION]: ok({ state: 'setup_required', codeRequired: true }) })
+  serve(SETUP(true))
   render(<App />)
 
-  expect(await screen.findByLabelText('Código de instalación')).toHaveAccessibleDescription(/consola del servidor/)
+  await toAccessStep()
+  expect(screen.getByLabelText('Código de instalación')).toHaveAccessibleDescription(/consola del servidor/)
 })
 
 test('nobody signed in shows the sign-in screen and nothing else', async () => {
@@ -124,7 +138,8 @@ test('the initial setup and the temporary password carry the same half, without 
   const setup = await screen.findByRole('banner')
   expect(within(setup).getByRole('img', { name: 'OSME IT Desk' })).toBeInTheDocument()
   expect(within(setup).getByText('OSME · LGPL-3.0-or-later')).toBeInTheDocument()
-  expect(within(setup).queryByText('Empresa')).not.toBeInTheDocument()
+  expect(within(setup).getByText('Pon en marcha tu instalación')).toBeInTheDocument()
+  expect(within(setup).getByText('Se hace una sola vez en esta instalación.')).toBeInTheDocument()
   expect(screen.queryByText(/Mesa de ayuda/)).not.toBeInTheDocument()
   first.unmount()
 
@@ -135,6 +150,18 @@ test('the initial setup and the temporary password carry the same half, without 
   expect(within(change).getByRole('img', { name: 'OSME IT Desk' })).toBeInTheDocument()
   expect(within(change).getByText('Acme')).toBeInTheDocument()
   expect(screen.queryByText(/Mesa de ayuda/)).not.toBeInTheDocument()
+})
+
+test('the three screens before a session share one brand half, with the hexagon of the logo behind it', async () => {
+  for (const state of [{ state: 'setup_required', codeRequired: false }, signedOut, temporary]) {
+    serve({ [SESSION]: ok(state) })
+    const shown = render(<App />)
+
+    const brand = await screen.findByRole('banner')
+    expect(brand).toHaveClass('door-brand')
+    expect(brand.querySelector('svg.door-motif')).toHaveAttribute('aria-hidden', 'true')
+    shown.unmount()
+  }
 })
 
 // ---- Signing in ----
@@ -158,7 +185,7 @@ test('the password of the sign-in can be shown and hidden again, and only there'
 
   serve({ [SESSION]: ok({ state: 'setup_required', codeRequired: false }) })
   render(<App />)
-  await screen.findByLabelText('Contraseña')
+  await toAccessStep()
   expect(screen.queryByRole('button', { name: 'Mostrar contraseña' })).not.toBeInTheDocument()
 })
 
@@ -187,39 +214,193 @@ test('a refused sign-in says so without saying which was wrong, and can be tried
   expect(screen.getByRole('button', { name: 'Entrar' })).toBeEnabled()
 })
 
+// ---- Remembering the username ----
+
+const REMEMBERED = 'osme.username'
+const remember = () => screen.getByRole('checkbox', { name: 'Recordar mi usuario' })
+
+async function enter(username: string, password = 'Abcdef1!') {
+  const box = await screen.findByLabelText('Usuario')
+  await userEvent.clear(box)
+  await userEvent.type(box, username)
+  await userEvent.type(screen.getByLabelText('Contraseña'), password)
+  await userEvent.click(screen.getByRole('button', { name: 'Entrar' }))
+}
+
+test('the first time nothing is remembered: the box is unticked, the username empty and no field takes the focus', async () => {
+  serve({ [SESSION]: ok(signedOut) })
+  render(<App />)
+
+  expect(await screen.findByLabelText('Usuario')).toHaveValue('')
+  expect(remember()).not.toBeChecked()
+  expect(document.body).toHaveFocus()
+})
+
+test('entering with the box ticked remembers the username, and only the username, for the next time', async () => {
+  serve({ ...frame(), [SESSION]: ok(signedOut), 'POST /api/session': ok(account()), ...screens })
+  const first = render(<App />)
+  await screen.findByLabelText('Usuario')
+  await userEvent.click(remember())
+  await enter('admin')
+  expect(await screen.findByRole('cell', { name: 'Only' })).toBeInTheDocument()
+
+  expect(window.localStorage.getItem(REMEMBERED)).toBe('admin')
+  expect(JSON.stringify({ ...window.localStorage })).not.toContain('Abcdef1!')
+  first.unmount()
+
+  serve({ [SESSION]: ok(signedOut) })
+  render(<App />)
+
+  expect(await screen.findByLabelText('Usuario')).toHaveValue('admin')
+  expect(remember()).toBeChecked()
+  expect(screen.getByLabelText('Contraseña')).toHaveValue('')
+  await waitFor(() => expect(screen.getByLabelText('Contraseña')).toHaveFocus())
+})
+
+test('a refused sign-in remembers nothing, and does not forget what was remembered', async () => {
+  serve({ [SESSION]: ok(signedOut), 'POST /api/session': rejected('invalid_credentials') })
+  const first = render(<App />)
+  await screen.findByLabelText('Usuario')
+  await userEvent.click(remember())
+  await enter('admn', 'nope')
+  await screen.findByRole('alert')
+
+  expect(window.localStorage.getItem(REMEMBERED)).toBeNull()
+  first.unmount()
+
+  window.localStorage.setItem(REMEMBERED, 'admin')
+  render(<App />)
+  await screen.findByLabelText('Usuario')
+  await userEvent.click(remember())
+  await enter('admn', 'nope')
+  await screen.findByRole('alert')
+
+  expect(window.localStorage.getItem(REMEMBERED)).toBe('admin')
+})
+
+test('entering with the box unticked forgets the username that was remembered', async () => {
+  window.localStorage.setItem(REMEMBERED, 'admin')
+  serve({ ...frame(), [SESSION]: ok(signedOut), 'POST /api/session': ok(account()), ...screens })
+  render(<App />)
+  expect(await screen.findByLabelText('Usuario')).toHaveValue('admin')
+
+  await userEvent.click(remember())
+  expect(window.localStorage.getItem(REMEMBERED)).toBe('admin')
+  await userEvent.type(screen.getByLabelText('Contraseña'), 'Abcdef1!')
+  await userEvent.click(screen.getByRole('button', { name: 'Entrar' }))
+  expect(await screen.findByRole('cell', { name: 'Only' })).toBeInTheDocument()
+
+  expect(window.localStorage.getItem(REMEMBERED)).toBeNull()
+})
+
 // ---- Initial setup ----
 
-async function fillSetup(password = 'Abcdef1!', repeat = password) {
+/** Fills the three steps that ask for something and stops at the review. */
+async function fillSetup(password = 'Abcdef1!', repeat = password, code?: string) {
   await userEvent.type(await screen.findByLabelText('Nombre de la empresa'), 'Acme')
+  await next()
   await userEvent.type(screen.getByLabelText('Nombre'), 'Ana')
   await userEvent.type(screen.getByLabelText('Apellido paterno'), 'Admin')
+  await next()
   await userEvent.type(screen.getByLabelText('Usuario'), 'admin')
   await userEvent.type(screen.getByLabelText('Contraseña'), password)
   await userEvent.type(screen.getByLabelText('Repetir contraseña'), repeat)
+  if (code) await userEvent.type(screen.getByLabelText('Código de instalación'), code)
+  await next()
 }
 
-test('the setup shows the rules of the password and of the username before anything is typed', async () => {
-  serve({ [SESSION]: ok({ state: 'setup_required', codeRequired: false }) })
+const create = () => userEvent.click(screen.getByRole('button', { name: 'Crear empresa y entrar' }))
+const stepNames = () => within(screen.getByRole('list', { name: 'Pasos' })).getAllByRole('listitem')
+
+test('the setup is asked in four steps, one at a time, and says which one is being filled', async () => {
+  const fetchMock = serve(SETUP())
   render(<App />)
 
-  const password = await screen.findByLabelText('Contraseña')
+  expect(await screen.findByRole('heading', { name: '¿Cómo se llama tu empresa?' })).toBeInTheDocument()
+  expect(screen.getByText('Es el nombre que verán todos al entrar.')).toBeInTheDocument()
+  expect(screen.getByText('Paso 1 de 4')).toBeInTheDocument()
+  expect(stepNames().map((step) => step.textContent)).toEqual(['1Empresa', '2Tu cuenta', '3Acceso', '4Revisar'])
+  expect(stepNames()[0]).toHaveAttribute('aria-current', 'step')
+  expect(screen.queryByLabelText('Nombre')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Anterior' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Crear empresa y entrar' })).not.toBeInTheDocument()
+
+  await userEvent.type(screen.getByLabelText('Nombre de la empresa'), 'Acme{Enter}')
+
+  expect(screen.getByRole('heading', { name: '¿Quién administra?' })).toBeInTheDocument()
+  expect(screen.getByText('Tus datos: serás la primera persona con acceso.')).toBeInTheDocument()
+  expect(screen.getByText('Paso 2 de 4')).toBeInTheDocument()
+  expect(screen.queryByLabelText('Nombre de la empresa')).not.toBeInTheDocument()
+  expect(screen.getByLabelText('Apellido materno (opcional)')).toBeInTheDocument()
+  expect(stepNames()[0]).toHaveClass('done')
+  expect(stepNames()[0]).toHaveTextContent('EmpresaAcme')
+  expect(stepNames()[1]).toHaveAttribute('aria-current', 'step')
+
+  await userEvent.type(screen.getByLabelText('Nombre'), 'Ana')
+  await userEvent.type(screen.getByLabelText('Apellido paterno'), 'Admin')
+  await next()
+
+  expect(screen.getByRole('heading', { name: 'Elige cómo vas a entrar' })).toBeInTheDocument()
+  expect(screen.getByText('Tu usuario y tu contraseña de administrador.')).toBeInTheDocument()
+  expect(screen.getByText('Paso 3 de 4')).toBeInTheDocument()
+  expect(stepNames()[1]).toHaveTextContent('Tu cuentaAna Admin')
+  expect(posts(fetchMock)).toHaveLength(0)
+})
+
+test('going back keeps what was typed in every step', async () => {
+  serve(SETUP())
+  render(<App />)
+  await fillSetup()
+
+  await userEvent.click(screen.getByRole('button', { name: 'Anterior' }))
+  expect(screen.getByLabelText('Usuario')).toHaveValue('admin')
+  expect(screen.getByLabelText('Contraseña')).toHaveValue('Abcdef1!')
+  expect(screen.getByLabelText('Repetir contraseña')).toHaveValue('Abcdef1!')
+
+  await userEvent.click(screen.getByRole('button', { name: 'Anterior' }))
+  expect(screen.getByLabelText('Nombre')).toHaveValue('Ana')
+
+  await userEvent.click(screen.getByRole('button', { name: 'Anterior' }))
+  expect(screen.getByLabelText('Nombre de la empresa')).toHaveValue('Acme')
+  expect(stepNames()[0]).not.toHaveClass('done')
+})
+
+test('the review shows the company, the person and the username, and never the password or the code', async () => {
+  const fetchMock = serve(SETUP(true))
+  render(<App />)
+  await fillSetup('Abcdef1!', 'Abcdef1!', 'K7QM-2XPD')
+
+  expect(screen.getByRole('heading', { name: 'Revisa antes de crear' })).toBeInTheDocument()
+  expect(screen.getByText('Nada se crea hasta que confirmes.')).toBeInTheDocument()
+  expect(screen.getByText('Paso 4 de 4')).toBeInTheDocument()
+  const review = screen.getByRole('main')
+  const said = (term: string) => within(review).getByText(term).nextElementSibling
+  expect(said('Nombre de la empresa')).toHaveTextContent('Acme')
+  expect(said('Nombre')).toHaveTextContent('Ana Admin')
+  expect(said('Usuario')).toHaveTextContent('admin')
+  expect(review).not.toHaveTextContent('Abcdef1!')
+  expect(review).not.toHaveTextContent('K7QM-2XPD')
+  expect(within(review).queryByText('Contraseña')).not.toBeInTheDocument()
+  expect(stepNames()[2]).toHaveTextContent('Accesoadmin')
+  expect(screen.queryByRole('button', { name: 'Siguiente' })).not.toBeInTheDocument()
+  expect(posts(fetchMock)).toHaveLength(0)
+})
+
+test('the setup shows the rules of the password and of the username before anything is typed', async () => {
+  serve(SETUP())
+  render(<App />)
+
+  const password = await toAccessStep()
   expect(password).toHaveAccessibleDescription(/De 8 a 128 caracteres.*Una mayúscula.*Una minúscula.*Un número.*Un símbolo/)
   expect(screen.getByLabelText('Usuario')).toHaveAccessibleDescription(/De 3 a 50 caracteres/)
-  expect(screen.getByLabelText('Apellido materno (opcional)')).toBeInTheDocument()
 })
 
 test('a complete setup creates the company and leaves the administrator inside', async () => {
-  const fetchMock = serve({
-    ...frame(),
-    [SESSION]: ok({ state: 'setup_required', codeRequired: true }),
-    'POST /api/setup': ok(account()),
-    ...screens,
-  })
+  const fetchMock = serve({ ...frame(), ...SETUP(true), 'POST /api/setup': ok(account()), ...screens })
   render(<App />)
 
-  await fillSetup()
-  await userEvent.type(screen.getByLabelText('Código de instalación'), 'K7QM-2XPD')
-  await userEvent.click(screen.getByRole('button', { name: 'Crear empresa y entrar' }))
+  await fillSetup('Abcdef1!', 'Abcdef1!', 'K7QM-2XPD')
+  await create()
 
   expect(await screen.findByRole('cell', { name: 'Only' })).toBeInTheDocument()
   expect(bodyOf(fetchMock, 'POST', '/api/setup')).toEqual({
@@ -227,23 +408,24 @@ test('a complete setup creates the company and leaves the administrator inside',
   })
 })
 
-test('passwords that do not match stop the setup before it is sent', async () => {
-  const fetchMock = serve({ [SESSION]: ok({ state: 'setup_required', codeRequired: false }) })
+test('passwords that do not match stop the setup before it is sent and take back to their step', async () => {
+  const fetchMock = serve(SETUP())
   render(<App />)
 
   await fillSetup('Abcdef1!', 'Abcdef1?')
-  await userEvent.click(screen.getByRole('button', { name: 'Crear empresa y entrar' }))
+  await create()
 
-  const repeat = screen.getByLabelText('Repetir contraseña')
+  const repeat = await screen.findByLabelText('Repetir contraseña')
+  expect(screen.getByText('Paso 3 de 4')).toBeInTheDocument()
   expect(repeat).toBeInvalid()
   expect(repeat).toHaveAccessibleDescription('No coincide con la contraseña.')
-  expect(repeat).toHaveFocus()
-  expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(0)
+  await waitFor(() => expect(repeat).toHaveFocus())
+  expect(posts(fetchMock)).toHaveLength(0)
 })
 
-test('a rejected setup marks each broken rule and each field, and keeps what was typed', async () => {
+test('a rejected setup goes back to the step of the first rejected field, marks each broken rule and keeps what was typed', async () => {
   serve({
-    [SESSION]: ok({ state: 'setup_required', codeRequired: false }),
+    ...SETUP(),
     'POST /api/setup': rejected('validation', [
       { field: 'username', code: 'invalid_format' },
       { field: 'password', code: 'missing_uppercase' },
@@ -253,13 +435,14 @@ test('a rejected setup marks each broken rule and each field, and keeps what was
   render(<App />)
 
   await fillSetup('abcdefg1')
-  await userEvent.click(screen.getByRole('button', { name: 'Crear empresa y entrar' }))
+  await create()
 
   expect(await screen.findByRole('alert')).toHaveTextContent('Hay datos por corregir.')
-  const username = screen.getByLabelText('Usuario')
+  const username = await screen.findByLabelText('Usuario')
+  expect(screen.getByText('Paso 3 de 4')).toBeInTheDocument()
   expect(username).toBeInvalid()
   expect(username).toHaveAccessibleDescription(/Tiene caracteres que no se permiten\./)
-  expect(username).toHaveFocus()
+  await waitFor(() => expect(username).toHaveFocus())
   const password = screen.getByLabelText('Contraseña')
   expect(password).toBeInvalid()
   expect(password).toHaveValue('abcdefg1')
@@ -267,24 +450,44 @@ test('a rejected setup marks each broken rule and each field, and keeps what was
   expect(broken.map((rule) => rule.textContent)).toEqual(['Falta: Una mayúscula', 'Falta: Un símbolo'])
 })
 
+test('a rejection of the company name goes back to the first step', async () => {
+  serve({
+    ...SETUP(),
+    'POST /api/setup': rejected('validation', [
+      { field: 'password', code: 'missing_symbol' },
+      { field: 'company_name', code: 'required' },
+    ]),
+  })
+  render(<App />)
+
+  await fillSetup('Abcdefg1')
+  await create()
+
+  const company = await screen.findByLabelText('Nombre de la empresa')
+  expect(screen.getByText('Paso 1 de 4')).toBeInTheDocument()
+  expect(company).toBeInvalid()
+  await waitFor(() => expect(company).toHaveFocus())
+  expect(screen.getByRole('alert')).toHaveTextContent('Hay datos por corregir.')
+})
+
 test('a wrong installation code and an exhausted one are told apart', async () => {
   let answer = rejected('invalid_code')
-  serve({ [SESSION]: ok({ state: 'setup_required', codeRequired: true }), 'POST /api/setup': () => answer })
+  serve({ ...SETUP(true), 'POST /api/setup': () => answer })
   render(<App />)
   await fillSetup()
 
-  await userEvent.click(screen.getByRole('button', { name: 'Crear empresa y entrar' }))
+  await create()
   expect(await screen.findByRole('alert')).toHaveTextContent('El código de instalación no es correcto.')
 
   answer = rejected('code_attempts_exhausted')
-  await userEvent.click(screen.getByRole('button', { name: 'Crear empresa y entrar' }))
+  await create()
   expect(await screen.findByRole('alert')).toHaveTextContent('Reinicia el servidor')
 })
 
 test('the rules are marked as kept while the password is typed, before anything is sent', async () => {
-  const fetchMock = serve({ [SESSION]: ok({ state: 'setup_required', codeRequired: false }) })
+  const fetchMock = serve(SETUP())
   render(<App />)
-  const password = await screen.findByLabelText('Contraseña')
+  const password = await toAccessStep()
   const kept = () =>
     within(document.getElementById('f-password-rules')!).getAllByRole('listitem').filter((rule) => rule.className === 'kept').map((rule) => rule.textContent)
 
@@ -302,18 +505,19 @@ test('the rules are marked as kept while the password is typed, before anything 
   await userEvent.clear(password)
   expect(kept()).toEqual([])
   expect(document.querySelector('.rules .broken')).toBeNull()
-  expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(0)
+  expect(posts(fetchMock)).toHaveLength(0)
 })
 
 test('a rule the server rejected stays red until what is typed keeps it', async () => {
   serve({
-    [SESSION]: ok({ state: 'setup_required', codeRequired: false }),
+    ...SETUP(),
     'POST /api/setup': rejected('validation', [{ field: 'password', code: 'missing_uppercase' }, { field: 'password', code: 'missing_symbol' }]),
   })
   render(<App />)
   await fillSetup('abcdefg1')
-  await userEvent.click(screen.getByRole('button', { name: 'Crear empresa y entrar' }))
+  await create()
   await screen.findByRole('alert')
+  await screen.findByLabelText('Contraseña')
   const rule = (text: string) => screen.getByText(text).closest('li')!
 
   expect(rule('Una mayúscula')).toHaveClass('broken')
@@ -327,9 +531,10 @@ test('a rule the server rejected stays red until what is typed keeps it', async 
 })
 
 test('repeating the password says whether it matches as soon as something is typed', async () => {
-  serve({ [SESSION]: ok({ state: 'setup_required', codeRequired: false }) })
+  serve(SETUP())
   render(<App />)
-  const repeat = await screen.findByLabelText('Repetir contraseña')
+  await toAccessStep()
+  const repeat = screen.getByLabelText('Repetir contraseña')
   await userEvent.type(screen.getByLabelText('Contraseña'), 'Abcdef1!')
 
   expect(repeat).not.toBeInvalid()

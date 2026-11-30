@@ -1,6 +1,6 @@
 # 0021 — Acceso: contraseñas, sesiones y conexión cifrada
 
-Fecha: 2026-11-27 · Estado: decidido · Decidió: DataDave-Dev · Relacionado: [0014 usuarios compartidos](0014-usuarios-compartidos.md), [0020 roles editables](0020-roles-editables.md), change `0-2-1`
+Fecha: 2026-11-27 · Estado: decidido; el punto 9 lo reemplaza [0029](0029-cuenta-de-sistema.md) · Decidió: DataDave-Dev · Relacionado: [0014 usuarios compartidos](0014-usuarios-compartidos.md), [0020 roles editables](0020-roles-editables.md), change `0-2-1`
 
 ## Decisión
 

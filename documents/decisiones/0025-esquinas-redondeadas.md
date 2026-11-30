@@ -1,6 +1,6 @@
 # 0025 — Esquinas redondeadas en la interfaz
 
-Fecha: 2026-11-28 · Estado: decidido · Decidió: DataDave-Dev · Reemplaza en parte a: [0024 lenguaje visual](0024-lenguaje-visual.md) (solo la forma de las esquinas) · Relacionado: [guía de interfaz](../arquitectura/interfaz.md), change `0-2-1`
+Fecha: 2026-11-28 · Estado: decidido; los radios y "sin sombras" los reemplaza [0032](0032-sistema-de-componentes.md) · Decidió: DataDave-Dev · Reemplaza en parte a: [0024 lenguaje visual](0024-lenguaje-visual.md) (solo la forma de las esquinas) · Relacionado: [guía de interfaz](../arquitectura/interfaz.md), change `0-2-1`
 
 ## Decisión
 

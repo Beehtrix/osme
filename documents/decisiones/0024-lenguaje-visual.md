@@ -1,6 +1,6 @@
 # 0024 — Lenguaje visual de la interfaz: "Institucional" con navegación lateral
 
-Fecha: 2026-11-27 · Estado: decidido; la forma de las esquinas la reemplaza [0025](0025-esquinas-redondeadas.md) · Decidió: DataDave-Dev · Relacionado: [0004 stack](0004-stack-dotnet-react.md), [0011 comunidad e idiomas](0011-comunidad-e-idiomas.md), [guía de interfaz](../arquitectura/interfaz.md), change `0-2-1`
+Fecha: 2026-11-27 · Estado: decidido; la forma de las esquinas la reemplaza [0025](0025-esquinas-redondeadas.md), y el color, la forma del encabezado y la de las tablas, [0032](0032-sistema-de-componentes.md) · Decidió: DataDave-Dev · Relacionado: [0004 stack](0004-stack-dotnet-react.md), [0011 comunidad e idiomas](0011-comunidad-e-idiomas.md), [guía de interfaz](../arquitectura/interfaz.md), change `0-2-1`
 
 ## Decisión
 

@@ -9,7 +9,7 @@ using Osme.Core.Contracts;
 
 namespace Osme.Modules.ItDesk;
 
-[Document("Ticket")]
+[Document("Ticket", PluralLabel = "Tickets", Description = "Lo que se le ha pedido a TI.", Icon = "ticket")]
 public sealed class Ticket
 {
     public const int TitleMaxLength = 200;
@@ -21,6 +21,6 @@ public sealed class Ticket
     public string? Description { get; set; }
 
     [Field("Prioridad", Required = true, Options = ["low", "normal", "high"],
-        OptionLabels = ["Baja", "Normal", "Alta"], Default = "normal")]
+        OptionLabels = ["Baja", "Normal", "Alta"], OptionTones = ["info", "warning", "danger"], Default = "normal")]
     public string Priority { get; set; } = "normal";
 }

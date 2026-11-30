@@ -17,6 +17,12 @@ function open(hash: string) {
 const sidebar = () => screen.getByRole('navigation', { name: 'Secciones' })
 const options = () => within(sidebar()).getAllByRole('link').map((link) => link.textContent)
 
+/** Opens what can be done with the own account, from its name in the top bar. */
+async function openAccount() {
+  await userEvent.click(screen.getByRole('button', { name: 'Ana Admin' }))
+  return screen.getByRole('menu', { name: 'Cuenta' })
+}
+
 test('an administrator gets every option, grouped by the module that brings it', async () => {
   serve({ ...frame(), ...screens })
   open('#/sample.request')
@@ -27,9 +33,62 @@ test('an administrator gets every option, grouped by the module that brings it',
   expect(options()).toEqual(['Request', 'Usuarios', 'Roles', 'Ajustes de acceso'])
   expect(within(sidebar()).getByRole('link', { name: 'Request' })).toHaveAttribute('aria-current', 'page')
   expect(screen.getByRole('banner')).toHaveTextContent('Acme')
-  expect(screen.getByRole('link', { name: /Ana Admin/ })).toHaveAttribute('href', '#/password')
-  expect(screen.getByRole('button', { name: 'Salir' })).toBeInTheDocument()
-  expect(screen.getByRole('navigation', { name: 'Migas de pan' })).toHaveTextContent('Acme›Sample module›Request')
+  // The company is said once, in the top bar; the breadcrumbs start at the module.
+  expect(screen.getByRole('navigation', { name: 'Migas de pan' })).toHaveTextContent(/^Sample module›Request$/)
+})
+
+test('the name of the account opens its menu: who it is, changing the password and leaving', async () => {
+  serve({ ...frame(), ...screens })
+  open('#/sample.request')
+  await screen.findByRole('cell', { name: 'Only' })
+
+  expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+  expect(screen.queryByRole('menuitem', { name: 'Salir' })).not.toBeInTheDocument()
+  const button = screen.getByRole('button', { name: 'Ana Admin' })
+  expect(button).toHaveAttribute('aria-expanded', 'false')
+
+  const menu = await openAccount()
+
+  expect(button).toHaveAttribute('aria-expanded', 'true')
+  expect(menu).toHaveTextContent('Ana Adminadmin')
+  expect(within(menu).getByRole('menuitem', { name: 'Cambiar contraseña' })).toHaveAttribute('href', '#/password')
+  expect(within(menu).getByRole('menuitem', { name: 'Salir' })).toBeInTheDocument()
+
+  await userEvent.keyboard('{Escape}')
+  expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+  expect(button).toHaveFocus()
+
+  await openAccount()
+  await userEvent.click(screen.getByRole('cell', { name: 'Only' }))
+  expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+})
+
+test('a document goes by its plural and its icon where the module declares them, and says what it is for', async () => {
+  serve({
+    ...frame(),
+    'GET /api/meta': ok([{ key: request.key, label: request.label, package: request.package, pluralLabel: 'Requests', icon: 'ticket' }]),
+    [DESCRIPTION]: ok({ ...request, pluralLabel: 'Requests', description: 'What people asked for.', icon: 'ticket' }),
+    [LIST]: ok([record('1', 'Only')]),
+  })
+  open('#/sample.request')
+  await screen.findByRole('cell', { name: 'Only' })
+
+  expect(options()).toEqual(['Requests', 'Usuarios', 'Roles', 'Ajustes de acceso'])
+  expect(screen.getByRole('heading', { name: 'Requests' })).toBeInTheDocument()
+  expect(screen.getByText('What people asked for.')).toBeInTheDocument()
+  expect(screen.getByRole('navigation', { name: 'Migas de pan' })).toHaveTextContent(/^Sample module›Requests$/)
+  // Every option of the sidebar carries an icon, and none of them is read out.
+  for (const link of within(sidebar()).getAllByRole('link')) expect(link.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+})
+
+test('a document that declares none of that keeps its name, without a line under the title', async () => {
+  serve({ ...frame(), ...screens })
+  open('#/sample.request')
+  await screen.findByRole('cell', { name: 'Only' })
+
+  expect(screen.getByRole('heading', { level: 1, name: 'Request' })).toBeInTheDocument()
+  expect(document.querySelector('.screen-header .lead')).toBeNull()
+  expect(within(sidebar()).getByRole('link', { name: 'Request' }).querySelector('svg')).not.toBeNull()
 })
 
 test('an account that only sees a document gets that option and is not offered to create', async () => {
@@ -63,7 +122,7 @@ test('an account without roles gets in and is told it has nothing assigned', asy
 
   expect(await screen.findByText(/no tiene nada asignado/)).toBeInTheDocument()
   expect(within(sidebar()).queryAllByRole('link')).toEqual([])
-  expect(screen.getByRole('button', { name: 'Salir' })).toBeInTheDocument()
+  expect(within(await openAccount()).getByRole('menuitem', { name: 'Salir' })).toBeInTheDocument()
 })
 
 test('a group folds and unfolds, and the browser remembers it', async () => {
@@ -99,7 +158,8 @@ test('the search leaves in sight only the options that match, whatever the case 
   serve({ ...frame(), ...screens })
   open('#/sample.request')
   await screen.findByRole('cell', { name: 'Only' })
-  const search = within(sidebar()).getByRole('searchbox', { name: 'Buscar opción' })
+  // The search lives in the top bar and filters the options of the sidebar.
+  const search = within(screen.getByRole('banner')).getByRole('searchbox', { name: 'Buscar opción' })
 
   await userEvent.type(search, 'USU')
   expect(options()).toEqual(['Usuarios'])
@@ -122,8 +182,20 @@ test('the sidebar hides and comes back with its button, and the browser remember
   await userEvent.click(screen.getByRole('button', { name: 'Ocultar el menú' }))
 
   expect(screen.queryByRole('navigation', { name: 'Secciones' })).not.toBeInTheDocument()
+  // It stays in the page to slide out and back, but nothing in it can be reached: neither by a screen reader nor by the keyboard.
+  expect(document.getElementById('sidebar')).toHaveAttribute('aria-hidden', 'true')
+  expect(document.getElementById('sidebar')).toHaveAttribute('inert')
+  expect(screen.queryByRole('link', { name: 'Usuarios' })).not.toBeInTheDocument()
   expect(JSON.parse(window.localStorage.getItem('osme.sidebar')!).hidden).toBe(true)
   expect(screen.getByRole('cell', { name: 'Only' })).toBeInTheDocument()
+
+  // Searching brings the sidebar in sight while there is something typed, without changing what is remembered.
+  const search = screen.getByRole('searchbox', { name: 'Buscar opción' })
+  await userEvent.type(search, 'rol')
+  expect(options()).toEqual(['Roles'])
+  expect(JSON.parse(window.localStorage.getItem('osme.sidebar')!).hidden).toBe(true)
+  await userEvent.clear(search)
+  expect(screen.queryByRole('navigation', { name: 'Secciones' })).not.toBeInTheDocument()
 
   await userEvent.click(screen.getByRole('button', { name: 'Mostrar el menú' }))
   expect(sidebar()).toBeInTheDocument()
@@ -141,7 +213,8 @@ test('the header carries the logo and the name of the module in sight, and the l
   const header = screen.getByRole('banner')
   expect(within(header).getByRole('img')).toHaveAttribute('src', '/api/packages/sample/logo-dark')
   expect(within(header).getByRole('img')).toHaveAccessibleName('Sample module')
-  expect(header).toHaveTextContent('AcmeSample module')
+  expect(header).toHaveTextContent('Sample module')
+  expect(header).toHaveTextContent('Acme')
 
   await userEvent.click(within(sidebar()).getByRole('link', { name: 'Ajustes de acceso' }))
   await screen.findByRole('heading', { name: 'Ajustes de acceso' })
@@ -171,7 +244,7 @@ test('leaving goes to the sign-in screen', async () => {
   open('#/sample.request')
   await screen.findByRole('cell', { name: 'Only' })
 
-  await userEvent.click(screen.getByRole('button', { name: 'Salir' }))
+  await userEvent.click(within(await openAccount()).getByRole('menuitem', { name: 'Salir' }))
 
   expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeInTheDocument()
   expect(screen.queryByRole('navigation', { name: 'Secciones' })).not.toBeInTheDocument()

@@ -35,7 +35,7 @@ El servidor solo atiende por `https://`; quien escribe `http://` no conecta.
 
    ![Advertencia del navegador ante el certificado propio de la instalación](documents/imagenes/advertencia-certificado.png)
 
-3. **Alta inicial.** Mientras la instalación no tiene empresa, la primera pantalla pide el nombre de la empresa y los datos de la cuenta de administrador. Se hace una sola vez; después esa misma dirección lleva a la pantalla de entrada.
+3. **Alta inicial.** Mientras la instalación no tiene empresa, la primera pantalla pide, en cuatro pasos con una revisión al final, el nombre de la empresa y los datos de la cuenta de administrador. Se hace una sola vez; después esa misma dirección lleva a la pantalla de entrada.
 4. **Código de instalación.** Desde la máquina del servidor el alta inicial no pide nada más. Desde otro equipo pide además un código de 8 caracteres, que el servidor escribe en su consola (y en su registro) cada vez que arranca sin empresa:
 
    ```

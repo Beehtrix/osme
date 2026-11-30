@@ -89,5 +89,14 @@ test('the loading screens are drawn: the stylesheet lays out the whole screen, t
     expect(styles).toContain(rule)
   }
   expect(styles).toMatch(/\.splash \{[^}]*min-height: 100vh;[^}]*background: var\(--petrol\);/)
-  expect(styles).toMatch(/prefers-reduced-motion: reduce[\s\S]*\.progress::before \{\s*animation: none;/)
+  // With less movement asked from the system the bar does not travel, but it is never still: it beats where it is.
+  const calm = styles.slice(styles.indexOf('@media (prefers-reduced-motion: reduce)'))
+  expect(calm).toMatch(/\.progress::before \{[^}]*animation: progress-beat [^;]*infinite[^;]*;/)
+  expect(calm).not.toMatch(/\.progress::before \{[^}]*animation: none;/)
+  expect(styles).toMatch(/@keyframes progress-beat \{[^@]*opacity:/)
+  expect(styles.match(/@keyframes progress-beat \{[\s\S]*?\n\}/)![0]).not.toContain('transform')
+  // What comes in fades instead of rising, and nothing slides.
+  expect(calm).toMatch(/animation-name: fade;/)
+  expect(styles.match(/@keyframes fade \{[\s\S]*?\n\}/)![0]).not.toContain('transform')
+  expect(calm).toMatch(/\.sidebar[^{]*\{[^}]*transition: none;/)
 })

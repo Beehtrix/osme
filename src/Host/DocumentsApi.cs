@@ -22,7 +22,7 @@ public sealed class DocumentsApi(
         app.MapGet("/api/meta", (HttpContext context) =>
             Api.Ok(documents.Values
                 .Where(d => AccessApi.CallerOf(context).Account.Can(PermissionCatalog.ReadOf(d)))
-                .Select(d => new { d.Key, d.Label, d.Package })));
+                .Select(d => new { d.Key, d.Label, d.Package, d.PluralLabel, d.Icon })));
 
         app.MapGet("/api/meta/{key}", (string key, HttpContext context) =>
             Readable(context, key) is { } access ? Api.Ok(access.Document) : Api.NotFound());

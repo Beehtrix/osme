@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
+import { ArrowLeft, CircleCheck, CircleOff, Ellipsis, KeyRound, Lock, Pencil, UserPlus, Users } from 'lucide-react'
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react'
 import { api, ApiFailure, type FieldError, type NamedRole, type UserAccount, type UserChange } from './api'
 import { FormProblem, PasswordField, TextField } from './forms'
@@ -7,6 +8,7 @@ import { NEW_USER_PATH, userPasswordPath, userPath, USERS_PATH } from './paths'
 import { Loaded } from './screens'
 import { useAccount } from './session'
 import { ScreenHeader } from './shell'
+import { Notice, Tag } from './ui'
 import { useLoad } from './useLoad'
 
 type AccountState = 'inactive' | 'locked' | 'temporary' | 'active'
@@ -14,12 +16,22 @@ type AccountState = 'inactive' | 'locked' | 'temporary' | 'active'
 const stateOf = (user: UserAccount): AccountState =>
   !user.isActive ? 'inactive' : user.isLocked ? 'locked' : user.mustChangePassword ? 'temporary' : 'active'
 
-// The state that asks for attention is filled; the quietest one is only an outline.
-const TAG: Record<AccountState, string> = { locked: 'tag strong', temporary: 'tag tint', active: 'tag', inactive: 'tag muted' }
+// Each state with the colour of what it means and its own icon: the colour never says it alone.
+const TAG = {
+  locked: { tone: 'danger', Icon: Lock },
+  temporary: { tone: 'warning', Icon: KeyRound },
+  active: { tone: 'success', Icon: CircleCheck },
+  inactive: { tone: 'neutral', Icon: CircleOff },
+} as const
 
 function StateTag({ user }: { user: UserAccount }) {
   const state = stateOf(user)
-  return <span className={TAG[state]}>{t(`state.${state}`)}</span>
+  const { tone, Icon } = TAG[state]
+  return (
+    <Tag tone={tone} icon={<Icon aria-hidden="true" size={14} />}>
+      {t(`state.${state}`)}
+    </Tag>
+  )
 }
 
 const roleNames = (roles: NamedRole[]) => roles.map((role) => named('role', role.name)).join(', ')
@@ -77,7 +89,8 @@ function MoreMenu({ label, children }: { label: string; children: (close: () => 
   return (
     <span className="more" ref={wrapper}>
       <button ref={button} type="button" aria-haspopup="true" aria-expanded={place !== null} aria-label={label} onClick={toggle}>
-        {t('more')}
+        <Ellipsis aria-hidden="true" size={17} />
+        <span className="visually-hidden">{t('more')}</span>
       </button>
       {place && (
         <div className="menu" style={place}>
@@ -94,8 +107,9 @@ export function UsersScreen() {
 
   return (
     <>
-      <ScreenHeader eyebrow={t('usersEyebrow')} title={t('users')}>
+      <ScreenHeader icon={<Users aria-hidden="true" size={22} />} title={t('users')}>
         <a className="button primary" href={NEW_USER_PATH}>
+          <UserPlus aria-hidden="true" size={17} />
           {t('newUser')}
         </a>
       </ScreenHeader>
@@ -133,7 +147,11 @@ function UsersTable({ initial }: { initial: UserAccount[] }) {
   return (
     <>
       <FormProblem problem={problem} />
-      {said && <p role="status">{said}</p>}
+      {said && (
+        <Notice tone="success" role="status">
+          {said}
+        </Notice>
+      )}
       <div className="panel table-scroll">
         <table>
           <thead>
@@ -172,6 +190,7 @@ function UsersTable({ initial }: { initial: UserAccount[] }) {
                   ) : (
                     <div className="row-actions">
                       <a className="button" href={userPath(user.id)} aria-label={t('editOf', { name: user.name })}>
+                        <Pencil aria-hidden="true" size={15} />
                         {t('edit')}
                       </a>
                       <MoreMenu label={t('moreOf', { name: user.name })}>
@@ -258,7 +277,7 @@ export function NewUserScreen() {
   const roles = useLoad('assignable-roles', api.assignableRoles)
   return (
     <>
-      <ScreenHeader eyebrow={t('usersEyebrow')} title={t('newUser')} />
+      <ScreenHeader icon={<UserPlus aria-hidden="true" size={22} />} title={t('newUser')} />
       <Loaded load={roles}>{(assignable) => <NewUserSteps roles={assignable} />}</Loaded>
     </>
   )
@@ -325,7 +344,7 @@ function NewUserSteps({ roles }: { roles: NamedRole[] }) {
 
   return (
     <form
-      className="form"
+      className="form boxed"
       noValidate
       onSubmit={(event) => {
         event.preventDefault()
@@ -498,8 +517,9 @@ function UserDetail({ initial, roles, action }: { initial: UserAccount; roles: N
 
   return (
     <>
-      <ScreenHeader eyebrow={t('usersEyebrow')} title={user.name}>
+      <ScreenHeader icon={<Users aria-hidden="true" size={22} />} title={user.name}>
         <a className="button" href={USERS_PATH}>
+          <ArrowLeft aria-hidden="true" size={17} />
           {t('backToList')}
         </a>
       </ScreenHeader>
@@ -528,14 +548,18 @@ function UserDetail({ initial, roles, action }: { initial: UserAccount; roles: N
             <p key={error.code}>{describeError(error)}</p>
           ))}
       </FormProblem>
-      {said && <p role="status">{said}</p>}
+      {said && (
+        <Notice tone="success" role="status">
+          {said}
+        </Notice>
+      )}
 
       {isOwn ? (
-        <p className="notice">{t('ownAccount')}</p>
+        <Notice tone="info">{t('ownAccount')}</Notice>
       ) : (
         <>
           <form
-            className="form"
+            className="form boxed"
             onSubmit={(event) => {
               event.preventDefault()
               void change({ roles: chosen })

@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
+import { SlidersHorizontal } from 'lucide-react'
 import { useState } from 'react'
 import { api, type AccessSettings } from './api'
 import { FormProblem } from './forms'
 import { t } from './messages'
 import { Loaded } from './screens'
 import { ScreenHeader } from './shell'
+import { Notice } from './ui'
 import { useLoad } from './useLoad'
 
 /** The access settings of the installation. One for now: several sessions at once. */
@@ -12,7 +14,7 @@ export function SettingsScreen() {
   const load = useLoad('access-settings', api.accessSettings)
   return (
     <>
-      <ScreenHeader eyebrow={t('settingsEyebrow')} title={t('accessSettings')} />
+      <ScreenHeader icon={<SlidersHorizontal aria-hidden="true" size={22} />} title={t('accessSettings')} />
       <Loaded load={load}>{(settings) => <SettingsForm initial={settings} />}</Loaded>
     </>
   )
@@ -41,14 +43,18 @@ function SettingsForm({ initial }: { initial: AccessSettings }) {
 
   return (
     <form
-      className="form"
+      className="form boxed"
       onSubmit={(event) => {
         event.preventDefault()
         void save()
       }}
     >
       <FormProblem problem={problem} />
-      {said && <p role="status">{said}</p>}
+      {said && (
+        <Notice tone="success" role="status">
+          {said}
+        </Notice>
+      )}
       <label className="choice">
         <input type="checkbox" checked={allow} onChange={(event) => setAllow(event.target.checked)} />
         <span>

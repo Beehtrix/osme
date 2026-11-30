@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
+import { ArrowLeft, CircleCheck, CircleOff, Plus, ShieldCheck } from 'lucide-react'
 import { useState } from 'react'
 import { api, ApiFailure, type FieldError, type Grant, type PermissionCatalog, type Role } from './api'
 import { FormProblem, TextField } from './forms'
@@ -6,6 +7,7 @@ import { describeError, type MessageKey, named, t } from './messages'
 import { NEW_ROLE_PATH, rolePath, ROLES_PATH } from './paths'
 import { Loaded } from './screens'
 import { ScreenHeader } from './shell'
+import { Notice, Tag } from './ui'
 import { useLoad } from './useLoad'
 
 const USERS_VIEW = 'core.users'
@@ -34,8 +36,9 @@ export function RolesScreen() {
 
   return (
     <>
-      <ScreenHeader eyebrow={t('rolesEyebrow')} title={t('roles')}>
+      <ScreenHeader icon={<ShieldCheck aria-hidden="true" size={22} />} title={t('roles')}>
         <a className="button primary" href={NEW_ROLE_PATH}>
+          <Plus aria-hidden="true" size={17} />
           {t('newRole')}
         </a>
       </ScreenHeader>
@@ -59,7 +62,13 @@ export function RolesScreen() {
                     </td>
                     <td>{t(originOf(role))}</td>
                     <td>
-                      <span className={role.isActive ? 'tag' : 'tag muted'}>{t(role.isActive ? 'roleState.active' : 'roleState.inactive')}</span>
+                      {role.isActive ? (
+                        <Tag tone="success" icon={<CircleCheck aria-hidden="true" size={14} />}>
+                          {t('roleState.active')}
+                        </Tag>
+                      ) : (
+                        <Tag icon={<CircleOff aria-hidden="true" size={14} />}>{t('roleState.inactive')}</Tag>
+                      )}
                     </td>
                     <td className="muted">{summaryOf(role, catalog)}</td>
                   </tr>
@@ -152,6 +161,7 @@ function RoleForm({ initial, catalog }: { initial: Role | null; catalog: Permiss
   const title = role ? named('role', role.name) : t('newRole')
   const back = (
     <a className="button" href={ROLES_PATH}>
+      <ArrowLeft aria-hidden="true" size={17} />
       {t('backToList')}
     </a>
   )
@@ -159,17 +169,17 @@ function RoleForm({ initial, catalog }: { initial: Role | null; catalog: Permiss
   if (role?.isSystem) {
     return (
       <>
-        <ScreenHeader eyebrow={t('rolesEyebrow')} title={title}>
+        <ScreenHeader icon={<ShieldCheck aria-hidden="true" size={22} />} title={title}>
           {back}
         </ScreenHeader>
-        <p className="notice">{t('systemRole')}</p>
+        <Notice tone="info">{t('systemRole')}</Notice>
       </>
     )
   }
 
   return (
     <>
-      <ScreenHeader eyebrow={t('rolesEyebrow')} title={title}>
+      <ScreenHeader icon={<ShieldCheck aria-hidden="true" size={22} />} title={title}>
         {back}
       </ScreenHeader>
       <form
@@ -187,7 +197,11 @@ function RoleForm({ initial, catalog }: { initial: Role | null; catalog: Permiss
               <p key={error.code}>{describeError(error)}</p>
             ))}
         </FormProblem>
-        {said && <p role="status">{said}</p>}
+        {said && (
+          <Notice tone="success" role="status">
+            {said}
+          </Notice>
+        )}
 
         <TextField
           name="name"

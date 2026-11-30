@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
+import { KeyRound } from 'lucide-react'
 import { useEffect, useSyncExternalStore } from 'react'
 import { api, type SessionState, type SignedIn } from './api'
 import { PasswordForm, SetupScreen, SignInScreen, TemporaryPasswordScreen } from './access'
@@ -10,6 +11,7 @@ import { FormScreen, ListScreen, RecordScreen } from './screens'
 import { AccountProvider, can, useSession, VIEW } from './session'
 import { SettingsScreen } from './settings'
 import { Frame, navigationOf, ScreenHeader } from './shell'
+import { Notice } from './ui'
 import { useLoad } from './useLoad'
 import { NewUserScreen, UserScreen, UsersScreen } from './users'
 
@@ -28,12 +30,12 @@ function useRoute() {
 function Unreachable({ retry }: { retry: () => void }) {
   return (
     <main>
-      <div role="alert" className="notice">
+      <Notice tone="danger" role="alert">
         <p>{t('loadFailed')}</p>
         <button type="button" onClick={retry}>
           {t('retry')}
         </button>
-      </div>
+      </Notice>
     </main>
   )
 }
@@ -75,14 +77,13 @@ function Application({ account, onSignOut, onChanged }: { account: SignedIn; onS
 
   const documents = load.state.data[0]
   const document = documents.find((candidate) => candidate.key === section)
-  const moduleLabel = groups.find((group) => group.items.some((item) => item.section === section))?.label
   const detail = rest === 'new' ? t('create') : undefined
 
   let screen
   if (section === 'password') {
     screen = (
       <>
-        <ScreenHeader title={t('passwordTitle')} />
+        <ScreenHeader icon={<KeyRound aria-hidden="true" size={22} />} title={t('passwordTitle')} />
         <PasswordForm
           cancelHref={first ?? PASSWORD_PATH}
           onDone={(next) => {
@@ -102,19 +103,23 @@ function Application({ account, onSignOut, onChanged }: { account: SignedIn; onS
     const canCreate = can(account, `${document.key}.create`)
     screen =
       rest === '' ? (
-        <ListScreen key={section} documentKey={section} eyebrow={moduleLabel} canCreate={canCreate} />
+        <ListScreen key={section} documentKey={section} canCreate={canCreate} />
       ) : rest === 'new' ? (
-        <FormScreen key={section} documentKey={section} eyebrow={moduleLabel} canCreate={canCreate} />
+        <FormScreen key={section} documentKey={section} canCreate={canCreate} />
       ) : (
-        <RecordScreen documentKey={section} id={rest} eyebrow={moduleLabel} />
+        <RecordScreen documentKey={section} id={rest} />
       )
   } else if (account.roles.length === 0) {
     // An account may exist without roles: it gets in and is told so.
-    screen = <p className="notice">{t('noRoles')}</p>
+    screen = <Notice tone="warning">{t('noRoles')}</Notice>
   } else if (section) {
-    screen = <p role="alert">{t('notFound')}</p>
+    screen = (
+      <Notice tone="warning" role="alert">
+        {t('notFound')}
+      </Notice>
+    )
   } else if (!first) {
-    screen = <p className="notice">{t('noDocuments')}</p>
+    screen = <Notice tone="info">{t('noDocuments')}</Notice>
   }
 
   return (

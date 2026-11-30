@@ -13,7 +13,8 @@ test('a ticket raised in the browser shows up on top of the list', async ({ page
   const title = `No imprime la impresora ${Date.now()}`
 
   await page.goto('/#/itdesk.ticket')
-  await expect(page.getByRole('heading', { name: 'Ticket' })).toBeVisible()
+  // The list goes by the plural the module declares.
+  await expect(page.getByRole('heading', { name: 'Tickets', exact: true })).toBeVisible()
   await page.locator('a[href="#/itdesk.ticket/new"]').first().click()
 
   await page.getByLabel('Título').fill(title)
