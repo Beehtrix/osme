@@ -39,7 +39,7 @@ Este change modifica requisitos de `primer-arranque` y `sesion-y-cuentas`, que n
 
 ## Preguntas abiertas
 
-Las decisiones de comportamiento están tomadas y anotadas en `design.md`. Lo que sigue pendiente de autorizar (nombres de columna, de argumento y de campos, forma exacta de la contraseña generada) está en `design.md`, sección "Open Questions", sin valor asumido.
+Ninguna. Las decisiones de comportamiento y las de nombres, forma de la contraseña y códigos están en `design.md`, decisiones 1 a 49.
 
 ## Capabilities
 

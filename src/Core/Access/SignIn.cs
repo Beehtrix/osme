@@ -169,7 +169,8 @@ public sealed class SignIn(NpgsqlDataSource dataSource, Sessions sessions, TimeP
         // A shared lock on the row of the company is written to the log of the database, which
         // is what makes a commit wait; it changes nothing and many hold it at once. Asking for the
         // number of the transaction is not enough: measured, that commit does not wait. Without a
-        // company there is no row and nothing waits; the server lets nobody sign in before there is one.
+        // company there is no row and nothing waits: until the initial setup the only account is the
+        // one of the system, whose username is no secret.
         await using (var mark = new NpgsqlCommand("SELECT 1 FROM core.company LIMIT 1 FOR KEY SHARE", connection, transaction))
             await mark.ExecuteScalarAsync(cancel);
         await transaction.CommitAsync(cancel);

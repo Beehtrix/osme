@@ -89,7 +89,7 @@ public sealed class UsersApi(AccountAdministration accounts, CoreSettings settin
         AccountChangeStatus.Done => Api.Ok(change.Account!, done),
         AccountChangeStatus.Invalid => Api.Fail(StatusCodes.Status422UnprocessableEntity, "validation", change.Errors),
         AccountChangeStatus.OwnAccount => Api.Fail(StatusCodes.Status409Conflict, "own_account"),
-        AccountChangeStatus.LastAdministrator => Api.Fail(StatusCodes.Status409Conflict, "last_administrator"),
+        AccountChangeStatus.SystemAccount => Api.Fail(StatusCodes.Status409Conflict, "system_account"),
         _ => Api.NotFound(),
     };
 

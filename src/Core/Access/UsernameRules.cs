@@ -6,6 +6,7 @@ public static class UsernameRules
 {
     public const int MinLength = 3;
     public const int MaxLength = 50;
+    public const string Reserved = "reserved";
 
     /// <summary>How a username is stored and compared: lowercase, without the spaces around it.</summary>
     public static string Normalize(string username) => username.Trim().ToLowerInvariant();
@@ -25,6 +26,9 @@ public static class UsernameRules
             broken.Add("invalid_format");
             break;
         }
+
+        // The one of the system account, whatever the case it was typed in (change 0-2-2, decision 2).
+        if (username == SystemAccount.Username) broken.Add(Reserved);
         return broken;
     }
 }

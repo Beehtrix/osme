@@ -7,12 +7,13 @@ import type { PermissionCatalog, Role, UserAccount } from './api'
 import { frame, ok, readTheReview, rejected, serve } from './test-helpers'
 
 const user = (over: Partial<UserAccount> = {}): UserAccount => ({
-  id: 'u1', username: 'rsoto', name: 'Rosa Soto', isActive: true, mustChangePassword: false, isLocked: false,
+  id: 'u1', username: 'rsoto', name: 'Rosa Soto', isActive: true, mustChangePassword: false, isLocked: false, isSystem: false,
   roles: [{ id: 'r-tech', name: 'Technician' }],
   ...over,
 })
 
 const me = user({ id: 'me', username: 'admin', name: 'Ana Admin', roles: [{ id: 'r-admin', name: 'core.administrator' }] })
+const system = user({ id: 'sys', username: 'system', name: null, isSystem: true, roles: [{ id: 'r-admin', name: 'core.administrator' }] })
 const assignable = [
   { id: 'r-admin', name: 'core.administrator' },
   { id: 'r-tech', name: 'Technician' },
@@ -146,14 +147,34 @@ test('reactivating from the list takes one click', async () => {
 })
 
 test('an action the server refuses is said over the list and the row stays as it was', async () => {
-  open('#/users', { 'GET /api/users': ok([me, user()]), 'PATCH /api/users/u1': rejected('last_administrator') })
+  open('#/users', { 'GET /api/users': ok([me, user()]), 'PATCH /api/users/u1': rejected('own_account') })
   await screen.findAllByRole('row')
 
   await userEvent.click((await menuOf('Rosa Soto')).getByRole('button', { name: 'Desactivar cuenta' }))
   await userEvent.click(within(rowOf('rsoto')).getByRole('button', { name: 'Sí, desactivar' }))
 
-  expect(await screen.findByRole('alert')).toHaveTextContent('Es la última cuenta de administrador activa')
+  expect(await screen.findByRole('alert')).toHaveTextContent('Es tu propia cuenta')
   expect(within(rowOf('rsoto')).getByText('Activa')).toBeInTheDocument()
+})
+
+test('the row of the system account carries its name and its legend, and no action', async () => {
+  open('#/users', { 'GET /api/users': ok([me, user(), system]) })
+  await screen.findAllByRole('row')
+
+  const row = within(rowOf('system'))
+  expect(row.getAllByText('Cuenta de sistema')).toHaveLength(2)
+  expect(row.getByText('Administrador')).toBeInTheDocument()
+  expect(row.queryByRole('button')).not.toBeInTheDocument()
+  expect(row.getAllByRole('link')).toHaveLength(1)
+})
+
+test('the screen of the system account shows it and offers nothing to do', async () => {
+  open('#/users/sys', { 'GET /api/users': ok([me, user(), system]), 'GET /api/users/roles': ok(assignable) })
+
+  expect(await screen.findByRole('heading', { name: 'Cuenta de sistema' })).toBeInTheDocument()
+  expect(screen.getByText('system')).toBeInTheDocument()
+  expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /Desactivar|temporal|Guardar|Desbloquear/ })).not.toBeInTheDocument()
 })
 
 test('the temporary password of the menu leads to the account with its form open; the list asks for no password', async () => {
@@ -404,17 +425,20 @@ test('the own account offers no action', async () => {
   expect(screen.queryByRole('button', { name: /Desactivar|temporal|Guardar/ })).not.toBeInTheDocument()
 })
 
-test('the last administrator cannot be deactivated, and the screen says why', async () => {
-  open('#/users/u1', {
-    'GET /api/users': ok([me, user()]),
+test('the only person who is administrator can be deactivated: the system account stays', async () => {
+  const fetchMock = open('#/users/u1', {
+    // Whoever asks has the Users view and is no administrator: u1 is the only person who is.
+    'GET /api/users': ok([user({ id: 'me', username: 'keeper', name: 'Kim Keeper' }), user({ roles: [{ id: 'r-admin', name: 'core.administrator' }] }), system]),
     'GET /api/users/roles': ok(assignable),
-    'PATCH /api/users/u1': rejected('last_administrator'),
+    'PATCH /api/users/u1': ok(user({ isActive: false })),
   })
 
   await userEvent.click(await screen.findByRole('button', { name: 'Desactivar cuenta' }))
   await userEvent.click(screen.getByRole('button', { name: 'Sí, desactivar' }))
 
-  expect(await screen.findByRole('alert')).toHaveTextContent('Es la última cuenta de administrador activa')
+  expect(await screen.findByText('Inactiva')).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(sent(fetchMock, 'PATCH', '/api/users/u1')).toEqual([{ is_active: false }])
 })
 
 // ---- Roles ----

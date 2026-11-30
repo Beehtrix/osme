@@ -123,7 +123,7 @@ function rememberUsername(username: string | null) {
   }
 }
 
-export function SignInScreen({ company, onDone }: { company: string; onDone: (state: SignedIn) => void }) {
+export function SignInScreen({ company, onDone }: { company?: string; onDone: (state: SignedIn) => void }) {
   const [username, setUsername] = useState(rememberedUsername)
   const [password, setPassword] = useState('')
   const [shown, setShown] = useState(false)
@@ -196,7 +196,7 @@ export function SignInScreen({ company, onDone }: { company: string; onDone: (st
 const SETUP_STEPS = ['company', 'account', 'access', 'review'] as const
 const REVIEW = SETUP_STEPS.length
 
-// What each step asks to be filled before going on (decision 0033). The code joins the third when the server wants it.
+// What each step asks to be filled before going on (decision 0033).
 const SETUP_REQUIRED = [['company_name'], ['given_name', 'first_surname'], ['username', 'password', 'repeat']] as const
 
 const SETUP_STEP_NAMES: Record<(typeof SETUP_STEPS)[number], MessageKey> = {
@@ -215,26 +215,22 @@ const SETUP_STEP_OF: Record<string, number> = {
   username: 3,
   password: 3,
   repeat: 3,
-  code: 3,
 }
 
 /**
  * The initial setup, asked in four steps (decision 0030). Nothing is created until the review is
  * confirmed, and nothing is judged between steps: the server decides at the end, and what it
- * rejects takes the person back to the step where it was asked.
+ * rejects takes the person back to the step where it was asked. The system account fills it,
+ * already signed in (change 0-2-2).
  */
-export function SetupScreen({ codeRequired, onDone }: { codeRequired: boolean; onDone: (state: SignedIn) => void }) {
+export function SetupScreen({ onDone }: { onDone: (state: SignedIn) => void }) {
   const [step, setStep] = useState(1)
-  const [values, setValues] = useState({ company_name: '', given_name: '', first_surname: '', second_surname: '', username: '', password: '', repeat: '', code: '' })
+  const [values, setValues] = useState({ company_name: '', given_name: '', first_surname: '', second_surname: '', username: '', password: '', repeat: '' })
   const set = (field: keyof typeof values) => (value: string) => setValues((current) => ({ ...current, [field]: value }))
-  const send = useSubmit(
-    () => {
-      const { repeat: _repeat, code, ...form } = values
-      return api.setup(codeRequired ? { ...form, code } : form)
-    },
-    onDone,
-    { invalid_code: 'invalidCode', code_attempts_exhausted: 'codeExhausted' },
-  )
+  const send = useSubmit(() => {
+    const { repeat: _repeat, ...form } = values
+    return api.setup(form)
+  }, onDone)
   const { errors, form } = send
   const review = useReviewGuard<HTMLHeadingElement>(step === REVIEW)
 
@@ -262,8 +258,7 @@ export function SetupScreen({ codeRequired, onDone }: { codeRequired: boolean; o
     event.preventDefault()
     if (step < REVIEW) {
       // Going on asks only that what is required is not empty; the rest the server judges at the end.
-      const required = [...SETUP_REQUIRED[step - 1]!, ...(step === 3 && codeRequired ? ['code'] : [])]
-      const missing = missingRequired(required, values)
+      const missing = missingRequired(SETUP_REQUIRED[step - 1]!, values)
       if (missing.length > 0) return send.refuse(missing)
       send.settle()
       setStep(step + 1)
@@ -366,58 +361,42 @@ export function SetupScreen({ codeRequired, onDone }: { codeRequired: boolean; o
           )}
 
           {step === 3 && (
-            <>
-              <div className="setup-fields">
-                <TextField
-                  name="username"
-                  required
-                  label={t('username')}
-                  value={values.username}
-                  onChange={set('username')}
-                  errors={send.of('username')}
-                  hint={t('usernameRule')}
-                  autoComplete="username"
-                />
-                {/* The rules run under both boxes, so the box and its list are laid one by one. */}
-                <TextField
-                  name="password"
-                  required
-                  label={t('password')}
-                  type="password"
-                  value={values.password}
-                  onChange={set('password')}
-                  errors={password.others}
-                  problem={password.others.length === 0 && password.rules.length > 0 ? t('error.password_rules') : undefined}
-                  describedBy="f-password-rules"
-                  autoComplete="new-password"
-                />
-                <RepeatField
-                  password={values.password}
-                  name="repeat"
-                  required
-                  label={t('repeatPassword')}
-                  value={values.repeat}
-                  onChange={set('repeat')}
-                  errors={send.of('repeat')}
-                  autoComplete="new-password"
-                />
-                <PasswordRules id="f-password-rules" value={values.password} broken={password.rules} />
-              </div>
-              {codeRequired && (
-                <div className="setup-code">
-                  <TextField
-                    name="code"
-                    required
-                    label={t('installationCode')}
-                    value={values.code}
-                    onChange={set('code')}
-                    errors={send.of('code')}
-                    hint={t('installationCodeHint')}
-                    autoComplete="off"
-                  />
-                </div>
-              )}
-            </>
+            <div className="setup-fields">
+              <TextField
+                name="username"
+                required
+                label={t('username')}
+                value={values.username}
+                onChange={set('username')}
+                errors={send.of('username')}
+                hint={t('usernameRule')}
+                autoComplete="username"
+              />
+              {/* The rules run under both boxes, so the box and its list are laid one by one. */}
+              <TextField
+                name="password"
+                required
+                label={t('password')}
+                type="password"
+                value={values.password}
+                onChange={set('password')}
+                errors={password.others}
+                problem={password.others.length === 0 && password.rules.length > 0 ? t('error.password_rules') : undefined}
+                describedBy="f-password-rules"
+                autoComplete="new-password"
+              />
+              <RepeatField
+                password={values.password}
+                name="repeat"
+                required
+                label={t('repeatPassword')}
+                value={values.repeat}
+                onChange={set('repeat')}
+                errors={send.of('repeat')}
+                autoComplete="new-password"
+              />
+              <PasswordRules id="f-password-rules" value={values.password} broken={password.rules} />
+            </div>
           )}
 
           {step === REVIEW && (
@@ -524,7 +503,7 @@ export function PasswordForm({ onDone, cancelHref }: { onDone: (state: SignedIn)
   )
 }
 
-export function TemporaryPasswordScreen({ company, onDone, onLeave }: { company: string; onDone: (state: SessionState) => void; onLeave: () => void }) {
+export function TemporaryPasswordScreen({ company, onDone, onLeave }: { company?: string; onDone: (state: SessionState) => void; onLeave: () => void }) {
   return (
     <Door
       company={company}

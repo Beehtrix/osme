@@ -71,30 +71,36 @@ export interface NamedRole {
 
 export interface SignedIn {
   state: 'signed_in'
-  company: { name: string }
-  account: { id: string; username: string; name: string; mustChangePassword: boolean }
+  /** Null until the initial setup is done: only the system account is ever inside before it. */
+  company: { name: string } | null
+  /** What the system account has left to do before anything else: the initial setup. */
+  setupRequired: boolean
+  /** The system account has no name of a person: the interface names it. */
+  account: { id: string; username: string; name: string | null; mustChangePassword: boolean; isSystem: boolean }
   isAdministrator: boolean
   roles: NamedRole[]
   permissions: Grant[]
 }
 
-/** Nobody signed in: the sign-in screen says which company is being entered. */
+/** Nobody signed in: the sign-in screen says which company is being entered, once there is one. */
 export interface SignedOut {
   state: 'signed_out'
-  company: { name: string }
+  company?: { name: string }
 }
 
 /** What the server says of whoever is in front of it; the interface decides its first screen from this. */
-export type SessionState = { state: 'setup_required'; codeRequired: boolean } | SignedOut | SignedIn
+export type SessionState = SignedOut | SignedIn
 
 /** An account as the users screen lists it. */
 export interface UserAccount {
   id: string
   username: string
-  name: string
+  name: string | null
   isActive: boolean
   mustChangePassword: boolean
   isLocked: boolean
+  /** The account of the system: it is seen and nothing is done to it. */
+  isSystem: boolean
   roles: NamedRole[]
 }
 
@@ -151,7 +157,6 @@ export interface SetupForm extends PersonName {
   company_name: string
   username: string
   password: string
-  code?: string
 }
 
 /** Any answer that is not a success: a rejection from the server, or no usable answer at all. */

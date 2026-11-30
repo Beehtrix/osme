@@ -1,27 +1,25 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json;
 
 namespace Osme.Tests;
 
-/// <summary>The scenarios of specs/primer-arranque, through the real server.</summary>
+/// <summary>The scenarios of specs/primer-arranque, through the real server (change 0-2-2).</summary>
 public class FirstStartTests
 {
     private const string State = "/api/session";
     private const string Setup = "/api/setup";
+    private const string PasswordChange = "/api/session/password";
     private const string Other = OsmeApp.OtherMachine;
-
-    private static object Form(string? code = null, string password = OsmeApp.Password) => new
-    {
-        company_name = "Acme", given_name = "Ana", first_surname = "Admin", username = "admin", password, code,
-    };
 
     private static string? CodeOf((HttpStatusCode Status, JsonElement Body) response) =>
         response.Body.GetProperty("error").GetProperty("code").GetString();
 
+    private static string Refusal(string code) => $$$"""{"ok":false,"data":null,"error":{"code":"{{{code}}}","fields":null}}""";
+
+    /// <summary>Companies and accounts of people: the system account is always there and is not counted.</summary>
     private static async Task<string> RowsAsync(TestDatabase database) => (await database.ScalarAsync<string>(
-        "SELECT (SELECT count(*) FROM core.company) || ' ' || (SELECT count(*) FROM core.user_account)"))!;
+        "SELECT (SELECT count(*) FROM core.company) || ' ' || (SELECT count(*) FROM core.user_account WHERE NOT is_system)"))!;
 
     private static async Task<(TestDatabase Database, OsmeApp App)> StartAsync()
     {
@@ -29,69 +27,94 @@ public class FirstStartTests
         return (database, new OsmeApp(database.ConnectionString, Repo.Packages));
     }
 
-    [Fact]
-    public async Task A_new_installation_says_the_setup_is_missing_and_whether_this_machine_needs_the_code()
+    private static Task<(HttpStatusCode Status, JsonElement Body)> StateAsync(HttpClient browser) =>
+        ApiTests.Send(browser, HttpMethod.Get, State);
+
+    // --- Una instalación vacía pide crear la empresa y su administrador ---
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(Other)]
+    public async Task A_new_installation_says_nobody_is_signed_in_and_nothing_else_from_any_machine(string? from)
     {
         var (database, app) = await StartAsync();
         await using var _ = database; await using var __ = app;
 
-        var here = await ApiTests.Send(app.Browser(), HttpMethod.Get, State);
-        var elsewhere = await ApiTests.Send(app.Browser(from: Other), HttpMethod.Get, State);
+        var state = await StateAsync(app.Browser(from));
 
-        Assert.Equal(HttpStatusCode.OK, here.Status);
-        Assert.Equal("""{"state":"setup_required","codeRequired":false}""", here.Body.GetProperty("data").GetRawText());
-        Assert.Equal("""{"state":"setup_required","codeRequired":true}""", elsewhere.Body.GetProperty("data").GetRawText());
+        // Scenarios "Primer arranque" and "Estado sin sesión antes del alta inicial": no company, no account, no password.
+        Assert.Equal(HttpStatusCode.OK, state.Status);
+        Assert.Equal("""{"state":"signed_out"}""", state.Body.GetProperty("data").GetRawText());
+        Assert.DoesNotContain(app.TemporaryPassword()!, state.Body.GetRawText());
     }
 
     [Fact]
-    public async Task A_complete_setup_from_the_servers_machine_needs_no_code_and_leaves_the_administrator_inside()
+    public async Task System_gets_in_with_the_password_of_the_log_changes_it_and_is_left_before_the_initial_setup()
     {
         var (database, app) = await StartAsync();
         await using var _ = database; await using var __ = app;
-        var browser = app.Browser();
+        var browser = app.Browser(from: Other);
+        var temporary = app.TemporaryPassword()!;
 
-        using var response = await browser.PostAsJsonAsync(Setup, Form());
-        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var entered = await OsmeApp.SignInAsync(browser, "system", temporary);
 
+        // With the temporary password: inside, and only to change it.
+        Assert.Equal(HttpStatusCode.OK, entered.Status);
+        var account = entered.Body.GetProperty("data").GetProperty("account");
+        Assert.Equal(("system", true, true, JsonValueKind.Null), (
+            account.GetProperty("username").GetString(), account.GetProperty("isSystem").GetBoolean(),
+            account.GetProperty("mustChangePassword").GetBoolean(), account.GetProperty("name").ValueKind));
+        Assert.Equal(Refusal("password_change_required"), (await ApiTests.Send(browser, HttpMethod.Post, Setup, OsmeApp.SetupForm())).Body.GetRawText());
+        Assert.Equal("0 0", await RowsAsync(database));
+
+        var changed = await ApiTests.Send(browser, HttpMethod.Post, PasswordChange, new { current_password = temporary, password = OsmeApp.SystemPassword });
+
+        Assert.Equal(HttpStatusCode.OK, changed.Status);
+        var data = (await StateAsync(browser)).Body.GetProperty("data");
+        Assert.Equal(("signed_in", true, JsonValueKind.Null, false, true), (
+            data.GetProperty("state").GetString(), data.GetProperty("setupRequired").GetBoolean(), data.GetProperty("company").ValueKind,
+            data.GetProperty("account").GetProperty("mustChangePassword").GetBoolean(), data.GetProperty("isAdministrator").GetBoolean()));
+        Assert.DoesNotContain(temporary, entered.Body.GetRawText() + changed.Body.GetRawText() + data.GetRawText());
+    }
+
+    [Fact]
+    public async Task A_complete_setup_creates_company_and_administrator_and_system_stays_inside_with_its_session()
+    {
+        var (database, app) = await StartAsync();
+        await using var _ = database; await using var __ = app;
+        var system = await app.SystemAsync();
+        var cookieBefore = (await ApiTests.Send(system, HttpMethod.Get, State)).Status;
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, Setup) { Content = System.Net.Http.Json.JsonContent.Create(OsmeApp.SetupForm()) };
+        using var response = await system.SendAsync(request);
+        var body = await System.Net.Http.Json.HttpContentJsonExtensions.ReadFromJsonAsync<JsonElement>(response.Content);
+
+        Assert.Equal(HttpStatusCode.OK, cookieBefore);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         Assert.Equal("1 1", await RowsAsync(database));
+        // The same session: no new cookie is handed out.
+        Assert.False(response.Headers.Contains("Set-Cookie"));
         var data = body.GetProperty("data");
-        Assert.Equal(("signed_in", "admin", "Ana Admin", false, true), (
-            data.GetProperty("state").GetString(),
-            data.GetProperty("account").GetProperty("username").GetString(),
-            data.GetProperty("account").GetProperty("name").GetString(),
-            data.GetProperty("account").GetProperty("mustChangePassword").GetBoolean(),
-            data.GetProperty("isAdministrator").GetBoolean()));
-        Assert.Equal("core.administrator", Assert.Single(data.GetProperty("roles").EnumerateArray()).GetProperty("name").GetString());
-        // The administrator has the whole catalog: the views of the core and every document.
-        Assert.Equal(
-            ["core.access_settings:all", "core.roles:all", "core.users:all", "itdesk.ticket.create:all", "itdesk.ticket.read:all"],
-            data.GetProperty("permissions").EnumerateArray()
-                .Select(p => $"{p.GetProperty("key").GetString()}:{p.GetProperty("scope").GetString()}").Order(StringComparer.Ordinal));
+        Assert.Equal(("signed_in", false, "Acme", "system", true), (
+            data.GetProperty("state").GetString(), data.GetProperty("setupRequired").GetBoolean(),
+            data.GetProperty("company").GetProperty("name").GetString(),
+            data.GetProperty("account").GetProperty("username").GetString(), data.GetProperty("isAdministrator").GetBoolean()));
+        Assert.Equal(data.GetRawText(), (await StateAsync(system)).Body.GetProperty("data").GetRawText());
+        Assert.Equal(HttpStatusCode.OK, (await ApiTests.Send(system, HttpMethod.Get, "/api/meta")).Status);
 
-        // Inside without typing the password again: the same browser is signed in and can use the API.
-        var state = await ApiTests.Send(browser, HttpMethod.Get, State);
-        Assert.Equal(data.GetRawText(), state.Body.GetProperty("data").GetRawText());
-        Assert.Equal(HttpStatusCode.OK, (await ApiTests.Send(browser, HttpMethod.Get, "/api/meta")).Status);
+        // The person signs in with what was typed in the setup, as administrator.
+        var person = await OsmeApp.SignInAsync(app.Browser(), OsmeApp.AdministratorUsername);
+        Assert.Equal(HttpStatusCode.OK, person.Status);
+        var entered = person.Body.GetProperty("data");
+        Assert.Equal(("admin", "Ana Admin", false, false, true, false), (
+            entered.GetProperty("account").GetProperty("username").GetString(), entered.GetProperty("account").GetProperty("name").GetString(),
+            entered.GetProperty("account").GetProperty("mustChangePassword").GetBoolean(), entered.GetProperty("account").GetProperty("isSystem").GetBoolean(),
+            entered.GetProperty("isAdministrator").GetBoolean(), entered.GetProperty("setupRequired").GetBoolean()));
 
-        // Nothing of the password travels back.
+        // Nothing of any password travels back.
         Assert.DoesNotContain(OsmeApp.Password, body.GetRawText());
         Assert.DoesNotContain("argon2", body.GetRawText());
         Assert.DoesNotContain("hash", body.GetRawText(), StringComparison.OrdinalIgnoreCase);
-    }
-
-    [Fact]
-    public async Task The_session_cookie_is_host_only_secure_strict_and_lasts_seven_days()
-    {
-        var (database, app) = await StartAsync();
-        await using var _ = database; await using var __ = app;
-
-        using var response = await app.Browser().PostAsJsonAsync(Setup, Form());
-
-        var cookie = Assert.Single(response.Headers.GetValues("Set-Cookie"));
-        Assert.Matches("^__Host-osme_session=[A-Za-z0-9_-]{43}; ", cookie);
-        var attributes = cookie.Split("; ").Skip(1).Select(a => a.ToLowerInvariant()).Order();
-        Assert.Equal(["httponly", "max-age=604800", "path=/", "samesite=strict", "secure"], attributes);
     }
 
     [Fact]
@@ -99,17 +122,35 @@ public class FirstStartTests
     {
         var (database, app) = await StartAsync();
         await using var _ = database; await using var __ = app;
-        var browser = app.Browser();
+        var system = await app.SystemAsync();
 
-        var response = await ApiTests.Send(browser, HttpMethod.Post, Setup, Form(password: "Abcdefg1"));
+        var response = await ApiTests.Send(system, HttpMethod.Post, Setup, OsmeApp.SetupForm(password: "Abcdefg1"));
 
         Assert.Equal(HttpStatusCode.UnprocessableEntity, response.Status);
         Assert.Equal("validation", CodeOf(response));
         var error = Assert.Single(response.Body.GetProperty("error").GetProperty("fields").EnumerateArray());
         Assert.Equal(("password", "missing_symbol"), (error.GetProperty("field").GetString(), error.GetProperty("code").GetString()));
         Assert.Equal("0 0", await RowsAsync(database));
-        Assert.Equal("setup_required", (await ApiTests.Send(browser, HttpMethod.Get, State)).Body.GetProperty("data").GetProperty("state").GetString());
+        Assert.True((await StateAsync(system)).Body.GetProperty("data").GetProperty("setupRequired").GetBoolean());
     }
+
+    [Theory]
+    [InlineData("system")]
+    [InlineData("System")]
+    public async Task The_reserved_username_is_refused_for_the_administrator_and_nothing_is_created(string username)
+    {
+        var (database, app) = await StartAsync();
+        await using var _ = database; await using var __ = app;
+
+        var response = await ApiTests.Send(await app.SystemAsync(), HttpMethod.Post, Setup, OsmeApp.SetupForm(username));
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.Status);
+        var error = Assert.Single(response.Body.GetProperty("error").GetProperty("fields").EnumerateArray());
+        Assert.Equal(("username", "reserved"), (error.GetProperty("field").GetString(), error.GetProperty("code").GetString()));
+        Assert.Equal("0 0", await RowsAsync(database));
+    }
+
+    // --- Nada más funciona hasta completar el alta inicial ---
 
     [Theory]
     [InlineData("GET", "/api/docs/itdesk.ticket")]
@@ -117,183 +158,154 @@ public class FirstStartTests
     [InlineData("GET", "/api/meta")]
     [InlineData("GET", "/api/meta/itdesk.ticket")]
     [InlineData("GET", "/api/packages")]
+    [InlineData("GET", "/api/users")]
     [InlineData("GET", "/api/anything/else")]
-    [InlineData("POST", "/api/session")]
-    [InlineData("DELETE", "/api/session")]
-    [InlineData("POST", "/api/session/password")]
-    public async Task Before_the_setup_nothing_else_answers_and_no_data_comes_back(string method, string url)
+    public async Task Before_the_setup_nothing_else_answers_with_a_session_or_without_and_no_data_comes_back(string method, string url)
     {
         var (database, app) = await StartAsync();
         await using var _ = database; await using var __ = app;
+        var body = method == "GET" ? null : new { title = "x" };
 
-        var body = method == "GET" ? null : new { title = "x", username = "admin", password = OsmeApp.Password };
-        var response = await ApiTests.Send(app.Browser(), new HttpMethod(method), url, body);
+        var without = await ApiTests.Send(app.Browser(), new HttpMethod(method), url, body);
+        var withSystem = await ApiTests.Send(await app.SystemAsync(), new HttpMethod(method), url, body);
 
-        Assert.Equal(HttpStatusCode.Conflict, response.Status);
-        Assert.Equal("""{"ok":false,"data":null,"error":{"code":"setup_required","fields":null}}""", response.Body.GetRawText());
+        Assert.Equal(HttpStatusCode.Conflict, without.Status);
+        Assert.Equal(Refusal("setup_required"), without.Body.GetRawText());
+        Assert.Equal(HttpStatusCode.Conflict, withSystem.Status);
+        Assert.Equal(Refusal("setup_required"), withSystem.Body.GetRawText());
     }
 
     [Fact]
-    public async Task The_server_writes_to_its_log_a_code_of_eight_characters_easy_to_dictate()
+    public async Task Before_the_setup_any_other_username_is_refused_like_a_wrong_password()
     {
         var (database, app) = await StartAsync();
         await using var _ = database; await using var __ = app;
 
-        Assert.Matches("^[A-HJKMNP-Z2-9]{4}-[A-HJKMNP-Z2-9]{4}$", app.InstallationCode());
-    }
+        var other = await OsmeApp.SignInAsync(app.Browser(), "admin");
+        var wrong = await OsmeApp.SignInAsync(app.Browser(), "system", "Wrong000!");
 
-    [Theory]
-    [InlineData("as written")]
-    [InlineData("lowercase")]
-    [InlineData("no hyphen")]
-    [InlineData("spaces")]
-    public async Task From_another_machine_the_setup_goes_through_with_the_code_however_it_is_typed(string how)
-    {
-        var (database, app) = await StartAsync();
-        await using var _ = database; await using var __ = app;
-        var code = app.InstallationCode();
-        var typed = how switch
-        {
-            "lowercase" => code.ToLowerInvariant(),
-            "no hyphen" => code.Replace("-", ""),
-            "spaces" => $" {code.Replace('-', ' ')} ",
-            _ => code,
-        };
-
-        var response = await ApiTests.Send(app.Browser(from: Other), HttpMethod.Post, Setup, Form(typed));
-
-        Assert.Equal(HttpStatusCode.Created, response.Status);
-        Assert.Equal("1 1", await RowsAsync(database));
-    }
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData("AAAA-AAAA")]
-    [InlineData("K7QM")]
-    public async Task From_another_machine_without_the_code_or_with_a_wrong_one_it_is_refused_with_no_hint(string? code)
-    {
-        var (database, app) = await StartAsync();
-        await using var _ = database; await using var __ = app;
-        var real = app.InstallationCode();
-
-        var response = await ApiTests.Send(app.Browser(from: Other), HttpMethod.Post, Setup, Form(code));
-
-        Assert.Equal(HttpStatusCode.Forbidden, response.Status);
-        Assert.Equal("""{"ok":false,"data":null,"error":{"code":"invalid_code","fields":null}}""", response.Body.GetRawText());
-        Assert.DoesNotContain(real, response.Body.GetRawText());
-        Assert.Equal("0 0", await RowsAsync(database));
+        Assert.Equal(HttpStatusCode.Unauthorized, other.Status);
+        Assert.Equal(wrong.Body.GetRawText(), other.Body.GetRawText());
+        Assert.Equal(Refusal("invalid_credentials"), other.Body.GetRawText());
     }
 
     [Fact]
-    public async Task The_code_is_asked_before_looking_at_the_data()
+    public async Task Before_the_setup_system_can_leave_and_come_back()
     {
         var (database, app) = await StartAsync();
         await using var _ = database; await using var __ = app;
+        var system = await app.SystemAsync();
 
-        var response = await ApiTests.Send(app.Browser(from: Other), HttpMethod.Post, Setup, Form(password: "short"));
+        var left = await ApiTests.Send(system, HttpMethod.Delete, State);
 
-        Assert.Equal("invalid_code", CodeOf(response));
+        Assert.Equal(HttpStatusCode.OK, left.Status);
+        Assert.Equal("""{"state":"signed_out"}""", left.Body.GetProperty("data").GetRawText());
+        Assert.Equal("""{"state":"signed_out"}""", (await StateAsync(system)).Body.GetProperty("data").GetRawText());
+        Assert.Equal(HttpStatusCode.OK, (await OsmeApp.SignInAsync(system, "system", OsmeApp.SystemPassword)).Status);
     }
 
-    [Fact]
-    public async Task After_five_wrong_codes_not_even_the_right_one_works_but_the_servers_machine_still_can()
-    {
-        var (database, app) = await StartAsync();
-        await using var _ = database; await using var __ = app;
-        var code = app.InstallationCode();
-        var elsewhere = app.Browser(from: Other);
-
-        for (var i = 0; i < 5; i++)
-            Assert.Equal("invalid_code", CodeOf(await ApiTests.Send(elsewhere, HttpMethod.Post, Setup, Form("ZZZZ-ZZZ" + (i + 2)))));
-        var afterwards = await ApiTests.Send(elsewhere, HttpMethod.Post, Setup, Form(code));
-
-        Assert.Equal(HttpStatusCode.Forbidden, afterwards.Status);
-        Assert.Equal("code_attempts_exhausted", CodeOf(afterwards));
-        Assert.Equal("0 0", await RowsAsync(database));
-        Assert.Equal(HttpStatusCode.Created, (await ApiTests.Send(app.Browser(), HttpMethod.Post, Setup, Form())).Status);
-    }
-
-    [Fact]
-    public async Task A_request_without_code_does_not_spend_an_attempt()
-    {
-        var (database, app) = await StartAsync();
-        await using var _ = database; await using var __ = app;
-        var code = app.InstallationCode();
-        var elsewhere = app.Browser(from: Other);
-
-        for (var i = 0; i < 4; i++) await ApiTests.Send(elsewhere, HttpMethod.Post, Setup, Form("ZZZZ-ZZZZ"));
-        for (var i = 0; i < 10; i++) await ApiTests.Send(elsewhere, HttpMethod.Post, Setup, Form());
-
-        Assert.Equal(HttpStatusCode.Created, (await ApiTests.Send(elsewhere, HttpMethod.Post, Setup, Form(code))).Status);
-    }
-
-    [Fact]
-    public async Task A_restart_without_company_makes_a_new_code_and_the_old_one_stops_working()
-    {
-        await using var database = await TestDatabase.CreateAsync();
-        string old;
-        await using (var first = new OsmeApp(database.ConnectionString, Repo.Packages))
-            old = first.InstallationCode();
-
-        await using var restarted = new OsmeApp(database.ConnectionString, Repo.Packages);
-        var current = restarted.InstallationCode();
-        var elsewhere = restarted.Browser(from: Other);
-
-        Assert.NotEqual(old, current);
-        Assert.Equal("invalid_code", CodeOf(await ApiTests.Send(elsewhere, HttpMethod.Post, Setup, Form(old))));
-        Assert.Equal(HttpStatusCode.Created, (await ApiTests.Send(elsewhere, HttpMethod.Post, Setup, Form(current))).Status);
-    }
-
-    [Theory]
-    [InlineData("X-Forwarded-For", "192.168.1.50")]
-    [InlineData("Forwarded", "for=192.168.1.50")]
-    public async Task A_forwarded_request_does_not_count_as_the_servers_machine(string header, string value)
-    {
-        var (database, app) = await StartAsync();
-        await using var _ = database; await using var __ = app;
-        var proxied = app.Browser();
-        proxied.DefaultRequestHeaders.Add(header, value);
-
-        var state = await ApiTests.Send(proxied, HttpMethod.Get, State);
-        var setup = await ApiTests.Send(proxied, HttpMethod.Post, Setup, Form());
-
-        Assert.True(state.Body.GetProperty("data").GetProperty("codeRequired").GetBoolean());
-        Assert.Equal("invalid_code", CodeOf(setup));
-        Assert.Equal("0 0", await RowsAsync(database));
-    }
+    // --- El alta inicial ocurre una sola vez ---
 
     [Theory]
     [InlineData(null)]
     [InlineData(Other)]
-    public async Task A_second_setup_is_refused_wherever_it_comes_from_and_changes_nothing(string? from)
+    public async Task Without_a_session_the_setup_is_refused_from_any_machine_and_nothing_is_created(string? from)
     {
         var (database, app) = await StartAsync();
         await using var _ = database; await using var __ = app;
-        var code = app.InstallationCode();
-        await app.AdministratorAsync();
 
-        var response = await ApiTests.Send(app.Browser(from), HttpMethod.Post, Setup, new
+        var response = await ApiTests.Send(app.Browser(from), HttpMethod.Post, Setup, OsmeApp.SetupForm());
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.Status);
+        Assert.Equal(Refusal("unauthenticated"), response.Body.GetRawText());
+        Assert.Equal("0 0", await RowsAsync(database));
+    }
+
+    [Fact]
+    public async Task A_second_setup_by_system_is_refused_and_changes_nothing()
+    {
+        var (database, app) = await StartAsync();
+        await using var _ = database; await using var __ = app;
+        var system = await app.SystemAsync();
+        await ApiTests.Send(system, HttpMethod.Post, Setup, OsmeApp.SetupForm());
+
+        var response = await ApiTests.Send(system, HttpMethod.Post, Setup, new
         {
-            company_name = "Other", given_name = "Someone", first_surname = "Else", username = "other", password = OsmeApp.Password, code,
+            company_name = "Other", given_name = "Someone", first_surname = "Else", username = "other", password = OsmeApp.Password,
         });
 
         Assert.Equal(HttpStatusCode.Conflict, response.Status);
         Assert.Equal("setup_done", CodeOf(response));
         Assert.Equal("Acme|admin", await database.ScalarAsync<string>(
-            "SELECT string_agg(c.name || '|' || u.username, ',') FROM core.company c, core.user_account u"));
+            "SELECT string_agg(c.name || '|' || u.username, ',') FROM core.company c, core.user_account u WHERE NOT u.is_system"));
     }
 
     [Fact]
-    public async Task Once_there_is_a_company_a_restart_writes_no_code()
+    public async Task Once_set_up_the_setup_asks_for_a_session_first_and_then_for_the_system_account()
+    {
+        var (database, app) = await StartAsync();
+        await using var _ = database; await using var __ = app;
+        var administrator = await app.AdministratorAsync();
+
+        var without = await ApiTests.Send(app.Browser(), HttpMethod.Post, Setup, OsmeApp.SetupForm("other"));
+        var person = await ApiTests.Send(administrator, HttpMethod.Post, Setup, OsmeApp.SetupForm("other"));
+
+        Assert.Equal((HttpStatusCode.Unauthorized, "unauthenticated"), (without.Status, CodeOf(without)));
+        Assert.Equal((HttpStatusCode.Forbidden, "forbidden"), (person.Status, CodeOf(person)));
+        Assert.Equal("1 1", await RowsAsync(database));
+    }
+
+    [Fact]
+    public async Task Two_setups_at_once_by_system_leave_one_company_and_one_person()
+    {
+        var (database, app) = await StartAsync();
+        await using var _ = database; await using var __ = app;
+        var system = await app.SystemAsync();
+
+        var answers = await Task.WhenAll(Enumerable.Range(0, 4).Select(i =>
+            ApiTests.Send(system, HttpMethod.Post, Setup, OsmeApp.SetupForm($"admin{i}"))));
+
+        Assert.Single(answers, a => a.Status == HttpStatusCode.Created);
+        Assert.Equal(3, answers.Count(a => a.Status == HttpStatusCode.Conflict && CodeOf(a) == "setup_done"));
+        Assert.Equal("1 1", await RowsAsync(database));
+    }
+
+    // --- La cuenta de sistema al arrancar, por el servidor real ---
+
+    [Fact]
+    public async Task The_start_writes_the_temporary_password_once_and_a_restart_writes_none()
     {
         await using var database = await TestDatabase.CreateAsync();
+        string temporary;
         await using (var first = new OsmeApp(database.ConnectionString, Repo.Packages))
-            await first.AdministratorAsync();
+        {
+            temporary = first.TemporaryPassword()!;
+            Assert.Single(first.Log.Entries, e => e.Message.Contains(temporary));
+        }
 
         await using var restarted = new OsmeApp(database.ConnectionString, Repo.Packages);
-        restarted.CreateClient();
 
-        Assert.DoesNotContain(restarted.Log.Entries, e => e.Message.Contains("Installation code", StringComparison.OrdinalIgnoreCase));
+        Assert.Null(restarted.TemporaryPassword());
+        Assert.DoesNotContain(restarted.Log.Entries, e => e.Message.Contains("password", StringComparison.OrdinalIgnoreCase));
+        // The same account with the same password.
+        Assert.Equal(HttpStatusCode.OK, (await OsmeApp.SignInAsync(restarted.Browser(), "system", temporary)).Status);
+        Assert.Equal(1L, await database.ScalarAsync<long>("SELECT count(*) FROM core.user_account"));
+    }
+
+    [Fact]
+    public async Task With_a_person_called_system_the_server_does_not_start()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await Osme.Core.Access.CoreSchema.EnsureAsync(database.DataSource);
+        await database.AddAccountAsync("system");
+        await using var app = new OsmeApp(database.ConnectionString, Repo.Packages);
+
+        var stopped = Assert.ThrowsAny<Exception>(() => app.CreateClient());
+
+        Assert.Contains("reserved for the system account", stopped.ToString());
+        Assert.Contains(app.Log.Entries, e =>
+            e.Level == Microsoft.Extensions.Logging.LogLevel.Critical && e.Message.StartsWith("Access: start stopped: the username system is reserved"));
+        Assert.Equal("system|false", await database.ScalarAsync<string>(
+            "SELECT string_agg(username || '|' || is_system, ',') FROM core.user_account"));
     }
 }

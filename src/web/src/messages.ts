@@ -82,12 +82,8 @@ const messages = {
   secondSurname: 'Apellido materno',
   optional: 'opcional',
   repeatPassword: 'Repetir contraseña',
-  installationCode: 'Código de instalación',
-  installationCodeHint: 'Aparece en la consola del servidor. Solo se pide desde otro equipo.',
   setupSubmit: 'Crear empresa y entrar',
   setupSubmitting: 'Creando…',
-  invalidCode: 'El código de instalación no es correcto.',
-  codeExhausted: 'Se agotaron los intentos del código de instalación. Reinicia el servidor para obtener uno nuevo.',
   usernameRule: 'De 3 a 50 caracteres: letras sin acento, números, punto, guion y guion bajo.',
 
   // Password
@@ -140,7 +136,7 @@ const messages = {
   confirmDeactivate: '¿Desactivar la cuenta de {name}?',
   confirm: 'Sí, desactivar',
   ownAccount: 'Es tu propia cuenta: no puedes cambiarla desde aquí. Tu contraseña se cambia desde tu nombre, arriba.',
-  lastAdministrator: 'Es la última cuenta de administrador activa: no se puede desactivar ni quitarle el rol.',
+  systemAccount: 'Cuenta de sistema',
   done: 'Hecho.',
 
   // New user, by steps
@@ -202,6 +198,7 @@ const messages = {
   'error.too_short': 'Es demasiado corto.',
   'error.invalid_format': 'Tiene caracteres que no se permiten.',
   'error.taken': 'Ya existe; elige otro.',
+  'error.reserved': 'Está reservado; elige otro.',
   'error.invalid_option': 'Elige una de estas: {options}.',
   'error.unknown_field': 'El servidor no reconoce el dato «{field}».',
   'error.invalid_type': 'El valor no tiene la forma esperada.',
@@ -221,6 +218,9 @@ export type MessageKey = keyof typeof messages
 export function t(key: MessageKey, values: Record<string, string | number> = {}): string {
   return messages[key].replace(/\{(\w+)\}/g, (_, name: string) => String(values[name] ?? ''))
 }
+
+/** How an account is called: by the name of its person, or as the system account, which has none. */
+export const nameOf = (account: { name: string | null }): string => account.name ?? t('systemAccount')
 
 /** The text of a key the server names (a role, a view), or the name itself when there is none. */
 export function named(prefix: 'role' | 'view', name: string): string {

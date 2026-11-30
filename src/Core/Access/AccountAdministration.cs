@@ -6,7 +6,7 @@ namespace Osme.Core.Access;
 
 /// <summary>An account as the users screen lists it. Never carries the password nor its hash.</summary>
 public sealed record AccountSummary(
-    Guid Id, string Username, string Name, bool IsActive, bool MustChangePassword, bool IsLocked,
+    Guid Id, string Username, string? Name, bool IsActive, bool MustChangePassword, bool IsLocked, bool IsSystem,
     IReadOnlyList<AccountRole> Roles);
 
 public enum AccountChangeStatus
@@ -16,8 +16,8 @@ public enum AccountChangeStatus
     NotFound,
     /// <summary>Nobody changes their own account from the users screen.</summary>
     OwnAccount,
-    /// <summary>The installation always keeps one active account with the administrator role.</summary>
-    LastAdministrator,
+    /// <summary>The system account is seen and not touched (change 0-2-2, decision 8).</summary>
+    SystemAccount,
 }
 
 public sealed record AccountChange(AccountChangeStatus Status, AccountSummary? Account, IReadOnlyList<FieldError> Errors);
@@ -25,10 +25,11 @@ public sealed record AccountChange(AccountChangeStatus Status, AccountSummary? A
 /// <summary>
 /// What whoever has the Users view does to the accounts of others: create them, give and take
 /// roles, deactivate, reactivate, unlock and set temporary passwords (change 0-2-1, decisions 10 and 15).
+/// Any person may lose the administrator role or be deactivated: the system account stays (change 0-2-2, decision 10).
 /// </summary>
 public sealed class AccountAdministration(NpgsqlDataSource dataSource, Sessions sessions, TimeProvider clock, AccessLog? log = null)
 {
-    // Arbitrary, fixed number: changes to accounts take turns, so the last administrator cannot slip away.
+    // Arbitrary, fixed number: changes to accounts take turns.
     private const long AccountsLock = 0x4F534D45_41434354; // "OSMEACCT"
 
     private const string UniqueViolation = "23505";
@@ -115,9 +116,9 @@ public sealed class AccountAdministration(NpgsqlDataSource dataSource, Sessions 
         await ExecuteAsync(connection, transaction, "SELECT pg_advisory_xact_lock($1)", cancel, AccountsLock);
 
         string username;
-        bool wasActive, wasAdministrator;
+        bool wasActive, wasAdministrator, isSystem;
         await using (var find = new NpgsqlCommand("""
-            SELECT u.username, u.is_active, EXISTS (
+            SELECT u.username, u.is_active, u.is_system, EXISTS (
                 SELECT 1 FROM core.role_user_account ru JOIN core.role r ON r.id = ru.role_id
                 WHERE ru.user_account_id = u.id AND r.origin = $2)
             FROM core.user_account u WHERE u.id = $1 FOR UPDATE OF u
@@ -129,8 +130,12 @@ public sealed class AccountAdministration(NpgsqlDataSource dataSource, Sessions 
             if (!await reader.ReadAsync(cancel)) return new AccountChange(AccountChangeStatus.NotFound, null, []);
             username = reader.GetString(0);
             wasActive = reader.GetBoolean(1);
-            wasAdministrator = reader.GetBoolean(2);
+            isSystem = reader.GetBoolean(2);
+            wasAdministrator = reader.GetBoolean(3);
         }
+
+        // Whoever asks, itself included, and whatever is asked.
+        if (isSystem) return new AccountChange(AccountChangeStatus.SystemAccount, null, []);
 
         // The own password has its own route, which asks for the current one.
         if (id == by.Id) return new AccountChange(AccountChangeStatus.OwnAccount, null, []);
@@ -142,15 +147,6 @@ public sealed class AccountAdministration(NpgsqlDataSource dataSource, Sessions 
 
         var staysActive = isActive ?? wasActive;
         var staysAdministrator = assignable?.Any(r => r.IsAdministrator) ?? wasAdministrator;
-        if (wasActive && wasAdministrator && !(staysActive && staysAdministrator)
-            && !await ExistsAsync(connection, transaction, """
-                SELECT 1 FROM core.user_account u
-                JOIN core.role_user_account ru ON ru.user_account_id = u.id
-                JOIN core.role r ON r.id = ru.role_id
-                WHERE u.is_active AND r.origin = $1 AND u.id <> $2
-                """, cancel, CoreSchema.AdministratorRole, id))
-            return new AccountChange(AccountChangeStatus.LastAdministrator, null, []);
-
         var now = clock.GetUtcNow();
         if (assignable is not null)
         {
@@ -249,8 +245,8 @@ public sealed class AccountAdministration(NpgsqlDataSource dataSource, Sessions 
 
         var now = clock.GetUtcNow();
         var accounts = new List<AccountSummary>();
-        await using (var list = new NpgsqlCommand("""
-            SELECT id, username, concat_ws(' ', given_name, first_surname, second_surname), is_active, must_change_password, locked_until FROM core.user_account
+        await using (var list = new NpgsqlCommand($"""
+            SELECT id, username, {Accounts.NameSql}, is_active, must_change_password, locked_until, is_system FROM core.user_account
             WHERE $1::uuid IS NULL OR id = $1 ORDER BY username
             """, connection, transaction))
         {
@@ -261,7 +257,8 @@ public sealed class AccountAdministration(NpgsqlDataSource dataSource, Sessions 
                 var id = reader.GetGuid(0);
                 var isLocked = !reader.IsDBNull(5) && reader.GetFieldValue<DateTimeOffset>(5) > now;
                 accounts.Add(new AccountSummary(
-                    id, reader.GetString(1), reader.GetString(2), reader.GetBoolean(3), reader.GetBoolean(4), isLocked,
+                    id, reader.GetString(1), reader.IsDBNull(2) ? null : reader.GetString(2), reader.GetBoolean(3), reader.GetBoolean(4),
+                    isLocked, reader.GetBoolean(6),
                     rolesOf.GetValueOrDefault(id) ?? []));
             }
         }

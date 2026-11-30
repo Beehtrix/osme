@@ -18,4 +18,7 @@ public sealed class AccessLog(ILogger logger)
     public void Info(string message, params object?[] values) => logger.LogInformation(Prefix + message, values);
 
     public void Warn(string message, params object?[] values) => logger.LogWarning(Prefix + message, values);
+
+    /// <summary>For what stops the server, and for the one line nobody may miss: the temporary password of the system account.</summary>
+    public void Critical(string message, params object?[] values) => logger.LogCritical(Prefix + message, values);
 }

@@ -1681,16 +1681,6 @@ fieldset {
   border-radius: var(--radius);
 }
 
-.setup-code {
-  padding: 24px 32px;
-  background: rgb(227 244 244 / 0.4);
-  border-top: 1px solid var(--row-line);
-}
-
-.setup-code input {
-  max-width: 280px;
-}
-
 .setup-panel .record > div {
   padding: 16px 32px;
 }
@@ -1772,7 +1762,6 @@ fieldset {
   }
 
   .setup-fields,
-  .setup-code,
   .setup-actions,
   .setup-panel .record > div {
     padding-inline: 20px;
