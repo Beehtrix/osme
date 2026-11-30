@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { expect, test } from 'vitest'
 import App from './App'
-import { account, frame, ok, record, rejected, request, serve, signedOut } from './test-helpers'
+import { account, frame, ok, readTheReview, record, rejected, request, serve, signedOut } from './test-helpers'
 
 const SESSION = 'GET /api/session'
 const screens = { 'GET /api/meta/sample.request': ok(request), 'GET /api/docs/sample.request': ok([record('1', 'Only')]) }
@@ -18,8 +18,10 @@ const posts = (fetchMock: ReturnType<typeof serve>) => fetchMock.mock.calls.filt
 
 /** Walks the initial setup up to the step that asks for the username and the password. */
 async function toAccessStep() {
-  await screen.findByLabelText('Nombre de la empresa')
+  await userEvent.type(await screen.findByLabelText('Nombre de la empresa'), 'Acme')
   await next()
+  await userEvent.type(screen.getByLabelText('Nombre'), 'Ana')
+  await userEvent.type(screen.getByLabelText('Apellido paterno'), 'Admin')
   await next()
   return screen.getByLabelText('Contraseña')
 }
@@ -82,6 +84,7 @@ test('when the server does not answer at the start the application says so and r
   render(<App />)
 
   expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo hablar con el servidor')
+  expect(screen.getByRole('alert')).toHaveClass('screen-message', 'danger')
   alive = true
   await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
 
@@ -149,6 +152,7 @@ test('the initial setup and the temporary password carry the same half, without 
   const change = await screen.findByRole('banner')
   expect(within(change).getByRole('img', { name: 'OSME IT Desk' })).toBeInTheDocument()
   expect(within(change).getByText('Acme')).toBeInTheDocument()
+  expect(within(change).getByText('OSME · LGPL-3.0-or-later')).toBeInTheDocument()
   expect(screen.queryByText(/Mesa de ayuda/)).not.toBeInTheDocument()
 })
 
@@ -199,6 +203,10 @@ test('the right username and password get into the application, from the keyboar
 
   expect(await screen.findByRole('cell', { name: 'Only' })).toBeInTheDocument()
   expect(bodyOf(fetchMock, 'POST', '/api/session')).toEqual({ username: 'admin', password: 'Abcdef1!' })
+  // Inside, the screen names the account and offers what its roles grant.
+  expect(screen.getByRole('banner')).toHaveTextContent('Ana Admin')
+  const sections = within(screen.getByRole('navigation', { name: 'Secciones' }))
+  expect(sections.getAllByRole('link').map((link) => link.textContent)).toEqual(['Request', 'Usuarios', 'Roles', 'Ajustes de acceso'])
 })
 
 test('a refused sign-in says so without saying which was wrong, and can be tried again', async () => {
@@ -210,6 +218,19 @@ test('a refused sign-in says so without saying which was wrong, and can be tried
   await userEvent.click(screen.getByRole('button', { name: 'Entrar' }))
 
   expect(await screen.findByRole('alert')).toHaveTextContent('El usuario o la contraseña no son correctos.')
+  expect(screen.getByLabelText('Usuario')).toHaveValue('admin')
+  expect(screen.getByRole('button', { name: 'Entrar' })).toBeEnabled()
+})
+
+test('too many sign-ins are told apart from a wrong one, and say how long to wait', async () => {
+  serve({ [SESSION]: ok(signedOut), 'POST /api/session': rejected('too_many_attempts') })
+  render(<App />)
+
+  await userEvent.type(await screen.findByLabelText('Usuario'), 'admin')
+  await userEvent.type(screen.getByLabelText('Contraseña'), 'Abcdef1!')
+  await userEvent.click(screen.getByRole('button', { name: 'Entrar' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Demasiados intentos. Espera un minuto y vuelve a intentarlo.')
   expect(screen.getByLabelText('Usuario')).toHaveValue('admin')
   expect(screen.getByRole('button', { name: 'Entrar' })).toBeEnabled()
 })
@@ -309,7 +330,10 @@ async function fillSetup(password = 'Abcdef1!', repeat = password, code?: string
   await next()
 }
 
-const create = () => userEvent.click(screen.getByRole('button', { name: 'Crear empresa y entrar' }))
+const create = () => {
+  readTheReview()
+  return userEvent.click(screen.getByRole('button', { name: 'Crear empresa y entrar' }))
+}
 const stepNames = () => within(screen.getByRole('list', { name: 'Pasos' })).getAllByRole('listitem')
 
 test('the setup is asked in four steps, one at a time, and says which one is being filled', async () => {
@@ -363,6 +387,134 @@ test('going back keeps what was typed in every step', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Anterior' }))
   expect(screen.getByLabelText('Nombre de la empresa')).toHaveValue('Acme')
   expect(stepNames()[0]).not.toHaveClass('done')
+})
+
+test('changing of step, forward or back, leaves the cursor in the first field of the step that arrives', async () => {
+  serve(SETUP())
+  render(<App />)
+
+  await userEvent.type(await screen.findByLabelText('Nombre de la empresa'), 'Acme')
+  await next()
+  await waitFor(() => expect(screen.getByLabelText('Nombre')).toHaveFocus())
+
+  await userEvent.type(screen.getByLabelText('Nombre'), 'Ana')
+  await userEvent.type(screen.getByLabelText('Apellido paterno'), 'Admin')
+  await next()
+  await waitFor(() => expect(screen.getByLabelText('Usuario')).toHaveFocus())
+
+  await userEvent.click(screen.getByRole('button', { name: 'Anterior' }))
+  await waitFor(() => expect(screen.getByLabelText('Nombre')).toHaveFocus())
+
+  await userEvent.click(screen.getByRole('button', { name: 'Anterior' }))
+  await waitFor(() => expect(screen.getByLabelText('Nombre de la empresa')).toHaveFocus())
+})
+
+test('a step is not left with something required empty: it says which, takes the cursor there and sends nothing', async () => {
+  const fetchMock = serve(SETUP(true))
+  render(<App />)
+
+  const company = await screen.findByLabelText('Nombre de la empresa')
+  expect(company).toBeRequired()
+  await userEvent.type(company, '  ')
+  await next()
+  expect(screen.getByText('Paso 1 de 4')).toBeInTheDocument()
+  expect(company).toBeInvalid()
+  expect(company).toHaveAccessibleDescription('Este dato es obligatorio.')
+  expect(company).toHaveFocus()
+  expect(screen.getByRole('alert')).toHaveTextContent('Hay datos por corregir.')
+
+  await userEvent.type(company, 'Acme')
+  expect(company).not.toBeInvalid()
+  await next()
+  expect(screen.getByText('Paso 2 de 4')).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+  // Both missing are marked at once, the cursor goes to the first, and the optional one asks nothing.
+  await next()
+  expect(screen.getByText('Paso 2 de 4')).toBeInTheDocument()
+  expect(screen.getByLabelText('Nombre')).toHaveFocus()
+  expect(screen.getByLabelText('Apellido paterno')).toHaveAccessibleDescription('Este dato es obligatorio.')
+  expect(screen.getByLabelText('Apellido materno (opcional)')).not.toBeInvalid()
+  expect(screen.getByLabelText('Apellido materno (opcional)')).not.toBeRequired()
+  await userEvent.type(screen.getByLabelText('Nombre'), 'Ana')
+  await userEvent.type(screen.getByLabelText('Apellido paterno'), 'Admin')
+  await next()
+
+  expect(screen.getByText('Paso 3 de 4')).toBeInTheDocument()
+  await next()
+  expect(screen.getByText('Paso 3 de 4')).toBeInTheDocument()
+  for (const label of ['Usuario', 'Contraseña', 'Repetir contraseña', 'Código de instalación']) {
+    expect(screen.getByLabelText(label)).toBeInvalid()
+  }
+  expect(posts(fetchMock)).toHaveLength(0)
+})
+
+test('going on judges nothing but what is empty, and going back asks for nothing', async () => {
+  serve(SETUP())
+  render(<App />)
+  await toAccessStep()
+
+  await userEvent.click(screen.getByRole('button', { name: 'Anterior' }))
+  expect(screen.getByText('Paso 2 de 4')).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+  await next()
+  await userEvent.type(screen.getByLabelText('Usuario'), 'no válido!')
+  await userEvent.type(screen.getByLabelText('Contraseña'), 'x')
+  await userEvent.type(screen.getByLabelText('Repetir contraseña'), 'x')
+  await next()
+  expect(screen.getByText('Paso 4 de 4')).toBeInTheDocument()
+})
+
+test('the sign-in is not sent with something empty, and carries no asterisks', async () => {
+  const fetchMock = serve({ [SESSION]: ok(signedOut) })
+  render(<App />)
+
+  await userEvent.type(await screen.findByLabelText('Usuario'), 'rsoto')
+  expect(screen.queryByText('*')).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Entrar' }))
+
+  const password = screen.getByLabelText('Contraseña')
+  expect(password).toHaveAccessibleDescription('Este dato es obligatorio.')
+  expect(password).toHaveFocus()
+  expect(posts(fetchMock)).toHaveLength(0)
+})
+
+test('changing the password asks for its three boxes before sending anything', async () => {
+  const fetchMock = serve({ [SESSION]: ok(temporary) })
+  render(<App />)
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Cambiar contraseña' }))
+
+  for (const label of ['Contraseña actual', 'Contraseña nueva', 'Repetir contraseña nueva']) {
+    expect(screen.getByLabelText(label)).toBeRequired()
+    expect(screen.getByLabelText(label)).toBeInvalid()
+  }
+  expect(screen.getByLabelText('Contraseña actual')).toHaveFocus()
+  expect(posts(fetchMock)).toHaveLength(0)
+})
+
+test('the review takes the cursor to its title, and a double click on the step before does not confirm it', async () => {
+  const fetchMock = serve({ ...frame(), ...SETUP(), 'POST /api/setup': ok(account()), ...screens })
+  render(<App />)
+  await toAccessStep()
+  await userEvent.type(screen.getByLabelText('Usuario'), 'admin')
+  await userEvent.type(screen.getByLabelText('Contraseña'), 'Abcdef1!')
+  await userEvent.type(screen.getByLabelText('Repetir contraseña'), 'Abcdef1!')
+
+  await next()
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'Revisa antes de crear' })).toHaveFocus())
+  await userEvent.click(screen.getByRole('button', { name: 'Anterior' }))
+
+  // The second click of a double click lands on the button that creates: it does nothing yet.
+  await userEvent.dblClick(screen.getByRole('button', { name: 'Siguiente' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Crear empresa y entrar' }))
+  expect(posts(fetchMock)).toHaveLength(0)
+  expect(screen.getByText('Paso 4 de 4')).toBeInTheDocument()
+
+  await create()
+  expect(await screen.findByRole('cell', { name: 'Only' })).toBeInTheDocument()
+  expect(posts(fetchMock)).toHaveLength(1)
 })
 
 test('the review shows the company, the person and the username, and never the password or the code', async () => {
@@ -455,7 +607,7 @@ test('a rejection of the company name goes back to the first step', async () => 
     ...SETUP(),
     'POST /api/setup': rejected('validation', [
       { field: 'password', code: 'missing_symbol' },
-      { field: 'company_name', code: 'required' },
+      { field: 'company_name', code: 'too_long', maxLength: 200 },
     ]),
   })
   render(<App />)
@@ -474,7 +626,7 @@ test('a wrong installation code and an exhausted one are told apart', async () =
   let answer = rejected('invalid_code')
   serve({ ...SETUP(true), 'POST /api/setup': () => answer })
   render(<App />)
-  await fillSetup()
+  await fillSetup('Abcdef1!', 'Abcdef1!', 'WRNG-CODE')
 
   await create()
   expect(await screen.findByRole('alert')).toHaveTextContent('El código de instalación no es correcto.')
@@ -528,6 +680,12 @@ test('a rule the server rejected stays red until what is typed keeps it', async 
 
   expect(rule('Una mayúscula')).toHaveClass('kept')
   expect(rule('Un símbolo')).toHaveClass('broken')
+  expect(screen.getByLabelText('Contraseña')).toBeInvalid()
+
+  // Once every rejected rule is kept, the box itself stops being marked.
+  await userEvent.type(screen.getByLabelText('Contraseña'), '!')
+  expect(rule('Un símbolo')).toHaveClass('kept')
+  expect(screen.getByLabelText('Contraseña')).not.toBeInvalid()
 })
 
 test('repeating the password says whether it matches as soon as something is typed', async () => {
@@ -596,12 +754,37 @@ test('with a temporary password one can still leave', async () => {
   expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeInTheDocument()
 })
 
+test('changing the password with the server too busy says to wait, and keeps what was typed', async () => {
+  serve({ ...frame(), ...screens, 'POST /api/session/password': rejected('too_many_attempts') })
+  window.location.hash = '#/password'
+  render(<App />)
+
+  await userEvent.type(await screen.findByLabelText('Contraseña actual'), 'Abcdef1!')
+  await userEvent.type(screen.getByLabelText('Contraseña nueva'), 'Ghijkl2?')
+  await userEvent.type(screen.getByLabelText('Repetir contraseña nueva'), 'Ghijkl2?')
+  await userEvent.click(screen.getByRole('button', { name: 'Cambiar contraseña' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Demasiados intentos. Espera un minuto y vuelve a intentarlo.')
+  expect(screen.getByLabelText('Contraseña actual')).toHaveValue('Abcdef1!')
+  expect(screen.getByRole('button', { name: 'Cambiar contraseña' })).toBeEnabled()
+})
+
 test('a signed-in account changes its own password from inside the application and can cancel', async () => {
-  serve({ ...frame(), ...screens, 'POST /api/session/password': ok(account()) })
+  const fetchMock = serve({ ...frame(), ...screens, 'POST /api/session/password': ok(account()) })
   window.location.hash = '#/password'
   render(<App />)
 
   expect(await screen.findByRole('heading', { name: 'Cambiar contraseña' })).toBeInTheDocument()
   expect(screen.getByRole('navigation', { name: 'Secciones' })).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Cancelar' })).toHaveAttribute('href', '#/sample.request')
+
+  await userEvent.type(screen.getByLabelText('Contraseña actual'), 'Abcdef1!')
+  await userEvent.type(screen.getByLabelText('Contraseña nueva'), 'Ghijkl2?')
+  await userEvent.type(screen.getByLabelText('Repetir contraseña nueva'), 'Ghijkl2?')
+  await userEvent.click(screen.getByRole('button', { name: 'Cambiar contraseña' }))
+
+  // Changed, the account stays inside and lands on its first screen.
+  expect(await screen.findByRole('cell', { name: 'Only' })).toBeInTheDocument()
+  expect(window.location.hash).toBe('#/sample.request')
+  expect(bodyOf(fetchMock, 'POST', '/api/session/password')).toEqual({ current_password: 'Abcdef1!', password: 'Ghijkl2?' })
 })

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
-import { expect, type Page } from '@playwright/test'
+import { test as base, expect, type Locator, type Page } from '@playwright/test'
 
 // The installation the browser tests build on the empty database. Values of the tests only.
 export const company = 'Acme'
@@ -15,6 +15,17 @@ export async function signIn(page: Page, username: string, password: string) {
   await expect(page.getByRole('heading', { name: 'Entrar' })).toBeHidden()
 }
 
+/**
+ * Confirms a review. A review does not answer for half a second after it arrives, so that a
+ * double click on the step before cannot confirm it: the click is repeated until it takes.
+ */
+export async function confirmReview(page: Page, button: string, done: Locator) {
+  await expect(async () => {
+    if (!(await done.isVisible())) await page.getByRole('button', { name: button }).click({ timeout: 500 }).catch(() => {})
+    await expect(done).toBeVisible({ timeout: 500 })
+  }).toPass()
+}
+
 /** Raises a ticket from the list of tickets and waits to be back on the list with it on top. */
 export async function raiseTicket(page: Page, title: string, description: string) {
   await page.goto('/#/itdesk.ticket')
@@ -24,3 +35,19 @@ export async function raiseTicket(page: Page, title: string, description: string
   await page.getByRole('button', { name: 'Guardar' }).click()
   await expect(page.getByRole('row').nth(1)).toContainText(title)
 }
+
+/**
+ * The test of every browser file: it fails when the browser says the content policy of the server
+ * stopped something. What the policy stops is never asked for, so nothing else would notice.
+ */
+export const test = base.extend({
+  page: async ({ page }, run) => {
+    const stopped: string[] = []
+    page.on('console', (said) => {
+      // Chromium writes "Content Security Policy"; Firefox, "Content-Security-Policy".
+      if (said.type() === 'error' && /content[- ]security[- ]policy/i.test(said.text())) stopped.push(said.text())
+    })
+    await run(page)
+    expect(stopped).toEqual([])
+  },
+})

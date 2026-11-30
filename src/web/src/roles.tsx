@@ -5,6 +5,7 @@ import { api, ApiFailure, type FieldError, type Grant, type PermissionCatalog, t
 import { FormProblem, TextField } from './forms'
 import { describeError, type MessageKey, named, t } from './messages'
 import { NEW_ROLE_PATH, rolePath, ROLES_PATH } from './paths'
+import { focusField, missingRequired } from './required'
 import { Loaded } from './screens'
 import { ScreenHeader } from './shell'
 import { Notice, Tag } from './ui'
@@ -187,7 +188,11 @@ function RoleForm({ initial, catalog }: { initial: Role | null; catalog: Permiss
         noValidate
         onSubmit={(event) => {
           event.preventDefault()
-          void save()
+          const missing = missingRequired(['name'], { name })
+          if (missing.length === 0) return void save()
+          setErrors(missing)
+          setProblem(t('saveRejected'))
+          focusField(event.currentTarget, 'name')
         }}
       >
         <FormProblem problem={problem}>
@@ -205,6 +210,7 @@ function RoleForm({ initial, catalog }: { initial: Role | null; catalog: Permiss
 
         <TextField
           name="name"
+          required
           label={t('roleName')}
           value={name}
           onChange={setName}

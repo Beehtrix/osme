@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 import type { FieldDescription } from './api'
+import { FieldLabel } from './forms'
 import { t } from './messages'
 import { Tag } from './ui'
 
@@ -57,10 +58,9 @@ export function FieldInput(props: InputProps) {
 
   return (
     <div className="field">
-      <label htmlFor={inputId(field)}>
+      <FieldLabel htmlFor={inputId(field)} required={field.required}>
         {field.label}
-        {field.required && <span className="field-required"> ({t('required')})</span>}
-      </label>
+      </FieldLabel>
       <Input {...props} />
       {error && (
         <p className="field-error" id={errorId(field)}>

@@ -68,6 +68,22 @@ export function Notice({ tone = 'info', role, className, children }: NoticeProps
   )
 }
 
+/**
+ * What a screen says when it has nothing else to show: it could not load, is not there or is not
+ * allowed. Centred in the content, without a band (decided 2026-11-30, change 0-2-5).
+ */
+export function ScreenMessage({ tone, role, children }: { tone: Tone; role?: 'alert' | 'status'; children: ReactNode }) {
+  const Icon = NOTICE_ICONS[tone]
+  return (
+    <div role={role} className={`screen-message ${tone}`}>
+      <span className="screen-message-icon" aria-hidden="true">
+        <Icon size={26} />
+      </span>
+      {children}
+    </div>
+  )
+}
+
 /** Where a list would be when it has nothing yet: what is missing and the way to start. */
 export function EmptyState({ icon, title, children }: { icon: ReactNode; title: string; children?: ReactNode }) {
   return (

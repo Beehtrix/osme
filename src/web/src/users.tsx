@@ -5,11 +5,13 @@ import { api, ApiFailure, type FieldError, type NamedRole, type UserAccount, typ
 import { FormProblem, PasswordField, TextField } from './forms'
 import { describeError, type MessageKey, named, t } from './messages'
 import { NEW_USER_PATH, userPasswordPath, userPath, USERS_PATH } from './paths'
+import { focusField, missingRequired, onlyMissing } from './required'
 import { Loaded } from './screens'
 import { useAccount } from './session'
 import { ScreenHeader } from './shell'
 import { Notice, Tag } from './ui'
 import { useLoad } from './useLoad'
+import { useReviewGuard } from './useReviewGuard'
 
 type AccountState = 'inactive' | 'locked' | 'temporary' | 'active'
 
@@ -269,6 +271,10 @@ function RoleChoices({ roles, chosen, onChange }: { roles: NamedRole[]; chosen: 
 
 const STEPS: MessageKey[] = ['step.data', 'step.roles', 'step.password', 'step.review']
 
+// What each step asks to be filled before going on (decision 0033). The roles step asks for nothing:
+// the server accepts an account without roles.
+const STEP_REQUIRED: Record<number, string[]> = { 1: ['given_name', 'first_surname', 'username'], 3: ['password'] }
+
 // Where each rejected field was asked, to take the person back to it.
 const STEP_OF: Record<string, number> = { given_name: 1, first_surname: 1, second_surname: 1, username: 1, roles: 2, password: 3 }
 
@@ -291,6 +297,7 @@ function NewUserSteps({ roles }: { roles: NamedRole[] }) {
   const [problem, setProblem] = useState('')
   const [sending, setSending] = useState(false)
   const [created, setCreated] = useState<UserAccount>()
+  const review = useReviewGuard<HTMLHeadingElement>(step === 4)
 
   const set = (field: keyof typeof values) => (value: string) => setValues((current) => ({ ...current, [field]: value }))
   const of = (field: string) => errors.filter((error) => error.field === field)
@@ -348,8 +355,19 @@ function NewUserSteps({ roles }: { roles: NamedRole[] }) {
       noValidate
       onSubmit={(event) => {
         event.preventDefault()
-        if (step < 4) setStep(step + 1)
-        else void create()
+        const missing = missingRequired(STEP_REQUIRED[step] ?? [], values)
+        if (missing.length > 0) {
+          setErrors(missing)
+          setProblem(t('saveRejected'))
+          focusField(event.currentTarget, missing[0]!.field)
+          return
+        }
+        if (step === 4) return review.isTooSoon() ? undefined : void create()
+        if (onlyMissing(errors)) {
+          setErrors([])
+          setProblem('')
+        }
+        setStep(step + 1)
       }}
     >
       <ol className="steps" aria-label={t('steps')}>
@@ -361,6 +379,11 @@ function NewUserSteps({ roles }: { roles: NamedRole[] }) {
         ))}
       </ol>
       <p className="lead">{t('stepOf', { n: step, total: STEPS.length })}</p>
+      {step === 4 && (
+        <h2 ref={review.named} tabIndex={-1}>
+          {t('setupTitle.review')}
+        </h2>
+      )}
       <FormProblem problem={problem}>
         {of('roles').map((error) => (
           <p key={error.code}>{describeError(error)}</p>
@@ -371,6 +394,7 @@ function NewUserSteps({ roles }: { roles: NamedRole[] }) {
         <>
           <TextField
             name="given_name"
+            required
             label={t('personName')}
             value={values.given_name}
             onChange={set('given_name')}
@@ -379,6 +403,7 @@ function NewUserSteps({ roles }: { roles: NamedRole[] }) {
           />
           <TextField
             name="first_surname"
+            required
             label={t('firstSurname')}
             value={values.first_surname}
             onChange={set('first_surname')}
@@ -396,6 +421,7 @@ function NewUserSteps({ roles }: { roles: NamedRole[] }) {
           />
           <TextField
             name="username"
+            required
             label={t('username')}
             value={values.username}
             onChange={set('username')}
@@ -418,6 +444,7 @@ function NewUserSteps({ roles }: { roles: NamedRole[] }) {
           {/* Typed once and in sight: it has to be dictated to the person. */}
           <PasswordField
             name="password"
+            required
             label={t('temporaryPasswordLabel')}
             value={values.password}
             onChange={set('password')}
@@ -599,11 +626,16 @@ function UserDetail({ initial, roles, action }: { initial: UserAccount; roles: N
                   style={{ flex: '1 1 100%' }}
                   onSubmit={(event) => {
                     event.preventDefault()
-                    void change({ password: temporary })
+                    const missing = missingRequired(['password'], { password: temporary })
+                    if (missing.length === 0) return void change({ password: temporary })
+                    setErrors(missing)
+                    setProblem(t('saveRejected'))
+                    focusField(event.currentTarget, 'password')
                   }}
                 >
                   <PasswordField
                     name="password"
+                    required
                     label={t('temporaryPasswordLabel')}
                     value={temporary}
                     onChange={setTemporary}

@@ -19,7 +19,6 @@ const messages = {
   saving: 'Guardando…',
   cancel: 'Cancelar',
   backToList: 'Volver a la lista',
-  required: 'obligatorio',
   noOption: 'Sin elegir',
   saveFailed: 'No se pudo guardar. Inténtalo de nuevo.',
   saveRejected: 'Hay datos por corregir.',
@@ -60,6 +59,7 @@ const messages = {
   forgotPassword: '¿Olvidaste tu contraseña? Pide una temporal a quien administra los usuarios.',
   rememberUsername: 'Recordar mi usuario',
   invalidCredentials: 'El usuario o la contraseña no son correctos.',
+  tooManyAttempts: 'Demasiados intentos. Espera un minuto y vuelve a intentarlo.',
 
   // Initial setup
   setupEyebrow: 'Primer arranque',

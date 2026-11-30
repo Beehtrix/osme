@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { expect, test } from 'vitest'
 import App from './App'
 import type { PermissionCatalog, Role, UserAccount } from './api'
-import { frame, ok, rejected, serve } from './test-helpers'
+import { frame, ok, readTheReview, rejected, serve } from './test-helpers'
 
 const user = (over: Partial<UserAccount> = {}): UserAccount => ({
   id: 'u1', username: 'rsoto', name: 'Rosa Soto', isActive: true, mustChangePassword: false, isLocked: false,
@@ -87,6 +87,7 @@ test('each row offers to edit and a menu with what fits its state; the own accou
   expect(screen.getAllByRole('columnheader').map((th) => th.textContent)).toEqual(['Usuario', 'Nombre', 'Roles', 'Estado', 'Acciones'])
   expect(within(rowOf('admin')).getByText('Tu cuenta')).toBeInTheDocument()
   expect(within(rowOf('admin')).queryByRole('button')).not.toBeInTheDocument()
+  expect(within(rowOf('admin')).queryByRole('link', { name: /Editar/ })).not.toBeInTheDocument()
   expect(within(rowOf('rsoto')).getByRole('link', { name: 'Editar a Rosa Soto' })).toHaveAttribute('href', '#/users/u1')
   expect(document.querySelector('.menu')).toBeNull()
 
@@ -192,6 +193,13 @@ test('a new account is asked in four steps and created only when the review is c
   expect(screen.getByText('Un símbolo').closest('li')).toHaveClass('kept')
   await userEvent.click(screen.getByRole('button', { name: 'Anterior' }))
   expect(screen.getByRole('checkbox', { name: 'Technician' })).toBeChecked()
+  await userEvent.click(screen.getByRole('button', { name: 'Anterior' }))
+  expect(screen.getByLabelText('Nombre')).toHaveValue('Rosa')
+  expect(screen.getByLabelText('Apellido paterno')).toHaveValue('Soto')
+  expect(screen.getByLabelText('Apellido materno (opcional)')).toHaveValue('Díaz')
+  expect(screen.getByLabelText('Usuario')).toHaveValue('rsoto')
+  await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+  expect(screen.getByRole('checkbox', { name: 'Technician' })).toBeChecked()
   await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
   expect(screen.getByLabelText('Contraseña temporal')).toHaveValue('Tempor4l!')
   await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
@@ -200,11 +208,37 @@ test('a new account is asked in four steps and created only when the review is c
   expect(screen.getByText('Tempor4l!')).toBeInTheDocument()
   expect(screen.getByText('Rosa Soto Díaz')).toBeInTheDocument()
   expect(sent(fetchMock, 'POST', '/api/users')).toEqual([])
+  readTheReview()
   await userEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
 
   expect(await screen.findByRole('status')).toHaveTextContent('Díctale a Rosa Soto su usuario, rsoto')
   expect(sent(fetchMock, 'POST', '/api/users')).toEqual([{ given_name: 'Rosa', first_surname: 'Soto', second_surname: 'Díaz', username: 'rsoto', password: 'Tempor4l!', roles: ['r-tech'] }])
   expect(screen.getByRole('link', { name: 'Volver a la lista' })).toHaveAttribute('href', '#/users')
+})
+
+test('the review of a new account takes the cursor, and a double click on the step before does not create it', async () => {
+  const fetchMock = open('#/users/new', { 'GET /api/users/roles': ok(assignable), 'POST /api/users': ok(user({ mustChangePassword: true })) })
+  const created = () => fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')
+
+  await userEvent.type(await screen.findByLabelText('Nombre'), 'Rosa')
+  await userEvent.type(screen.getByLabelText('Apellido paterno'), 'Soto')
+  await userEvent.type(screen.getByLabelText('Usuario'), 'rsoto')
+  await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+  await userEvent.type(screen.getByLabelText('Contraseña temporal'), 'Tempor4l!')
+
+  await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'Revisa antes de crear' })).toHaveFocus())
+  await userEvent.click(screen.getByRole('button', { name: 'Anterior' }))
+
+  // The second click of a double click lands on the button that creates: it does nothing yet.
+  await userEvent.dblClick(screen.getByRole('button', { name: 'Siguiente' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
+  expect(created()).toHaveLength(0)
+
+  readTheReview()
+  await userEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
+  await waitFor(() => expect(created()).toHaveLength(1))
 })
 
 test('leaving the new account halfway goes back to the list and creates nothing', async () => {
@@ -230,18 +264,20 @@ test('a rejected new account goes back to the step of what was rejected, with wh
   open('#/users/new', {
     'GET /api/users/roles': ok(assignable),
     'POST /api/users': rejected('validation', [
-      { field: 'first_surname', code: 'required' },
+      { field: 'first_surname', code: 'too_long', maxLength: 100 },
       { field: 'username', code: 'taken' },
       { field: 'password', code: 'missing_symbol' },
     ]),
   })
 
   await userEvent.type(await screen.findByLabelText('Nombre'), 'Rosa')
+  await userEvent.type(screen.getByLabelText('Apellido paterno'), 'Soto')
   await userEvent.type(screen.getByLabelText('Usuario'), 'rsoto')
   await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
   await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
   await userEvent.type(screen.getByLabelText('Contraseña temporal'), 'Tempor4l')
   await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+  readTheReview()
   await userEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
 
   expect(await screen.findByRole('alert')).toHaveTextContent('Hay datos por corregir.')
@@ -249,8 +285,47 @@ test('a rejected new account goes back to the step of what was rejected, with wh
   expect(username).toHaveValue('rsoto')
   expect(username).toBeInvalid()
   expect(username).toHaveAccessibleDescription(/Ya existe; elige otro\./)
-  expect(screen.getByLabelText('Apellido paterno')).toHaveAccessibleDescription('Este dato es obligatorio.')
+  expect(screen.getByLabelText('Apellido paterno')).toHaveAccessibleDescription('Máximo 100 caracteres.')
   expect(screen.getByLabelText('Nombre')).toHaveValue('Rosa')
+})
+
+test('a new account does not leave a step with something required empty, and the roles step asks for nothing', async () => {
+  const fetchMock = open('#/users/new', { 'GET /api/users/roles': ok(assignable) })
+  const forward = () => userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+
+  await userEvent.type(await screen.findByLabelText('Nombre'), 'Rosa')
+  expect(screen.getByLabelText('Usuario')).toBeRequired()
+  expect(screen.getByLabelText('Apellido materno (opcional)')).not.toBeRequired()
+  await forward()
+
+  expect(screen.getByText('Paso 1 de 4')).toBeInTheDocument()
+  expect(screen.getByLabelText('Apellido paterno')).toHaveAccessibleDescription('Este dato es obligatorio.')
+  expect(screen.getByLabelText('Apellido paterno')).toHaveFocus()
+  expect(screen.getByLabelText('Usuario')).toBeInvalid()
+  expect(screen.getByLabelText('Nombre')).not.toBeInvalid()
+  expect(screen.getByRole('alert')).toHaveTextContent('Hay datos por corregir.')
+
+  await userEvent.type(screen.getByLabelText('Apellido paterno'), 'Soto')
+  await userEvent.type(screen.getByLabelText('Usuario'), 'rsoto')
+  await forward()
+  expect(screen.getByText('Paso 2 de 4')).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+  await forward()
+  expect(screen.getByText('Paso 3 de 4')).toBeInTheDocument()
+  await forward()
+  expect(screen.getByText('Paso 3 de 4')).toBeInTheDocument()
+  expect(screen.getByLabelText('Contraseña temporal')).toHaveAccessibleDescription(/Este dato es obligatorio\./)
+  expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(0)
+})
+
+test('a role without a name and a temporary password left empty are not sent', async () => {
+  const roles = open('#/roles/new', { 'GET /api/roles': ok([admin]), 'GET /api/permissions': ok(catalog) })
+  expect(await screen.findByLabelText('Nombre')).toBeRequired()
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+  expect(screen.getByLabelText('Nombre')).toHaveAccessibleDescription('Este dato es obligatorio.')
+  expect(screen.getByLabelText('Nombre')).toHaveFocus()
+  expect(roles.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(0)
 })
 
 test('the roles of an account are changed from its own screen', async () => {
@@ -372,6 +447,7 @@ test('the permissions are drawn from the catalog, and marking create marks seein
   expect(see.getByRole('radio', { name: 'Solo los propios' })).toBeChecked()
   expect(screen.getByRole('checkbox', { name: /^Usuarios/ })).toHaveAccessibleName(/puede nombrar administradores/)
   expect(screen.getByRole('checkbox', { name: 'Roles' })).toBeInTheDocument()
+  expect(screen.getByRole('checkbox', { name: 'Ajustes de acceso' })).toBeInTheDocument()
 
   await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
 

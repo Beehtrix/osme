@@ -27,9 +27,8 @@ export function useSession(): { state: Load<SessionState>; set: (next: SessionSt
   return { state: told ? { status: 'ready', data: told } : load.state, set: setTold, reload }
 }
 
-const AccountContext = createContext<SignedIn | null>(null)
-
-export const AccountProvider = AccountContext.Provider
+/** The signed-in account, handed down by whoever draws the frame. */
+export const AccountContext = createContext<SignedIn | null>(null)
 
 /** The signed-in account. Only the screens behind the frame use it. */
 export function useAccount(): SignedIn {

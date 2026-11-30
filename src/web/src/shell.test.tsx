@@ -110,6 +110,18 @@ test('an option of the core shows only to whoever has its view', async () => {
   await screen.findByRole('cell', { name: 'Only' })
 
   expect(options()).toEqual(['Request', 'Usuarios'])
+  expect(within(sidebar()).getAllByRole('button').map((button) => button.textContent)).toEqual(['Sample module', 'Acceso'])
+})
+
+test('a module with nothing the account can see does not show its group', async () => {
+  const state = account({ isAdministrator: false, roles: [{ id: 'r1', name: 'Keeper' }], permissions: grants('core.users') })
+  serve({ ...frame(state), 'GET /api/meta': ok([]), 'GET /api/users': ok([]) })
+  open('#/users')
+
+  await screen.findByRole('heading', { name: 'Usuarios' })
+
+  expect(options()).toEqual(['Usuarios'])
+  expect(within(sidebar()).getAllByRole('button').map((button) => button.textContent)).toEqual(['Acceso'])
 })
 
 test('an account without roles gets in and is told it has nothing assigned', async () => {
@@ -232,11 +244,20 @@ test('a module without a logo shows the one of OSME', async () => {
   expect(within(screen.getByRole('banner')).getByRole('img')).toHaveAccessibleName('OSME')
 })
 
+test('an address that cannot be read says so instead of leaving the screen blank', async () => {
+  serve({ ...frame(), ...screens })
+  open('#/%E0%A4%A')
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('No se encontró')
+  expect(screen.getByRole('navigation', { name: 'Secciones' })).toBeInTheDocument()
+})
+
 test('a screen of the core is closed to whoever lacks its view', async () => {
   serve({ ...frame(account({ isAdministrator: false, roles: [{ id: 'r1', name: 'Reader' }], permissions: grants('sample.request.read') })), ...screens })
   open('#/users')
 
   expect(await screen.findByRole('alert')).toHaveTextContent('No se encontró')
+  expect(screen.getByRole('alert')).toHaveClass('screen-message', 'warning')
 })
 
 test('leaving goes to the sign-in screen', async () => {

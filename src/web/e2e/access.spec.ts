@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
-import { expect, test } from '@playwright/test'
-import { administrator, company, raiseTicket, signIn } from './support.ts'
+import { expect } from '@playwright/test'
+import { administrator, company, confirmReview, raiseTicket, signIn, test } from './support.ts'
 
 // Runs first (files go in alphabetical order, one at a time): it is the one that does the initial
 // setup on the empty database, and what follows signs in with the administrator it leaves.
 test('from an empty installation to a requester who only sees their own tickets', async ({ page }) => {
   const requester = { username: 'sofia.solis', temporary: 'Temporal-1234', password: 'Propia-5678!' }
+  const viewer = { username: 'vera.vidal', temporary: 'Temporal-4321', password: 'Propia-8765!' }
   const administratorTicket = 'El proyector de la sala no enciende'
   const requesterTicket = 'No imprime la impresora del segundo piso'
 
@@ -27,15 +28,13 @@ test('from an empty installation to a requester who only sees their own tickets'
   await expect(page.getByRole('main')).toContainText(company)
   await expect(page.getByRole('main')).toContainText(administrator.username)
   await expect(page.getByRole('main')).not.toContainText(administrator.password)
-  await page.getByRole('button', { name: 'Crear empresa y entrar' }).click()
-
   const sections = page.getByRole('navigation', { name: 'Secciones' })
-  await expect(sections.getByRole('link', { name: 'Usuarios' })).toBeVisible()
+  await confirmReview(page, 'Crear empresa y entrar', sections.getByRole('link', { name: 'Usuarios' }))
 
   // The ticket the requester must not see later.
   await raiseTicket(page, administratorTicket, 'Se queda con la luz en naranja.')
 
-  // A role made to measure, that would see every ticket and raise none: here it is only created.
+  // A role made to measure, that sees every ticket and raises none; an account gets it further down.
   await sections.getByRole('link', { name: 'Roles' }).click()
   await page.getByRole('link', { name: 'Nuevo rol' }).click()
   await page.getByLabel('Nombre', { exact: true }).fill('Consulta de tickets')
@@ -56,8 +55,19 @@ test('from an empty installation to a requester who only sees their own tickets'
   await page.getByRole('button', { name: 'Siguiente' }).click()
   await page.getByLabel('Contraseña temporal').fill(requester.temporary)
   await page.getByRole('button', { name: 'Siguiente' }).click()
-  await page.getByRole('button', { name: 'Crear cuenta' }).click()
-  await expect(page.getByRole('heading', { name: 'Cuenta creada' })).toBeVisible()
+  await confirmReview(page, 'Crear cuenta', page.getByRole('heading', { name: 'Cuenta creada' }))
+
+  // A second account, with the role made to measure.
+  await page.getByRole('button', { name: 'Crear otra cuenta' }).click()
+  await page.getByLabel('Nombre', { exact: true }).fill('Vera')
+  await page.getByLabel('Apellido paterno').fill('Vidal')
+  await page.getByLabel('Usuario', { exact: true }).fill(viewer.username)
+  await page.getByRole('button', { name: 'Siguiente' }).click()
+  await page.getByLabel('Consulta de tickets').check()
+  await page.getByRole('button', { name: 'Siguiente' }).click()
+  await page.getByLabel('Contraseña temporal').fill(viewer.temporary)
+  await page.getByRole('button', { name: 'Siguiente' }).click()
+  await confirmReview(page, 'Crear cuenta', page.getByRole('heading', { name: 'Cuenta creada' }))
 
   // Leaving is in the menu of the account, behind its name in the top bar.
   await page.getByRole('button', { name: `${administrator.givenName} ${administrator.firstSurname}` }).click()
@@ -77,6 +87,31 @@ test('from an empty installation to a requester who only sees their own tickets'
   await raiseTicket(page, requesterTicket, 'Desde ayer no sale nada por la bandeja 2.')
   await expect(page.getByRole('row')).toHaveCount(2)
   await expect(page.getByText(administratorTicket)).toHaveCount(0)
+  await page.getByRole('button', { name: 'Sofía Solís' }).click()
+  await page.getByRole('menuitem', { name: 'Salir' }).click()
+
+  // The role made to measure sees the tickets of everyone and is not offered to raise one.
+  await signIn(page, viewer.username, viewer.temporary)
+  await page.getByLabel('Contraseña actual').fill(viewer.temporary)
+  await page.getByLabel('Contraseña nueva', { exact: true }).fill(viewer.password)
+  await page.getByLabel('Repetir contraseña nueva').fill(viewer.password)
+  await page.getByRole('button', { name: 'Cambiar contraseña' }).click()
+  await expect(page.getByText(administratorTicket)).toBeVisible()
+  await expect(page.getByText(requesterTicket)).toBeVisible()
+  await expect(page.locator('a[href="#/itdesk.ticket/new"]')).toHaveCount(0)
+})
+
+test('the application asks nothing of any server but its own', async ({ page, baseURL }) => {
+  const asked: string[] = []
+  page.on('request', (request) => asked.push(request.url()))
+
+  await signIn(page, administrator.username, administrator.password)
+  await expect(page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Usuarios' })).toBeVisible()
+  await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Usuarios' }).click()
+  await expect(page.getByRole('heading', { name: 'Usuarios' })).toBeVisible()
+
+  expect(asked.length).toBeGreaterThan(0)
+  expect(asked.filter((url) => !url.startsWith(baseURL!) && !url.startsWith('data:'))).toEqual([])
 })
 
 test('whoever asks without encryption gets no data', async ({ playwright, baseURL }) => {

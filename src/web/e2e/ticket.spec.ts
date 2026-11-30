@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
-import { expect, test } from '@playwright/test'
-import { administrator, signIn } from './support.ts'
+import { expect } from '@playwright/test'
+import { administrator, signIn, test } from './support.ts'
 
 // The administrator is the one access.spec.ts leaves after the initial setup.
 test.beforeEach(async ({ page }) => {

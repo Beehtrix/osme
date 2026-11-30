@@ -6,8 +6,9 @@ import { FieldInput, FieldValue } from './fields'
 import { Loading } from './loading'
 import { describeError, t } from './messages'
 import { listPath, newPath, recordPath } from './paths'
+import { focusField, missingRequired, standing } from './required'
 import { ScreenHeader } from './shell'
-import { DocumentIcon, EmptyState, Notice } from './ui'
+import { DocumentIcon, EmptyState, Notice, ScreenMessage } from './ui'
 import { type Load, useLoad } from './useLoad'
 
 /** Loading and failure look the same on every screen; only the ready state differs. */
@@ -15,15 +16,15 @@ export function Loaded<T>({ load, children }: { load: { state: Load<T>; retry: (
   const { state, retry } = load
   if (state.status === 'loading') return <Loading />
   if (state.status === 'ready') return children(state.data)
-  if (state.error instanceof ApiFailure && state.error.code === 'not_found') return <Notice tone="warning" role="alert">{t('notFound')}</Notice>
-  if (state.error instanceof ApiFailure && state.error.code === 'forbidden') return <Notice tone="warning" role="alert">{t('forbidden')}</Notice>
+  if (state.error instanceof ApiFailure && state.error.code === 'not_found') return <ScreenMessage tone="warning" role="alert"><p>{t('notFound')}</p></ScreenMessage>
+  if (state.error instanceof ApiFailure && state.error.code === 'forbidden') return <ScreenMessage tone="warning" role="alert"><p>{t('forbidden')}</p></ScreenMessage>
   return (
-    <Notice tone="danger" role="alert">
+    <ScreenMessage tone="danger" role="alert">
       <p>{t('loadFailed')}</p>
       <button type="button" onClick={retry}>
         {t('retry')}
       </button>
-    </Notice>
+    </ScreenMessage>
   )
 }
 
@@ -103,7 +104,7 @@ export function ListScreen({ documentKey, canCreate = true }: DocumentScreenProp
 
 export function FormScreen({ documentKey, canCreate = true }: DocumentScreenProps & { canCreate?: boolean }) {
   const load = useLoad(documentKey, () => api.describe(documentKey))
-  if (!canCreate) return <Notice tone="warning" role="alert">{t('forbidden')}</Notice>
+  if (!canCreate) return <ScreenMessage tone="warning" role="alert"><p>{t('forbidden')}</p></ScreenMessage>
   return <Loaded load={load}>{(document) => <CreateForm document={document} />}</Loaded>
 }
 
@@ -122,6 +123,13 @@ function CreateForm({ document }: { document: DocumentDescription }) {
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (sending.current) return
+    const missing = missingRequired(fields.filter((field) => field.required).map((field) => field.name), values)
+    if (missing.length > 0) {
+      setErrors(missing)
+      setProblem(t('saveRejected'))
+      focusField(form.current, missing[0]!.field)
+      return
+    }
     sending.current = true
     setSaving(true)
     setErrors([])
@@ -155,7 +163,7 @@ function CreateForm({ document }: { document: DocumentDescription }) {
           </Notice>
         )}
         {fields.map((field) => {
-          const error = errors.find((e) => e.field === field.name)
+          const error = standing(errors, values[field.name] ?? '').find((e) => e.field === field.name)
           return (
             <FieldInput
               key={field.name}

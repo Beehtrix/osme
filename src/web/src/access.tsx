@@ -2,8 +2,12 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { api, type SessionState, type SignedIn } from './api'
 import { FrontLogo } from './brand-logo'
-import { FormProblem, PasswordField, PasswordRules, RepeatField, splitPasswordErrors, TextField, useSubmit } from './forms'
+import { FormProblem, PasswordField, PasswordRules, RepeatField, TextField } from './forms'
 import { type MessageKey, t } from './messages'
+import { splitPasswordErrors } from './password-rules'
+import { missingRequired } from './required'
+import { useReviewGuard } from './useReviewGuard'
+import { useSubmit } from './useSubmit'
 
 function Padlock() {
   return (
@@ -132,7 +136,7 @@ export function SignInScreen({ company, onDone }: { company: string; onDone: (st
       rememberUsername(keep ? username.trim() : null)
       onDone(state)
     },
-    { invalid_credentials: 'invalidCredentials' },
+    { invalid_credentials: 'invalidCredentials', too_many_attempts: 'tooManyAttempts' },
   )
   const { form } = send
 
@@ -141,22 +145,31 @@ export function SignInScreen({ company, onDone }: { company: string; onDone: (st
     if (rememberedUsername()) form.current?.querySelector<HTMLElement>('[name="password"]')?.focus()
   }, [form])
 
+  // Both are asked for before sending, without asterisks: here it is plain what is needed (decision 0033).
+  function submit(event: React.FormEvent) {
+    event.preventDefault()
+    const missing = missingRequired(['username', 'password'], { username, password })
+    if (missing.length > 0) send.refuse(missing)
+    else void send.submit()
+  }
+
   return (
     <Door company={company} welcome={t('signInWelcome')}>
       <div className="panel door-panel">
-        <form ref={send.form} onSubmit={send.submit} noValidate className="form">
+        <form ref={send.form} onSubmit={submit} noValidate className="form">
           <div className="door-title">
             <p className="eyebrow">{t('doorModule')}</p>
             <h1>{t('signInTitle')}</h1>
           </div>
           <FormProblem problem={send.problem} />
-          <TextField name="username" label={t('username')} value={username} onChange={setUsername} autoComplete="username" />
+          <TextField name="username" label={t('username')} value={username} onChange={setUsername} errors={send.of('username')} autoComplete="username" />
           <TextField
             name="password"
             label={t('password')}
             type={shown ? 'text' : 'password'}
             value={password}
             onChange={setPassword}
+            errors={send.of('password')}
             autoComplete="current-password"
             control={
               <button type="button" className="plain" aria-label={t('showPassword')} aria-pressed={shown} onClick={() => setShown(!shown)}>
@@ -182,6 +195,9 @@ export function SignInScreen({ company, onDone }: { company: string; onDone: (st
 
 const SETUP_STEPS = ['company', 'account', 'access', 'review'] as const
 const REVIEW = SETUP_STEPS.length
+
+// What each step asks to be filled before going on (decision 0033). The code joins the third when the server wants it.
+const SETUP_REQUIRED = [['company_name'], ['given_name', 'first_surname'], ['username', 'password', 'repeat']] as const
 
 const SETUP_STEP_NAMES: Record<(typeof SETUP_STEPS)[number], MessageKey> = {
   company: 'setupStep.company',
@@ -220,10 +236,13 @@ export function SetupScreen({ codeRequired, onDone }: { codeRequired: boolean; o
     { invalid_code: 'invalidCode', code_attempts_exhausted: 'codeExhausted' },
   )
   const { errors, form } = send
+  const review = useReviewGuard<HTMLHeadingElement>(step === REVIEW)
 
   // A rejection, from the server or from the interface, leads to the first step that has one;
-  // its field takes the focus once that step is on screen.
+  // its field takes the focus once that step is on screen. Any other change of step leaves the
+  // cursor in the first field of the step that arrives (decision of 2026-11-30, design.md).
   const awaited = useRef(0)
+  const shown = useRef(step)
   useEffect(() => {
     const steps = errors.map((error) => SETUP_STEP_OF[error.field]).filter(Boolean)
     if (steps.length === 0) return
@@ -231,16 +250,26 @@ export function SetupScreen({ codeRequired, onDone }: { codeRequired: boolean; o
     setStep(awaited.current)
   }, [errors])
   useEffect(() => {
-    if (awaited.current !== step) return
-    awaited.current = 0
-    const first = errors.find((error) => SETUP_STEP_OF[error.field] === step)
-    if (first) form.current?.querySelector<HTMLElement>(`[name="${CSS.escape(first.field)}"]`)?.focus()
+    const changed = shown.current !== step
+    shown.current = step
+    const rejected = awaited.current === step ? errors.find((error) => SETUP_STEP_OF[error.field] === step) : undefined
+    if (awaited.current === step) awaited.current = 0
+    const target = rejected ? `[name="${CSS.escape(rejected.field)}"]` : changed ? 'input' : null
+    if (target) form.current?.querySelector<HTMLElement>(target)?.focus()
   }, [step, errors, form])
 
   function submit(event: React.FormEvent) {
     event.preventDefault()
-    if (step < REVIEW) setStep(step + 1)
-    // The only thing the interface checks by itself: what was typed twice must match.
+    if (step < REVIEW) {
+      // Going on asks only that what is required is not empty; the rest the server judges at the end.
+      const required = [...SETUP_REQUIRED[step - 1]!, ...(step === 3 && codeRequired ? ['code'] : [])]
+      const missing = missingRequired(required, values)
+      if (missing.length > 0) return send.refuse(missing)
+      send.settle()
+      setStep(step + 1)
+    }
+    else if (review.isTooSoon()) return
+    // Besides what is empty, the only thing the interface checks: what was typed twice must match.
     else if (values.repeat !== values.password) send.refuse(mismatch('repeat'))
     else void send.submit()
   }
@@ -249,7 +278,7 @@ export function SetupScreen({ codeRequired, onDone }: { codeRequired: boolean; o
   // What a step already filled says under its name.
   const filled = [values.company_name.trim(), person, values.username.trim()]
   const current = SETUP_STEPS[step - 1]
-  const password = splitPasswordErrors(send.of('password'))
+  const password = splitPasswordErrors(send.of('password'), values.password)
 
   return (
     <Door
@@ -283,7 +312,9 @@ export function SetupScreen({ codeRequired, onDone }: { codeRequired: boolean; o
           </div>
         </div>
         <div key={current} className="setup-title">
-          <h1>{t(`setupTitle.${current}`)}</h1>
+          <h1 ref={review.named} tabIndex={-1}>
+            {t(`setupTitle.${current}`)}
+          </h1>
           <p className="lead">{t(`setupLead.${current}`)}</p>
         </div>
         <FormProblem problem={send.problem} />
@@ -292,6 +323,7 @@ export function SetupScreen({ codeRequired, onDone }: { codeRequired: boolean; o
             <div className="setup-fields">
               <TextField
                 name="company_name"
+                required
                 label={t('companyName')}
                 value={values.company_name}
                 onChange={set('company_name')}
@@ -305,6 +337,7 @@ export function SetupScreen({ codeRequired, onDone }: { codeRequired: boolean; o
             <div className="setup-fields">
               <TextField
                 name="given_name"
+                required
                 label={t('personName')}
                 value={values.given_name}
                 onChange={set('given_name')}
@@ -313,6 +346,7 @@ export function SetupScreen({ codeRequired, onDone }: { codeRequired: boolean; o
               />
               <TextField
                 name="first_surname"
+                required
                 label={t('firstSurname')}
                 value={values.first_surname}
                 onChange={set('first_surname')}
@@ -336,6 +370,7 @@ export function SetupScreen({ codeRequired, onDone }: { codeRequired: boolean; o
               <div className="setup-fields">
                 <TextField
                   name="username"
+                  required
                   label={t('username')}
                   value={values.username}
                   onChange={set('username')}
@@ -346,6 +381,7 @@ export function SetupScreen({ codeRequired, onDone }: { codeRequired: boolean; o
                 {/* The rules run under both boxes, so the box and its list are laid one by one. */}
                 <TextField
                   name="password"
+                  required
                   label={t('password')}
                   type="password"
                   value={values.password}
@@ -358,6 +394,7 @@ export function SetupScreen({ codeRequired, onDone }: { codeRequired: boolean; o
                 <RepeatField
                   password={values.password}
                   name="repeat"
+                  required
                   label={t('repeatPassword')}
                   value={values.repeat}
                   onChange={set('repeat')}
@@ -370,6 +407,7 @@ export function SetupScreen({ codeRequired, onDone }: { codeRequired: boolean; o
                 <div className="setup-code">
                   <TextField
                     name="code"
+                    required
                     label={t('installationCode')}
                     value={values.code}
                     onChange={set('code')}
@@ -401,7 +439,13 @@ export function SetupScreen({ codeRequired, onDone }: { codeRequired: boolean; o
 
           <div className="setup-actions">
             {step > 1 && (
-              <button type="button" onClick={() => setStep(step - 1)}>
+              <button
+                type="button"
+                onClick={() => {
+                  send.settle()
+                  setStep(step - 1)
+                }}
+              >
                 <Arrow back />
                 {t('previous')}
               </button>
@@ -424,11 +468,13 @@ export function SetupScreen({ codeRequired, onDone }: { codeRequired: boolean; o
 export function PasswordForm({ onDone, cancelHref }: { onDone: (state: SignedIn) => void; cancelHref?: string }) {
   const [values, setValues] = useState({ current_password: '', password: '', repeat: '' })
   const set = (field: keyof typeof values) => (value: string) => setValues((current) => ({ ...current, [field]: value }))
-  const send = useSubmit(() => api.changePassword(values.current_password, values.password), onDone)
+  const send = useSubmit(() => api.changePassword(values.current_password, values.password), onDone, { too_many_attempts: 'tooManyAttempts' })
 
   function submit(event: React.FormEvent) {
     event.preventDefault()
-    if (values.repeat !== values.password) send.refuse(mismatch('repeat'))
+    const missing = missingRequired(['current_password', 'password', 'repeat'], values)
+    if (missing.length > 0) send.refuse(missing)
+    else if (values.repeat !== values.password) send.refuse(mismatch('repeat'))
     else void send.submit()
   }
 
@@ -437,6 +483,7 @@ export function PasswordForm({ onDone, cancelHref }: { onDone: (state: SignedIn)
       <FormProblem problem={send.problem} />
       <TextField
         name="current_password"
+        required
         label={t('currentPassword')}
         type="password"
         value={values.current_password}
@@ -446,6 +493,7 @@ export function PasswordForm({ onDone, cancelHref }: { onDone: (state: SignedIn)
       />
       <PasswordField
         name="password"
+        required
         label={t('newPassword')}
         value={values.password}
         onChange={set('password')}
@@ -455,6 +503,7 @@ export function PasswordForm({ onDone, cancelHref }: { onDone: (state: SignedIn)
       <RepeatField
         password={values.password}
         name="repeat"
+        required
         label={t('repeatNewPassword')}
         value={values.repeat}
         onChange={set('repeat')}

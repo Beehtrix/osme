@@ -750,6 +750,51 @@ time,
   font-weight: 600;
 }
 
+/* What a screen says when it has nothing else to show: centred in the content, without a band. */
+.screen-message {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 56px 24px;
+  text-align: center;
+}
+
+.screen-message > p {
+  max-width: 44ch;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--petrol-deep);
+}
+
+.screen-message-icon {
+  width: 52px;
+  height: 52px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-faint);
+  background: var(--page);
+  border-radius: var(--radius-panel);
+}
+
+.screen-message.info .screen-message-icon {
+  color: var(--info);
+  background: var(--info-tint);
+}
+
+.screen-message.warning .screen-message-icon {
+  color: var(--warn);
+  background: var(--warn-tint);
+}
+
+.screen-message.danger .screen-message-icon {
+  color: var(--danger);
+  background: var(--danger-tint);
+}
+
 /* Where a list would be when it has nothing yet. */
 .empty {
   display: flex;
@@ -886,6 +931,23 @@ td.actions {
 legend {
   padding: 0;
   font-weight: 600;
+}
+
+/* What takes the cursor only to be announced, such as the name of a review, shows no ring. */
+[tabindex='-1']:focus {
+  outline: none;
+}
+
+/* The label and, beside it, the asterisk of what must be filled (decision 0033). */
+.field-label {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.required-mark {
+  font-weight: 700;
+  color: var(--danger);
 }
 
 .field-required {
@@ -1680,7 +1742,6 @@ fieldset {
     gap: 12px 20px;
     padding: 20px;
     border-right: 0;
-    border-bottom: 4px solid var(--teal);
   }
 
   .door-brand .logo {

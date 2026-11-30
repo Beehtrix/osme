@@ -20,6 +20,8 @@ export default defineConfig({
     // The tests start from an installation without a company: the database OSME_DB names is
     // emptied first, and everything in it is lost.
     command: 'dotnet run --project ../../tests/Osme.E2E.Reset && dotnet run --project ../Host',
+    // The tool that empties the database does nothing without this: only these tests ask for it.
+    env: { OSME_E2E_RESET: '1' },
     // The state answers without a session; everything else asks for one.
     url: `https://localhost:${port}/api/session`,
     ignoreHTTPSErrors: true,

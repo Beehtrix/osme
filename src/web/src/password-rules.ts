@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
+import type { FieldError } from './api'
+import type { MessageKey } from './messages'
 
 /**
  * The rules of a password, evaluated while it is typed. This is a copy of the rules of the server
@@ -34,4 +36,27 @@ export function brokenPasswordRules(password: string): string[] {
   if (!digit) broken.push('missing_digit')
   if (!symbol) broken.push('missing_symbol')
   return broken
+}
+
+/** The rules as the list shows them, each with the codes the server gives when it is broken. */
+export const RULES: { key: MessageKey; codes: string[] }[] = [
+  { key: 'rule.length', codes: ['too_short', 'too_long'] },
+  { key: 'rule.uppercase', codes: ['missing_uppercase'] },
+  { key: 'rule.lowercase', codes: ['missing_lowercase'] },
+  { key: 'rule.digit', codes: ['missing_digit'] },
+  { key: 'rule.symbol', codes: ['missing_symbol'] },
+]
+
+const RULE_CODES = RULES.flatMap((rule) => rule.codes)
+
+/**
+ * Of the rejections of a password, the ones that are a broken rule (shown in the list) and the
+ * rest. A rule the server rejected stops counting once what is typed keeps it.
+ */
+export function splitPasswordErrors(errors: FieldError[], value: string) {
+  const pending = brokenPasswordRules(value)
+  return {
+    rules: errors.filter((error) => RULE_CODES.includes(error.code) && pending.includes(error.code)),
+    others: errors.filter((error) => !RULE_CODES.includes(error.code)),
+  }
 }

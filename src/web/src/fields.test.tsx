@@ -19,7 +19,8 @@ test('a text field is a labelled text box that can be filled from the keyboard',
   expect(input).toHaveAttribute('type', 'text')
   expect(input).toHaveAttribute('maxlength', '50')
   expect(input).toBeRequired()
-  expect(screen.getByText(/obligatorio/)).toBeInTheDocument()
+  expect(screen.getByText('*')).toHaveAttribute('aria-hidden', 'true')
+  expect(screen.queryByText(/obligatorio/)).not.toBeInTheDocument()
   expect(onChange).toHaveBeenCalledWith('a')
 })
 

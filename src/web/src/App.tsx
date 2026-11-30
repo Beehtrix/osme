@@ -8,10 +8,11 @@ import { t } from './messages'
 import { PASSWORD_PATH } from './paths'
 import { RoleScreen, RolesScreen } from './roles'
 import { FormScreen, ListScreen, RecordScreen } from './screens'
-import { AccountProvider, can, useSession, VIEW } from './session'
+import { AccountContext, can, useSession, VIEW } from './session'
 import { SettingsScreen } from './settings'
-import { Frame, navigationOf, ScreenHeader } from './shell'
-import { Notice } from './ui'
+import { navigationOf } from './navigation'
+import { Frame, ScreenHeader } from './shell'
+import { ScreenMessage } from './ui'
 import { useLoad } from './useLoad'
 import { NewUserScreen, UserScreen, UsersScreen } from './users'
 
@@ -23,19 +24,28 @@ const subscribe = (notify: () => void) => {
 /** `#/<section>`, `#/<section>/new`, `#/<section>/<id>` or `#/<section>/<id>/<action>`. A section is a document or a screen of the core. */
 function useRoute() {
   const hash = useSyncExternalStore(subscribe, () => window.location.hash)
-  const [section = '', rest = '', action = ''] = hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent)
+  const [section = '', rest = '', action = ''] = hash.replace(/^#\/?/, '').split('/').map(decoded)
   return { section, rest, action }
+}
+
+/** A part of the address as written. One that cannot be decoded stays as it came: it leads nowhere, and the screen says so. */
+function decoded(part: string): string {
+  try {
+    return decodeURIComponent(part)
+  } catch {
+    return part
+  }
 }
 
 function Unreachable({ retry }: { retry: () => void }) {
   return (
     <main>
-      <Notice tone="danger" role="alert">
+      <ScreenMessage tone="danger" role="alert">
         <p>{t('loadFailed')}</p>
         <button type="button" onClick={retry}>
           {t('retry')}
         </button>
-      </Notice>
+      </ScreenMessage>
     </main>
   )
 }
@@ -55,9 +65,9 @@ export default function App() {
   if (state.account.mustChangePassword) return <TemporaryPasswordScreen company={state.company.name} onDone={session.set} onLeave={leave} />
 
   return (
-    <AccountProvider value={state}>
+    <AccountContext.Provider value={state}>
       <Application account={state} onSignOut={leave} onChanged={session.set} />
-    </AccountProvider>
+    </AccountContext.Provider>
   )
 }
 
@@ -111,15 +121,15 @@ function Application({ account, onSignOut, onChanged }: { account: SignedIn; onS
       )
   } else if (account.roles.length === 0) {
     // An account may exist without roles: it gets in and is told so.
-    screen = <Notice tone="warning">{t('noRoles')}</Notice>
+    screen = <ScreenMessage tone="warning"><p>{t('noRoles')}</p></ScreenMessage>
   } else if (section) {
     screen = (
-      <Notice tone="warning" role="alert">
-        {t('notFound')}
-      </Notice>
+      <ScreenMessage tone="warning" role="alert">
+        <p>{t('notFound')}</p>
+      </ScreenMessage>
     )
   } else if (!first) {
-    screen = <Notice tone="info">{t('noDocuments')}</Notice>
+    screen = <ScreenMessage tone="info"><p>{t('noDocuments')}</p></ScreenMessage>
   }
 
   return (

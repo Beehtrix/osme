@@ -75,3 +75,6 @@ export function serve(routes: Record<string, Answer>) {
   vi.stubGlobal('fetch', fetchMock)
   return fetchMock
 }
+
+/** A review does not confirm for half a second after it arrives: this lets that time pass. */
+export const readTheReview = () => vi.advanceTimersByTime(500)

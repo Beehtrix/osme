@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
-import { type FormEvent, type ReactNode, useRef, useState } from 'react'
-import { ApiFailure, type FieldError } from './api'
-import { describeError, type MessageKey, t } from './messages'
-import { brokenPasswordRules } from './password-rules'
+import type { ReactNode } from 'react'
+import type { FieldError } from './api'
+import { describeError, t } from './messages'
+import { brokenPasswordRules, RULES, splitPasswordErrors } from './password-rules'
+import { standing } from './required'
 import { Notice } from './ui'
 
 interface TextFieldProps {
@@ -18,6 +19,8 @@ interface TextFieldProps {
   hint?: string
   autoComplete?: string
   readOnly?: boolean
+  /** Marked with an asterisk: the form is not sent, nor the step left, while it is empty. */
+  required?: boolean
   /** Said next to the label: nothing is asked of a field that can stay empty. */
   optional?: boolean
   maxLength?: number
@@ -28,11 +31,31 @@ interface TextFieldProps {
   describedBy?: string
 }
 
+/**
+ * The label of a field with its mark: an asterisk when it must be filled, "(optional)" when it
+ * can stay empty (decision 0033). The asterisk is for the eye; the control says it to a reader.
+ */
+export function FieldLabel({ htmlFor, required, optional, children }: { htmlFor: string; required?: boolean; optional?: boolean; children: ReactNode }) {
+  return (
+    <div className="field-label">
+      <label htmlFor={htmlFor}>
+        {children}
+        {optional && <span className="field-required"> ({t('optional')})</span>}
+      </label>
+      {required && (
+        <span className="required-mark" aria-hidden="true">
+          *
+        </span>
+      )}
+    </div>
+  )
+}
+
 /** A labelled text box with its hint and its rejection reasons. */
 export function TextField(props: TextFieldProps) {
   const { name, label, value, onChange, errors = [], problem, type = 'text', hint, children, describedBy } = props
   const id = `f-${name}`
-  const said = problem ? [problem] : errors.map((error) => describeError(error))
+  const said = problem ? [problem] : standing(errors, value).map((error) => describeError(error))
   const described = [hint && `${id}-hint`, describedBy, said.length > 0 && `${id}-error`].filter(Boolean).join(' ')
 
   const input = (
@@ -44,6 +67,7 @@ export function TextField(props: TextFieldProps) {
       readOnly={props.readOnly}
       maxLength={props.maxLength}
       autoComplete={props.autoComplete}
+      aria-required={props.required || undefined}
       aria-invalid={said.length > 0 ? true : undefined}
       aria-describedby={described || undefined}
       onChange={(event) => onChange(event.target.value)}
@@ -52,10 +76,9 @@ export function TextField(props: TextFieldProps) {
 
   return (
     <div className="field">
-      <label htmlFor={id}>
+      <FieldLabel htmlFor={id} required={props.required} optional={props.optional}>
         {label}
-        {props.optional && <span className="field-required"> ({t('optional')})</span>}
-      </label>
+      </FieldLabel>
       {props.control ? (
         <div className="field-control">
           {input}
@@ -77,24 +100,6 @@ export function TextField(props: TextFieldProps) {
       )}
     </div>
   )
-}
-
-const RULES: { key: MessageKey; codes: string[] }[] = [
-  { key: 'rule.length', codes: ['too_short', 'too_long'] },
-  { key: 'rule.uppercase', codes: ['missing_uppercase'] },
-  { key: 'rule.lowercase', codes: ['missing_lowercase'] },
-  { key: 'rule.digit', codes: ['missing_digit'] },
-  { key: 'rule.symbol', codes: ['missing_symbol'] },
-]
-
-const RULE_CODES = RULES.flatMap((rule) => rule.codes)
-
-/** Of the rejections of a password, the ones that are a broken rule (shown in the list) and the rest. */
-export function splitPasswordErrors(errors: FieldError[]) {
-  return {
-    rules: errors.filter((error) => RULE_CODES.includes(error.code)),
-    others: errors.filter((error) => !RULE_CODES.includes(error.code)),
-  }
 }
 
 /**
@@ -123,7 +128,7 @@ export function PasswordRules({ id, value, broken }: { id: string; value: string
 
 /** A password box with the rules under it; the broken ones are marked instead of repeated as a sentence. */
 export function PasswordField(props: Omit<TextFieldProps, 'type' | 'children' | 'describedBy' | 'problem'> & { visible?: boolean }) {
-  const { rules, others } = splitPasswordErrors(props.errors ?? [])
+  const { rules, others } = splitPasswordErrors(props.errors ?? [], props.value)
   const rulesId = `f-${props.name}-rules`
   return (
     <TextField
@@ -154,61 +159,6 @@ export function RepeatField({ password, ...props }: Omit<TextFieldProps, 'type' 
       )}
     </TextField>
   )
-}
-
-/**
- * Sending a form once: while it travels the button is closed, and a rejection comes back as the
- * fields the server points at plus one sentence for the whole form.
- */
-export function useSubmit<T>(
-  action: () => Promise<T>,
-  onDone: (result: T) => void,
-  /** Sentences for rejections that are about the whole form, by code. */
-  sentences: Partial<Record<string, MessageKey>> = {},
-) {
-  const [errors, setErrors] = useState<FieldError[]>([])
-  const [problem, setProblem] = useState('')
-  const [sending, setSending] = useState(false)
-  // State updates wait for a render; the ref closes the door within the same tick.
-  const busy = useRef(false)
-  const form = useRef<HTMLFormElement>(null)
-
-  /** Stops before sending, with what the interface found by itself. */
-  function refuse(found: FieldError[]) {
-    setErrors(found)
-    setProblem(t('saveRejected'))
-    focusFirst(found)
-  }
-
-  function focusFirst(found: FieldError[]) {
-    const first = found[0]
-    if (first) form.current?.querySelector<HTMLElement>(`[name="${CSS.escape(first.field)}"]`)?.focus()
-  }
-
-  async function submit(event?: FormEvent) {
-    event?.preventDefault()
-    if (busy.current) return
-    busy.current = true
-    setSending(true)
-    setErrors([])
-    setProblem('')
-    try {
-      onDone(await action())
-    } catch (error) {
-      const failure = error instanceof ApiFailure ? error : null
-      const rejected = failure?.code === 'validation' ? failure.fields : []
-      const sentence = failure && sentences[failure.code]
-      setErrors(rejected)
-      setProblem(t(sentence ?? (rejected.length > 0 ? 'saveRejected' : 'saveFailed')))
-      focusFirst(rejected)
-    } finally {
-      busy.current = false
-      setSending(false)
-    }
-  }
-
-  const of = (field: string) => errors.filter((error) => error.field === field)
-  return { form, errors, of, problem, sending, submit, refuse, setProblem }
 }
 
 export function FormProblem({ problem, children }: { problem: string; children?: ReactNode }) {
