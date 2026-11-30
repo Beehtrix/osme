@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 namespace Osme.Core.Access;
 
-/// <summary>What a username must look like. Rejections travel as codes; the interface words them.</summary>
+/// <summary>
+/// What a username must look like. Rejections travel as codes; the interface words them.
+/// The sign-in screen keeps a copy of the length and the characters (USERNAME_SHAPE in
+/// src/web/src/access.tsx) to tell a remembered username from anything else: change both together.
+/// </summary>
 public static class UsernameRules
 {
     public const int MinLength = 3;

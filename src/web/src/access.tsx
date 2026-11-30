@@ -104,10 +104,15 @@ const mismatch = (field: string) => [{ field, code: 'mismatch' }]
 
 const USERNAME_KEY = 'osme.username'
 
+// What the server gives back for a username: anything else kept there was not put by a sign-in.
+// A copy of the rules of the server (UsernameRules.cs): if those change, this changes with them.
+const USERNAME_SHAPE = /^[a-z0-9._-]{3,50}$/
+
 /** The username this browser remembers for the sign-in. Storage may be unavailable: then none is. */
 function rememberedUsername(): string {
   try {
-    return window.localStorage.getItem(USERNAME_KEY) ?? ''
+    const kept = window.localStorage.getItem(USERNAME_KEY) ?? ''
+    return USERNAME_SHAPE.test(kept) ? kept : ''
   } catch {
     return ''
   }
@@ -124,16 +129,18 @@ function rememberUsername(username: string | null) {
 }
 
 export function SignInScreen({ company, onDone }: { company?: string; onDone: (state: SignedIn) => void }) {
-  const [username, setUsername] = useState(rememberedUsername)
+  const [remembered] = useState(rememberedUsername)
+  const [username, setUsername] = useState(remembered)
   const [password, setPassword] = useState('')
   const [shown, setShown] = useState(false)
   // Ticked when a username was remembered; the first time, unticked.
-  const [keep, setKeep] = useState(() => rememberedUsername() !== '')
+  const [keep, setKeep] = useState(remembered !== '')
   const send = useSubmit(
     () => api.signIn(username, password),
     (state) => {
       // Kept or forgotten only once the sign-in worked: a refused one changes nothing.
-      rememberUsername(keep ? username.trim() : null)
+      // What is kept is the username as the server knows it, not as it was typed.
+      rememberUsername(keep ? state.account.username : null)
       onDone(state)
     },
     { invalid_credentials: 'invalidCredentials', too_many_attempts: 'tooManyAttempts' },
@@ -142,8 +149,8 @@ export function SignInScreen({ company, onDone }: { company?: string; onDone: (s
 
   // With the username already there, what is left to type is the password.
   useEffect(() => {
-    if (rememberedUsername()) form.current?.querySelector<HTMLElement>('[name="password"]')?.focus()
-  }, [form])
+    if (remembered) form.current?.querySelector<HTMLElement>('[name="password"]')?.focus()
+  }, [form, remembered])
 
   // Both are asked for before sending, without asterisks: here it is plain what is needed (decision 0033).
   function submit(event: React.FormEvent) {
@@ -178,7 +185,7 @@ export function SignInScreen({ company, onDone }: { company?: string; onDone: (s
             }
           />
           <label className="choice">
-            <input type="checkbox" name="remember" checked={keep} onChange={(event) => setKeep(event.target.checked)} />
+            <input type="checkbox" name="remember" checked={keep} disabled={send.sending} onChange={(event) => setKeep(event.target.checked)} />
             {t('rememberUsername')}
           </label>
           <div className="form-actions">
