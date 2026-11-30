@@ -592,6 +592,21 @@ Las specs ganaron un escenario ("Peticiones que no terminan de llegar") y la reg
 
 Las notas de esa verificación no piden decisión: una petición rechazada cuenta un instante en la fila; el 429 no dice cuánto esperar con `Retry-After`; y quien conoce un usuario puede dejarlo fuera con cinco fallos cada quince minutos, que sale de la decisión 9.
 
+### 33. La comprobación en navegador y lo que salió de ella
+
+El 2026-11-30 David De Leon (DataDave-Dev) encargó al agente la comprobación manual (criterio 6) con el navegador Chrome de su máquina, y decidió, respondiendo preguntas con opciones, cómo se cubre cada tarea:
+
+| Punto | Qué se decidió | Descartado |
+|---|---|---|
+| Tarea 10.2, alta inicial desde otro equipo o celular | Se acepta la prueba automática: `ListeningServerTests` arranca el servidor de verdad y entra por la dirección de red de la máquina, más lo que el agente vio en Chrome por esa dirección (la pantalla de alta inicial). **Ningún segundo aparato lo comprobó**, y el agente no escribió la contraseña ni el código por esa dirección | Que el desarrollador lo hiciera desde su celular |
+| Tarea 10.3, seguir el README en limpio | La hace el agente en una copia limpia de la rama | Que la hiciera el desarrollador; aceptar que los comandos ya habían funcionado sobre el árbol de trabajo |
+| Defecto encontrado en el recorrido: al salir, la dirección de la pantalla anterior se quedaba, y la siguiente cuenta que entraba caía en "No se encontró lo que buscas" | Se corrige ahora: al salir la dirección vuelve al inicio | Llevarlo al backlog |
+| El icono de la pestaña (decisión 27) nunca se construyó ni tenía tarea; el navegador recibe un 404 al pedirlo | Se mueve al change `0-2-5` (su tarea 5.6 y su decisión 9): el `0-2-1` cierra sin icono | Construirlo ahora |
+
+La corrección del defecto (`App.tsx`, una prueba de componente nueva) no pasó por una revisión independiente.
+
+**Cierre.** David De Leon (DataDave-Dev) firmó el cierre del change el 2026-11-30, con las salvedades escritas en `tasks.md`, tarea 11.10. **Descartado:** esperar a hacer él una comprobación más; pedir antes otra revisión independiente de los dos cambios chicos sin revisar.
+
 ## Risks / Trade-offs
 
 - **Sin sesión se sabe el nombre de la empresa y qué módulos tienen logo** (decisión 24). → Decisión de DataDave-Dev. No se entrega ningún otro dato; la lista de paquetes y todo lo demás siguen detrás de la sesión.

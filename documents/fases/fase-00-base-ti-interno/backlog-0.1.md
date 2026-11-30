@@ -60,6 +60,8 @@ Los decidió llevar aquí David De Leon (DataDave-Dev) el 2026-11-30, al cerrar 
 - **Un cuerpo cortado o lento se escribe en el registro como error no controlado, con traza.** Alguien sin sesión puede llenar el registro (decisión 32 del `0-2-1`). Sin change asignado.
 - **La prueba `Sign_ins_whose_body_never_arrives_take_no_place_from_the_ones_that_do` espera medio segundo fijo** a que las peticiones lentas estén dentro; en una máquina muy lenta pasaría sin probar nada. Nunca falla en falso (decisión 32 del `0-2-1`). Sin change asignado.
 
+- **La pestaña del navegador no tiene icono.** La decisión 27 del `0-2-1` dice que lleva uno de OSME, hecho del logo de `brand/osme/` y servido por la instalación, y que se muestra antes de darlo por bueno. No se construyó; el `0-2-1` cerró sin él (su decisión 33). **Se construye en el `0-2-5`**, tarea 5.6.
+
 ## Estimación
 
 Sin estimar todavía. El change 0-1-1 tiene 26 tareas. La velocidad real se conoce al cerrar el primer sprint; con ese dato se estiman los demás. Capacidad: una persona a tiempo parcial.

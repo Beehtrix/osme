@@ -96,6 +96,10 @@ Decidió David De Leon (DataDave-Dev), 2026-11-30, sobre una captura del aviso "
 - La cuenta sin roles y la instalación sin documentos no se nombraron en la pregunta; el agente las incluyó por ser pantallas del mismo tipo y David De Leon lo confirmó el mismo día.
 - Prueba primero: cuatro pruebas existentes (`screens.test.tsx`, `shell.test.tsx`, `access.test.tsx`) pasaron a exigir la pieza centrada; fallaron 4 de 116 antes y pasan 116 de 116 después. **No se vio en pantalla.**
 
+### 9. El icono de la pestaña se construye en este change
+
+Decidió David De Leon (DataDave-Dev), 2026-11-30, al cerrar el change `0-2-1`. La decisión 27 de ese change dice que la pestaña del navegador lleva un icono de OSME, hecho del logo de `brand/osme/` y servido por la propia instalación, y que el agente lo muestra antes de darlo por bueno. No se construyó allí; se construye aquí (tarea 5.6). **Descartado:** construirlo en el `0-2-1` antes de cerrarlo; dejarlo en el backlog 0.1 sin change asignado.
+
 ## Risks / Trade-offs
 
 - **La prioridad Normal sale en ámbar**, y ámbar significa "atención". Casi todos los tickets son normales, así que la lista puede pedir atención de más. → Propuesta 5 de la decisión 0032: revisar qué tono declara TI interno.
