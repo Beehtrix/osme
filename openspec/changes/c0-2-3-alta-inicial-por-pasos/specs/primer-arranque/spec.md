@@ -4,7 +4,7 @@
 
 El sistema SHALL pedir los datos del alta inicial en cuatro pasos, uno a la vez y en este orden: Empresa (nombre de la empresa), Tu cuenta (nombre, apellido paterno y apellido materno opcional), Acceso (usuario, contraseña y repetir contraseña) y Revisar. Cuando el servidor exige el código de instalación, el sistema SHALL pedirlo en el paso Acceso, y NO SHALL pedirlo cuando no lo exige.
 
-El sistema SHALL decir en todo momento qué paso se está llenando y cuántos son, SHALL marcar los pasos ya hechos, y SHALL permitir avanzar y retroceder entre pasos conservando lo escrito. Avanzar NO SHALL juzgar lo escrito.
+El sistema SHALL decir en todo momento qué paso se está llenando y cuántos son, SHALL marcar los pasos ya hechos, y SHALL permitir avanzar y retroceder entre pasos conservando lo escrito, y SHALL dejar el cursor en el primer campo del paso que llega. Avanzar NO SHALL juzgar lo escrito.
 
 #### Scenario: Primer paso
 - **WHEN** alguien abre el sistema recién instalado
@@ -19,6 +19,10 @@ El sistema SHALL decir en todo momento qué paso se está llenando y cuántos so
 #### Scenario: Retroceder conserva lo escrito
 - **WHEN** llega a la revisión y retrocede paso por paso hasta el primero
 - **THEN** cada paso muestra lo que se había escrito en él
+
+#### Scenario: El cursor al cambiar de paso
+- **WHEN** la persona avanza o retrocede a un paso que pide datos
+- **THEN** el cursor queda en el primer campo de ese paso
 
 #### Scenario: Código de instalación cuando el servidor lo exige
 - **WHEN** el servidor exige el código de instalación y la persona llega al paso Acceso

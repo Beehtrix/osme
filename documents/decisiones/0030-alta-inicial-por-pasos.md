@@ -41,11 +41,6 @@ DataDave-Dev vio el alta inicial en el navegador y pidió un diseño nuevo. Se d
 - **Revisión**: mostrar la contraseña oculta con puntos; mostrarla a la vista, como en el alta de cuenta.
 - **Dónde va**: dentro del change `0-2-2`, dentro del `0-2-1`, o en un change nuevo construido después del `0-2-2`.
 
-## Propuestas del agente, pendientes de autorizar
+## Propuestas del agente
 
-- Bajo el nombre de cada paso ya hecho, la mitad petróleo muestra lo escrito: el nombre de la empresa, el nombre completo y el usuario. El dibujo añadía "· administradora" tras el nombre; se quitó.
-- Un paso sin hacer muestra solo su nombre, sin línea de apoyo. El dibujo traía "Usuario y contraseña para entrar." bajo Acceso; no entró porque no se autorizó.
-- Los pasos de la lista no son enlaces: solo se avanza y retrocede con los botones.
-- Un código de instalación equivocado deja a la persona en la revisión, con el aviso arriba; para corregirlo hay que volver con Anterior.
-- Los botones Anterior, Siguiente y "Crear empresa y entrar" llevan una flecha dibujada.
-- En el paso Tu cuenta, el nombre ocupa el renglón y los dos apellidos van lado a lado; en Acceso, el usuario ocupa el renglón, las dos contraseñas van lado a lado y las reglas debajo de ambas.
+Decididas por David De Leon (DataDave-Dev), 2026-11-30; el detalle y lo descartado están en el `design.md` del change `0-2-3`, decisión 9. Se autorizaron como se construyeron: lo escrito bajo cada paso hecho, el paso sin hacer solo con su nombre, los pasos que no son enlaces, el código equivocado que deja en la revisión, las flechas de los botones y el reparto de los campos. Se cambió una: al cambiar de paso el cursor pasa al primer campo del paso que llega.

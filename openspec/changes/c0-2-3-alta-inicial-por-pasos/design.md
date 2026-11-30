@@ -86,6 +86,19 @@ Decisión 0031, tomada por David De Leon (DataDave-Dev) el 2026-11-28; eligió l
 - **Descartado: llevar también el panel de la entrada al estilo nuevo.**
 - **Descartado: un change nuevo 0-2-4.**
 
+### 9. Las ocho propuestas del agente, decididas
+
+Las decidió David De Leon (DataDave-Dev), 2026-11-30, respondiendo preguntas con opciones. Eligió lo recomendado en las ocho.
+
+1. **Autorizada.** Bajo cada paso ya hecho se muestra lo escrito (empresa, nombre completo, usuario). **Descartado:** paso hecho solo con palomita y nombre.
+2. **Autorizada.** Un paso sin hacer muestra solo su nombre. **Descartado:** una línea de apoyo en cada paso pendiente.
+3. **Autorizada.** Los pasos de la lista no son enlaces. **Descartado:** enlaces a los pasos ya hechos.
+4. **Autorizada.** Un código de instalación equivocado deja en la revisión, con el aviso arriba. **Descartado:** devolver al paso Acceso; el `0-2-2` retira el código.
+5. **Autorizada.** Anterior, Siguiente y "Crear empresa y entrar" llevan una flecha dibujada. **Descartado:** sin flechas, o solo en Anterior y Siguiente.
+6. **Autorizada.** Reparto de los campos: nombre solo y apellidos lado a lado; usuario solo, contraseñas lado a lado y reglas debajo. **Descartado:** todo en una columna.
+7. **Cambiada.** Al cambiar de paso, hacia adelante o hacia atrás, el cursor pasa al primer campo del paso que llega. En la revisión no hay campo y el cursor se queda donde estaba. Un rechazo sigue llevando el cursor al dato rechazado. El alta de cuenta no se toca en este change. **Descartado:** dejarlo en el botón, y llevarlo al título del paso. Cierra la tarea 5.5.
+8. **Cambiada.** En pantalla angosta se retira el borde turquesa de 4 px bajo la franja del logo, igual que la decisión 0031 retiró la franja en pantalla ancha. **Descartado:** conservarlo.
+
 ## Risks / Trade-offs
 
 - **Dos altas por pasos, dos implementaciones.** `NewUserSteps` y `SetupScreen` comparten mecánica y textos pero no código, y se ven distintas (una con la guía, otra con la excepción). → Si aparece una tercera, se extrae lo común.
@@ -99,13 +112,4 @@ Solo interfaz: se despliega con la compilación de siempre. Volver atrás es rev
 
 ## Open Questions
 
-Propuestas del agente, construidas como se describen y sin autorizar. Cada una se autoriza, se cambia o se retira (decisión 0030, última sección):
-
-1. Bajo cada paso ya hecho se muestra lo escrito (empresa, nombre completo, usuario).
-2. Un paso sin hacer muestra solo su nombre, sin línea de apoyo.
-3. Los pasos de la lista no son enlaces.
-4. Un código de instalación equivocado deja en la revisión, con el aviso arriba.
-5. Anterior, Siguiente y "Crear empresa y entrar" llevan una flecha dibujada.
-6. Reparto de los campos en renglones: nombre solo y apellidos lado a lado; usuario solo, contraseñas lado a lado y reglas debajo.
-7. Al cambiar de paso el cursor se queda en el botón, como en el alta de cuenta; no pasa al primer campo del paso nuevo.
-8. En pantalla angosta se conserva el borde turquesa de 4 px bajo la franja del logo, aunque en pantalla ancha la franja entre mitades ya no existe (decisión 0031).
+Ninguna. Las ocho propuestas del agente quedaron decididas el 2026-11-30 (decisión 9 de este documento).

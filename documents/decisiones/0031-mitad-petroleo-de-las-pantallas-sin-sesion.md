@@ -19,7 +19,7 @@ DataDave-Dev vio la entrada junto al alta inicial ya construida y pidió que la 
 
 - El hexágono de fondo deja de ser un adorno de una sola pantalla: aparece en las tres pantallas sin sesión. Sigue sin aparecer dentro de la aplicación.
 - La mitad clara de la entrada pasa de 55 % a 58 % del ancho; su panel de 460 px sigue centrado en ella.
-- En pantalla angosta (menos de 820 px) nada cambia: la franja con el logo y la empresa arriba, con su borde turquesa abajo, y sin hexágono.
+- En pantalla angosta (menos de 820 px) nada cambia: la franja con el logo y la empresa arriba, sin hexágono y, desde el 2026-11-30, sin el borde turquesa abajo (ver la última sección).
 - La pantalla de carga no se toca: sigue toda en petróleo, sin hexágono.
 
 ## Alternativas descartadas
@@ -29,6 +29,6 @@ DataDave-Dev vio la entrada junto al alta inicial ya construida y pidió que la 
 - **Mitad clara**: llevar también el panel de la entrada al estilo del alta inicial (sombra, esquinas de 10 y 16 px, controles de 48 px).
 - **Dónde va**: un change nuevo `0-2-4`.
 
-## Propuestas del agente, pendientes de autorizar
+## Propuestas del agente
 
-- En pantalla angosta se conserva el borde turquesa de 4 px bajo la franja del logo (decisión 0027, punto 10), aunque en pantalla ancha la franja turquesa entre mitades ya no existe.
+- **Retirada** por David De Leon (DataDave-Dev), 2026-11-30: en pantalla angosta ya no se conserva el borde turquesa de 4 px bajo la franja del logo. Reemplaza, para la pantalla angosta, el punto 10 de la decisión 0027.
