@@ -36,7 +36,9 @@ test('from an empty installation to a requester who only sees their own tickets'
   await expect(page.getByRole('heading', { name: 'Revisa antes de crear' })).toBeVisible()
   await expect(page.getByRole('main')).toContainText(company)
   await expect(page.getByRole('main')).toContainText(administrator.username)
-  await expect(page.getByRole('main')).not.toContainText(administrator.password)
+  await expect(page.locator('body')).not.toContainText(administrator.password)
+  await expect(page.locator('input[type="password"]')).toHaveCount(0)
+  expect(await page.content()).not.toContain(administrator.password)
   const sections = page.getByRole('navigation', { name: 'Secciones' })
   await confirmReview(page, 'Crear empresa y entrar', sections.getByRole('link', { name: 'Usuarios' }))
 

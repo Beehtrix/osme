@@ -287,7 +287,10 @@ export function SetupScreen({ onDone }: { onDone: (state: SignedIn) => void }) {
               const done = index + 1 < step
               return (
                 <li key={key} className={done ? 'done' : undefined} aria-current={index + 1 === step ? 'step' : undefined}>
-                  <span className="number">{done ? <Check /> : index + 1}</span>
+                  <span className="number">
+                    {done ? <Check /> : index + 1}
+                    {done && <span className="visually-hidden">{t('setupStep.done')}</span>}
+                  </span>
                   <span className="name">{t(SETUP_STEP_NAMES[key])}</span>
                   {done && filled[index] && <span className="filled">{filled[index]}</span>}
                 </li>
@@ -406,7 +409,7 @@ export function SetupScreen({ onDone }: { onDone: (state: SignedIn) => void }) {
                 <dd>{filled[0]}</dd>
               </div>
               <div>
-                <dt>{t('personName')}</dt>
+                <dt>{t('fullName')}</dt>
                 <dd>{filled[1]}</dd>
               </div>
               <div>
@@ -420,6 +423,7 @@ export function SetupScreen({ onDone }: { onDone: (state: SignedIn) => void }) {
             {step > 1 && (
               <button
                 type="button"
+                disabled={send.sending}
                 onClick={() => {
                   send.settle()
                   setStep(step - 1)
