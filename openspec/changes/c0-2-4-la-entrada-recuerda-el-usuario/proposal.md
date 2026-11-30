@@ -29,11 +29,11 @@ No cambia nada del servidor ni de la sesión.
 
 ## Orden con los otros changes
 
-Se construye en la rama `feat/c0-2-3-alta-inicial-por-pasos`, encima del 0-2-3. Agrega un requisito a `sesion-y-cuentas`, que nace en `c0-2-1-entrar-al-sistema` y todavía no está en `openspec/specs/`: el 0-2-1 se archiva primero.
+Se construyó en la rama `feat/c0-2-3-alta-inicial-por-pasos`, encima del 0-2-3, y entró a `main` con él; el cierre va en `feat/c0-2-4-la-entrada-recuerda-el-usuario` (`design.md`, decisión 10). Agrega un requisito a `sesion-y-cuentas`, que nació en `c0-2-1-entrar-al-sistema` y ya está en `openspec/specs/`.
 
 ## Preguntas abiertas
 
-Las decisiones de comportamiento están tomadas (`design.md`). Quedan cuatro propuestas del agente sin autorizar, en `design.md`, sección "Open Questions"; están construidas tal como se proponen.
+Ninguna. Las cuatro propuestas del agente se autorizaron el 2026-11-30 (`design.md`, decisiones 6 a 9).
 
 ## Capabilities
 
@@ -48,7 +48,7 @@ Ninguna.
 ## Impact
 
 - Interfaz: `src/web/src/access.tsx` (entrada), `messages.ts` (un texto).
-- Pruebas: `access.test.tsx`.
+- Pruebas: `access.test.tsx` y `e2e/access.spec.ts`.
 - Documentación: guía de interfaz (sección 5), backlog 0.1.
 - Servidor, API y base de datos: sin cambios.
 - Seguridad: el nombre de usuario queda guardado, sin cifrar, en el almacenamiento del navegador de quien marcó la casilla; quien abra ese navegador lo ve en la entrada. La contraseña no se guarda. Requiere revisión de seguridad independiente antes de cerrar (`documents/proceso/calidad.md`).
