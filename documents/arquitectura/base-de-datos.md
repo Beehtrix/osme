@@ -173,3 +173,13 @@ CREATE INDEX ix_ticket__updated_by ON itdesk.ticket (updated_by);
 ```
 
 Desde el change 0-2-1, `company_id`, `created_by` y `updated_by` llevan llave foránea hacia `core.company` y `core.user_account`, cada una con su índice, y el motor los llena en cada alta con la empresa y la cuenta de la sesión. Una tabla creada antes las gana al arrancar. Las tres columnas siguen sin ser obligatorias: los registros que dejó el change 0-1-1 no tienen autor ni empresa y se conservan así.
+
+## La cuenta de sistema en `core.user_account`
+
+Desde el change 0-2-2 ([decisión 0029](../decisiones/0029-cuenta-de-sistema.md)):
+
+- `is_system`, booleano, falso de fábrica, marca la cuenta de sistema. Hay una sola, con el usuario `system`, y la crea el servidor al arrancar. Que sea una sola lo garantiza el índice único parcial `uq_user_account__is_system` (`ON core.user_account (is_system) WHERE is_system`).
+- `given_name` y `first_surname` dejan de ser obligatorios en la columna: la cuenta de sistema no guarda nombre de persona. Para las cuentas de persona los sigue exigiendo la restricción `ck_user_account__person_name`: `CHECK (is_system OR (given_name IS NOT NULL AND first_surname IS NOT NULL))`.
+- La cuenta de sistema nace con `created_by` y `updated_by` vacíos: nadie la creó. La empresa y la cuenta personal que crea el alta inicial la llevan a ella en esas dos columnas.
+- `core.user_account` sigue sin `company_id`: es de la instalación, no de una empresa.
+- Una base creada por el change 0-2-1 gana la columna, la restricción y el índice al arrancar. Es el único caso en que el núcleo altera una tabla suya ya creada.

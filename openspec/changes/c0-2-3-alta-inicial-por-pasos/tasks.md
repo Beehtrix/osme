@@ -57,4 +57,4 @@ Lo que pide `documents/proceso/calidad.md` (decisión 0028).
 ## Workflow follow-up
 
 - Archivar `c0-2-1-entrar-al-sistema` antes que este change.
-- Al construir `c0-2-2-cuenta-de-sistema`, retirar del paso Acceso el bloque del código de instalación.
+- Al construir `c0-2-2-cuenta-de-sistema`, retirar del paso Acceso el bloque del código de instalación. Hecho el 2026-11-30 en la rama `feat/c0-2-2-cuenta-de-sistema`; la tarea 5.2 de este change ya no tiene "paso Acceso con código de instalación" que recorrer.

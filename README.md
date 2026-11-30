@@ -13,6 +13,7 @@
   <a href="https://github.com/DataDave-Dev/osme/actions/workflows/ci.yml"><img src="https://github.com/DataDave-Dev/osme/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-LGPL--3.0--or--later-blue" alt="Licencia: LGPL-3.0-or-later"></a>
   <a href="https://github.com/DataDave-Dev/osme/discussions"><img src="https://img.shields.io/github/discussions/DataDave-Dev/osme?label=discusiones" alt="Discusiones"></a>
+  <a href="https://discord.gg/RMKhNJr2CF"><img src="https://img.shields.io/badge/discord-OSME-5865F2?logo=discord&logoColor=white" alt="Discord"></a>
 </p>
 
 <p align="center">
@@ -90,22 +91,35 @@ El servidor solo atiende por `https://`; quien escribe `http://` no conecta.
 
    ![Advertencia del navegador ante el certificado propio de la instalación](documents/imagenes/advertencia-certificado.png)
 
-3. **Alta inicial.** Mientras la instalación no tiene empresa, la primera pantalla pide, en cuatro pasos con una revisión al final, el nombre de la empresa y los datos de la cuenta de administrador. Se hace una sola vez; después esa misma dirección lleva a la pantalla de entrada.
-4. **Código de instalación.** Desde la máquina del servidor el alta inicial no pide nada más. Desde otro equipo pide además un código de 8 caracteres, que el servidor escribe en su consola (y en su registro) cada vez que arranca sin empresa:
+3. **Entra con la cuenta de sistema.** Toda instalación tiene una cuenta de administración, `system`, que el servidor crea al arrancar. Su contraseña temporal aparece una sola vez, en la consola del servidor (y en su registro):
 
    ```
-   warn: Osme.Host[0]
-         This installation has no company yet. Installation code for the initial setup from another machine: XXXX-XXXX
+   crit: Osme.Host[0]
+         Access: temporary password of the system account system, written this once; whoever signs in with it must change it: xxxxx-xxxxx-xxxxx-xxxxx
    ```
 
-   El código cambia en cada arranque y se agota tras 5 intentos equivocados; para obtener uno nuevo se reinicia el servidor.
+   Escribe `system` y esa contraseña, con sus guiones, en la pantalla de entrada. Lo único que se puede hacer con ella es cambiarla por una propia. Vale desde cualquier equipo de la red: quien la tiene leyó la consola del servidor.
+4. **Alta inicial.** Mientras la instalación no tiene empresa, lo siguiente que ve `system` pide, en cuatro pasos con una revisión al final, el nombre de la empresa y los datos de la cuenta personal del administrador. Se hace una sola vez. Al terminar sigue dentro `system`; la persona entra después con el usuario y la contraseña que se escribieron ahí.
+
+#### La cuenta de sistema
+
+- **No se desactiva ni se le quitan roles**, y aparece en Usuarios sin acciones. Así la instalación nunca se queda sin quien la administre, aunque se desactive a todas las personas administradoras.
+- **Al actualizar una instalación que ya tenía empresa**, el primer arranque crea `system` y escribe su contraseña temporal en la consola, igual que en una instalación nueva. La empresa y las demás cuentas no cambian. Conviene entrar con ella y cambiarle la contraseña en ese momento.
+- **Si se pierde su contraseña**, o la temporal antes de usarla, se arranca el servidor una vez con `--reset-system-password`:
+
+  ```sh
+  dotnet run --project src/Host -- --reset-system-password
+  ```
+
+  El servidor escribe una contraseña temporal nueva en la consola, cierra las sesiones de `system`, le quita el bloqueo por intentos fallidos si lo tenía, y sigue arrancando. Los arranques siguientes van sin el argumento. Se escribe exacto y sin valor: con algo parecido (`--reset-system-password=true`) el servidor no arranca y dice cómo va.
+- **Si una instalación anterior tiene una cuenta de persona con el usuario `system`**, el servidor no arranca y lo dice en la consola: ese usuario está reservado.
 
 ## Pruebas
 
 ```sh
 dotnet test                          # servidor, contra PostgreSQL real; incluye la frontera entre paquetes
 pnpm --dir src/web test              # componentes de la interfaz
-pnpm --dir src/web e2e               # navegador contra el servidor real; VACÍA la base de OSME_DB
+pnpm --dir src/web e2e               # navegador contra el servidor real; VACÍA la base de OSME_DB; solo en Linux o macOS
 ```
 
 **`e2e` borra todo lo que haya en la base que nombra `OSME_DB`**: las pruebas de navegador parten de una instalación sin empresa, así que antes de levantar el servidor borran esa base y la crean de nuevo (`tests/Osme.E2E.Reset`, que solo acepta un PostgreSQL de esta máquina y no borra nada sin la variable `OSME_E2E_RESET=1`; `pnpm e2e` la pone por su cuenta). Necesita `OSME_DB` exportada y el puerto 5080 libre: si ya hay un servidor corriendo, hay que detenerlo antes.
