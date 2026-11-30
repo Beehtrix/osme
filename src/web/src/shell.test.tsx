@@ -271,3 +271,22 @@ test('leaving goes to the sign-in screen', async () => {
   expect(screen.queryByRole('navigation', { name: 'Secciones' })).not.toBeInTheDocument()
   expect(fetchMock.mock.calls.some(([url, init]) => url === '/api/session' && init?.method === 'DELETE')).toBe(true)
 })
+
+test('leaving forgets the screen that was open, so whoever signs in next lands on their own first one', async () => {
+  serve({ ...frame(), 'GET /api/users': ok([]), 'DELETE /api/session': ok(signedOut) })
+  open('#/users')
+  await screen.findByRole('heading', { name: 'Usuarios' })
+
+  await userEvent.click(within(await openAccount()).getByRole('menuitem', { name: 'Salir' }))
+  await screen.findByRole('heading', { name: 'Entrar' })
+  expect(window.location.hash).toBe('')
+
+  // An account that only reads requests comes in next: its screen, not the one of who left.
+  const reader = account({ isAdministrator: false, roles: [{ id: 'r1', name: 'Reader' }], permissions: grants('sample.request.read') })
+  serve({ ...frame(reader), ...screens, 'POST /api/session': ok(reader) })
+  await userEvent.type(screen.getByLabelText('Usuario'), 'reader')
+  await userEvent.type(screen.getByLabelText('Contraseña'), 'Abcdef1!{Enter}')
+
+  expect(await screen.findByRole('cell', { name: 'Only' })).toBeInTheDocument()
+  expect(screen.queryByText(/No se encontró/)).not.toBeInTheDocument()
+})

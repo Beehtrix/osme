@@ -58,7 +58,13 @@ export default function App() {
   if (session.state.status === 'error') return <Unreachable retry={session.reload} />
 
   const state = session.state.data
-  const leave = () => api.signOut().then(session.set, session.reload)
+  // The address goes back to the start: whoever signs in next lands on their own first screen,
+  // not on the one of who left, which they may not even be allowed to see.
+  const leave = () =>
+    api.signOut().then((signedOut) => {
+      window.location.hash = ''
+      session.set(signedOut)
+    }, session.reload)
 
   if (state.state === 'setup_required') return <SetupScreen codeRequired={state.codeRequired} onDone={session.set} />
   if (state.state === 'signed_out') return <SignInScreen company={state.company.name} onDone={session.set} />
