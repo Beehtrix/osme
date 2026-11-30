@@ -121,6 +121,32 @@ Decidió David De Leon (DataDave-Dev), 2026-11-30, sobre una vista previa a 16, 
 
 Decidió David De Leon (DataDave-Dev), 2026-11-30: el agente recorre las tareas 7.1 a 7.5 con el servidor real y Chromium, deja capturas y lo anotado, y un desarrollador lo acepta o no. El lector de pantalla no se oye: se revisan roles y nombres accesibles y se dice así. **Descartado:** que lo recorra el desarrollador; mitad y mitad.
 
+### 13. Hallazgos de las revisiones independientes
+
+El 2026-11-30 un agente sin el contexto de quien construyó hizo la revisión de seguridad y otro la de código. Ninguna dejó hallazgos críticos ni altos. David De Leon (DataDave-Dev) decidió cada medio y cada bajo, uno por uno, el mismo día, con opciones (corregir, llevar a pendientes o descartar). El resumen de cada hallazgo está en `tasks.md`, tarea 8.6.
+
+Corregidos en este change, cada uno con su prueba primero:
+
+- **Un icono llamado `constructor` dejaba la interfaz en blanco** (medio, las dos revisiones). El nombre se busca solo entre los propios del juego y un icono sin contenido no se acepta. El servidor no cambia.
+- **Plural o línea en blanco** (medio). La declaración se rechaza al cargar, como un icono mal escrito. Sin límite de longitud: nadie lo ha decidido. **Descartado:** tratar el blanco como no declarado.
+- **Migas dentro de un registro** (medio). La opción pasa a ser enlace a su lista y deja de marcarse como página actual; no hay tercera miga. **Descartado:** una tercera miga con el título del registro.
+- **"No encontrado" de una cuenta y de un rol** (medio). Usan la pieza centrada de la decisión 8.
+- **El tono como clase** (bajo). La interfaz solo pinta etiqueta con un tono que conoce; otro queda como texto.
+- **Color del icono de la pestaña** (bajo, sin confirmar en un navegador). Las piezas llevan el petróleo también como atributo, por si un navegador no aplica el estilo de dentro del SVG; la política de contenido no se toca.
+- **Salto de línea al final del nombre del icono** (bajo). Confirmado con una prueba que falló; la expresión del icono termina en `\z`. La de identificadores, anterior a este change, va al backlog 0.1. **Descartado:** corregir las dos aquí.
+- **El botón de la barra lateral mientras se busca** (bajo). Dice lo que se ve; lo que hace el clic no cambia.
+- **El nombre y el usuario dentro de `role="menu"`** (bajo). Quedan en el mismo recuadro, fuera del menú. Que el menú se cierre al salir con Tab va al backlog 0.1 junto con las flechas. **Descartado:** cerrarlo con Tab en este change.
+- **Parpadeo del icono declarado** (bajo, inferido). Los iconos ya traídos se recuerdan y se pintan desde el primer momento.
+- **Dos pruebas flojas** (bajo). La del icono inexistente ya no espera un tiempo fijo; la de la barra lateral afirma que el icono es la hoja de texto.
+- **Iniciales con un carácter fuera del plano básico** (bajo). Se toma el carácter completo.
+- **Tres pruebas de servidor que faltaban** (bajo). Agregadas; las tres pasaron sin tocar el código.
+
+Llevado al backlog 0.1, sin change asignado: los dibujos a mano de `access.tsx` que Lucide ya trae y el cierre de menú escrito dos veces (bajo). **Descartado:** corregirlos ahora.
+
+### 14. El cambio obligatorio de contraseña va en tarjeta
+
+Decidió David De Leon (DataDave-Dev), 2026-11-30, sobre la captura del recorrido: el cambio obligatorio de contraseña (sin sesión) va en la misma tarjeta que la entrada. Sin tarjeta, el borde de campo quedaba contra el fondo de página con contraste 2,96 (mínimo 3). **Descartado:** dejarlo sin tarjeta con el contraste como límite conocido; oscurecer el borde de campo en todo el sistema. Prueba primero (`access.test.tsx`); visto en captura a 1440 px y a 760 px.
+
 ## Risks / Trade-offs
 
 - **El change toca casi todos los archivos de la interfaz** encima de dos changes sin cerrar. → Los tres van en la misma rama; conviene cerrarlos juntos o en orden.

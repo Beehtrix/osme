@@ -22,7 +22,7 @@ El sistema SHALL publicar esos datos en la descripción del documento, y el plur
 
 ### Requirement: Una declaración mal hecha no carga
 
-El sistema SHALL rechazar la declaración de un documento cuyo icono no sea un nombre en minúsculas con guiones, y la de un campo cuyos tonos no sean uno por opción, tomados de los cinco que existen. El sistema NO SHALL aceptar tonos en un campo que no tiene opciones.
+El sistema SHALL rechazar la declaración de un documento cuyo plural o cuya línea estén en blanco, la de un documento cuyo icono no sea un nombre en minúsculas con guiones, y la de un campo cuyos tonos no sean uno por opción, tomados de los cinco que existen. El sistema NO SHALL aceptar tonos en un campo que no tiene opciones.
 
 #### Scenario: Icono con formato inválido
 - **WHEN** un documento declara un icono con mayúsculas o espacios
@@ -39,3 +39,7 @@ El sistema SHALL rechazar la declaración de un documento cuyo icono no sea un n
 #### Scenario: Tonos sin opciones
 - **WHEN** un campo que no es de opciones declara tonos
 - **THEN** la declaración se rechaza
+
+#### Scenario: Plural o línea en blanco
+- **WHEN** un documento declara un plural o una línea vacíos o solo con espacios
+- **THEN** la declaración se rechaza diciendo cuál está en blanco

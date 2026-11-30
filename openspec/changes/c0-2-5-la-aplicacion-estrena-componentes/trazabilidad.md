@@ -2,7 +2,7 @@
 
 Fecha: 2026-11-30 · Hecha por el agente que construyó · Pide: [proceso de calidad](../../../documents/proceso/calidad.md), criterio 4
 
-De los 18 escenarios de las specs de este change (7 de `motor-de-documentos`, 11 de `pantallas-genericas`), los 18 quedan cubiertos; ninguno parcial ni sin prueba. Las pruebas se corrieron el 2026-11-30: ver `tasks.md`, tareas 2.3 y 8.1.
+De los 20 escenarios de las specs de este change (8 de `motor-de-documentos`, 12 de `pantallas-genericas`), los 20 quedan cubiertos; ninguno parcial ni sin prueba. Las pruebas se corrieron el 2026-11-30: ver `tasks.md`, tareas 2.3 y 8.1.
 
 Rutas: servidor en `tests/Osme.Tests/`, componentes en `src/web/src/`, navegador en `src/web/e2e/`.
 
@@ -17,13 +17,14 @@ Rutas: servidor en `tests/Osme.Tests/`, componentes en `src/web/src/`, navegador
 | Una declaración mal hecha no carga | Tono que no existe | la misma, `DeclaresAnUnknownTone` ("purple"; el mensaje nombra el tono) | cubierto |
 | Una declaración mal hecha no carga | Menos tonos que opciones | la misma, `DeclaresTooFewTones` (dos opciones, un tono) | cubierto |
 | Una declaración mal hecha no carga | Tonos sin opciones | la misma, `DeclaresTonesWithoutOptions` | cubierto |
+| Una declaración mal hecha no carga | Plural o línea en blanco | la misma, `DeclaresABlankPlural` (" ") y `DeclaresAnEmptyDescription` (""); el mensaje nombra cuál | cubierto |
 
 ## pantallas-genericas
 
 | Requisito | Escenario | Prueba | Veredicto |
 |---|---|---|---|
 | Un documento se reconoce por lo que declara | Documento con plural, línea e icono | `shell.test.tsx › a document goes by its plural and its icon where the module declares them, and says what it is for` (navegación, título, migas, línea, y cada icono con `aria-hidden`); `e2e/ticket.spec.ts` busca el título "Tickets" en el servidor real | cubierto |
-| Un documento se reconoce por lo que declara | Documento que no declara nada de eso | `shell.test.tsx › a document that declares none of that keeps its name, without a line under the title`; `fields.test.tsx › a document without an icon, or with one the set does not have, carries the generic one; a declared one that exists replaces it` (agregada el 2026-11-30: el icono genérico es la hoja de texto, también con un nombre que el juego no tiene) | cubierto |
+| Un documento se reconoce por lo que declara | Documento que no declara nada de eso | `shell.test.tsx › a document that declares none of that keeps its name, without a line under the title`; `fields.test.tsx › a document without an icon, or with one the set does not have, carries the generic one; a declared one that exists replaces it` (agregada el 2026-11-30: el icono genérico es la hoja de texto, también con un nombre que el juego no tiene y con `constructor`, `toString` y `valueOf`) | cubierto |
 | Una opción con significado se muestra con su tono | Opción con tono | `fields.test.tsx › an option with a declared meaning is shown as a tag of its tone, with its word; one without stays plain text` (etiqueta `danger`, su palabra y la marca que no se anuncia) | cubierto |
 | Una opción con significado se muestra con su tono | Opción sin tono | la misma (la opción `neutral` queda como texto); `fields.test.tsx › an option value is shown with its label, and a missing value as a dash` (opción sin tono) | cubierto |
 | La cuenta se maneja desde un menú en la barra superior | Abrir el menú de cuenta | `shell.test.tsx › the name of the account opens its menu: who it is, changing the password and leaving` (cerrado al llegar; nombre, usuario, cambiar contraseña y salir) | cubierto |
@@ -33,6 +34,7 @@ Rutas: servidor en `tests/Osme.Tests/`, componentes en `src/web/src/`, navegador
 | El buscador de opciones está en la barra superior | Buscar una opción | `shell.test.tsx › the search leaves in sight only the options that match, whatever the case and the accents` (el buscador está en la barra superior) | cubierto |
 | El buscador de opciones está en la barra superior | Buscar con la navegación oculta | `shell.test.tsx › the sidebar hides and comes back with its button, and the browser remembers it` (su segunda mitad: aparece con lo que coincide, lo recordado no cambia, y al borrar vuelve a ocultarse) | cubierto |
 | Las migas empiezan en el módulo | Migas de una lista | `shell.test.tsx › an administrator gets every option, grouped by the module that brings it` (la barra superior dice la empresa; las migas son módulo › documento, sin empresa) | cubierto |
+| Las migas empiezan en el módulo | Migas dentro de un registro | `shell.test.tsx › inside a record the breadcrumbs lead back to its list, which is no longer the page in sight` | cubierto |
 
 ## Fuera de las specs
 
