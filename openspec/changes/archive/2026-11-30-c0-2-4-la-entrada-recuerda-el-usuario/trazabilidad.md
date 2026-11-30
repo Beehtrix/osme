@@ -1,6 +1,6 @@
 # Trazabilidad escenario → prueba · la entrada recuerda el usuario
 
-Fecha: 2026-11-30 · Hecha por el agente que construyó · Pide: [proceso de calidad](../../../documents/proceso/calidad.md), criterio 4
+Fecha: 2026-11-30 · Hecha por el agente que construyó · Pide: [proceso de calidad](../../../../documents/proceso/calidad.md), criterio 4
 
 De los 9 escenarios de la spec `sesion-y-cuentas` de este change, los 9 quedan cubiertos; ninguno parcial ni sin prueba. Las pruebas se corrieron el 2026-11-30: ver `tasks.md`, tarea 6.1.
 
