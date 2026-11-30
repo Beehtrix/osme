@@ -108,8 +108,14 @@ public sealed class OsmeApp(string connectionString, string packagesPath) : WebA
     public const string AdministratorName = "Ana Admin";
     public const string Password = AccessDatabase.Password;
 
+    /// <summary>The password the system account gives itself in the tests, in place of the temporary one.</summary>
+    public const string SystemPassword = "Sys-tem-0wn!";
+
     /// <summary>An address of the local network, for the requests that must not come from the server's machine.</summary>
     public const string OtherMachine = "192.168.1.50";
+
+    /// <summary>Where the initial setup of the tests is done from, and where their administrator signs in from.</summary>
+    public const string SetupMachine = "192.168.1.99";
 
     // The server in memory has no connection, so no caller address: this header gives the request one.
     private const string RemoteAddressHeader = "X-Test-Remote-Address";
@@ -138,6 +144,7 @@ public sealed class OsmeApp(string connectionString, string packagesPath) : WebA
         builder.ConfigureServices(services =>
         {
             services.AddSingleton<TimeProvider>(Clock);
+            services.AddSingleton<Osme.Core.Access.SystemPasswordIssued>(password => _temporaryPassword = password);
             services.AddSingleton<IStartupFilter>(new RemoteAddressFilter());
         });
     }
@@ -154,17 +161,68 @@ public sealed class OsmeApp(string connectionString, string packagesPath) : WebA
         return client;
     }
 
-    /// <summary>A browser signed in as the administrator, doing the initial setup when it is missing.</summary>
+    private string? _temporaryPassword;
+    private bool _systemHasOwnPassword;
+
+    /// <summary>
+    /// The temporary password of the system account, as the start of this server issued it.
+    /// Null when the account already existed: only the start that creates or resets it has one.
+    /// </summary>
+    public string? TemporaryPassword()
+    {
+        _ = Server; // starts the server
+        return _temporaryPassword;
+    }
+
+    public static object SetupForm(string username = AdministratorUsername, string password = Password) => new
+    {
+        company_name = "Acme", given_name = "Ana", first_surname = "Admin", username, password,
+    };
+
+    /// <summary>
+    /// A browser signed in as the system account with a password of its own: the first time, it
+    /// gets in with the temporary one and changes it, as whoever installs does.
+    /// </summary>
+    public async Task<HttpClient> SystemAsync(string? from = null)
+    {
+        var client = Browser(from);
+        var isFirst = TemporaryPassword() is not null && !_systemHasOwnPassword;
+        var entered = await SignInAsync(client, "system", isFirst ? _temporaryPassword! : SystemPassword);
+        if (entered.Status != System.Net.HttpStatusCode.OK)
+            throw new InvalidOperationException($"The system account could not get in: {entered.Body}");
+        if (!isFirst) return client;
+
+        var changed = await ApiTests.Send(client, HttpMethod.Post, "/api/session/password", new
+        {
+            current_password = _temporaryPassword, password = SystemPassword,
+        });
+        if (changed.Status != System.Net.HttpStatusCode.OK)
+            throw new InvalidOperationException($"The system account could not change its password: {changed.Body}");
+        _systemHasOwnPassword = true;
+        return client;
+    }
+
+    /// <summary>
+    /// A browser signed in as the administrator, a person. While the installation has no company,
+    /// the initial setup is done first, through the system account.
+    /// </summary>
     public async Task<HttpClient> AdministratorAsync()
     {
-        var client = Browser();
-        var setup = await ApiTests.Send(client, HttpMethod.Post, "/api/setup", new
+        // All of it from another machine, so the sign-ins of this address stay the ones of the test;
+        // and the system account leaves, so the only session left is the one of the administrator.
+        var state = await ApiTests.Send(Browser(SetupMachine), HttpMethod.Get, "/api/session");
+        if (!state.Body.GetProperty("data").TryGetProperty("company", out _))
         {
-            company_name = "Acme", given_name = "Ana", first_surname = "Admin", username = AdministratorUsername, password = Password,
-        });
-        if (setup.Status == System.Net.HttpStatusCode.Created) return client;
+            var system = await SystemAsync(SetupMachine);
+            var setup = await ApiTests.Send(system, HttpMethod.Post, "/api/setup", SetupForm());
+            if (setup.Status != System.Net.HttpStatusCode.Created)
+                throw new InvalidOperationException($"The initial setup of the tests was refused: {setup.Body}");
+            await ApiTests.Send(system, HttpMethod.Delete, "/api/session");
+        }
 
+        var client = Browser(SetupMachine);
         var entered = await SignInAsync(client, AdministratorUsername);
+        client.DefaultRequestHeaders.Remove(RemoteAddressHeader);
         return entered.Status == System.Net.HttpStatusCode.OK
             ? client
             : throw new InvalidOperationException($"The test administrator could not get in: {entered.Body}");
@@ -173,15 +231,6 @@ public sealed class OsmeApp(string connectionString, string packagesPath) : WebA
     public static Task<(System.Net.HttpStatusCode Status, System.Text.Json.JsonElement Body)> SignInAsync(
         HttpClient client, string username, string password = Password) =>
         ApiTests.Send(client, HttpMethod.Post, "/api/session", new { username, password });
-
-    /// <summary>The installation code as the server wrote it to its log.</summary>
-    public string InstallationCode()
-    {
-        _ = Server; // starts the server
-        const string mark = "another machine: ";
-        var line = Log.Entries.Single(e => e.Message.Contains(mark)).Message;
-        return line[(line.IndexOf(mark, StringComparison.Ordinal) + mark.Length)..];
-    }
 
     private sealed class RemoteAddressFilter : IStartupFilter
     {

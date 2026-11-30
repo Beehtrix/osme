@@ -11,6 +11,9 @@ src/Host/wwwroot/
 test-results/
 playwright-report/
 
+# What the server of the browser tests wrote to its console; it holds a temporary password of a test installation.
+src/web/e2e/.server-output.log
+
 # The data folder of a server run from the source tree: its certificate and private key.
 src/Host/data/
 

@@ -90,6 +90,13 @@ public sealed class AccessDatabase : IAsyncDisposable
 
     public Task<Guid> AddAccountAsync(string username, bool isActive = true) => Database.AddAccountAsync(username, isActive);
 
+    /// <summary>The system account, created as the start of the server does. Its temporary password is not kept.</summary>
+    public async Task<Guid> SystemAsync()
+    {
+        await SystemAccount.EnsureAsync(Database.DataSource, Clock);
+        return await Database.ScalarAsync<Guid>("SELECT id FROM core.user_account WHERE is_system");
+    }
+
     public Task<long> SessionCountAsync() => Database.ScalarAsync<long>("SELECT count(*) FROM core.session");
 
     public ValueTask DisposeAsync() => Database.DisposeAsync();

@@ -30,7 +30,7 @@ public class CoreSchemaTests
     [Theory]
     [InlineData("company", CatalogColumns + ",is_active,name")]
     [InlineData("user_account", CatalogColumns
-        + ",failed_attempts,first_surname,given_name,is_active,locked_until,must_change_password,password_hash,second_surname,username")]
+        + ",failed_attempts,first_surname,given_name,is_active,is_system,locked_until,must_change_password,password_hash,second_surname,username")]
     [InlineData("role", CatalogColumns + ",is_active,is_system,name,origin")]
     [InlineData("role_permission", "created_at,created_by,id,permission,role_id,scope")]
     [InlineData("role_user_account", "created_at,created_by,id,role_id,user_account_id")]

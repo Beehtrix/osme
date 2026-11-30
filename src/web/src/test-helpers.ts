@@ -39,7 +39,8 @@ export const everything = grants('sample.request.read', 'sample.request.create',
 export const account = (over: Partial<SignedIn> = {}): SignedIn => ({
   state: 'signed_in',
   company: { name: 'Acme' },
-  account: { id: 'me', username: 'admin', name: 'Ana Admin', mustChangePassword: false },
+  setupRequired: false,
+  account: { id: 'me', username: 'admin', name: 'Ana Admin', mustChangePassword: false, isSystem: false },
   isAdministrator: true,
   roles: [{ id: 'r-admin', name: 'core.administrator' }],
   permissions: everything,
@@ -55,6 +56,15 @@ export const frame = (state: unknown = account(), modules: PackageSummary[] = [s
 
 /** Nobody signed in, as the server says it: the sign-in screen names the company. */
 export const signedOut = { state: 'signed_out', company: { name: 'Acme' } }
+
+/** The system account, which has no name of a person; before the initial setup unless told otherwise. */
+export const systemAccount = (over: Partial<SignedIn> = {}): SignedIn =>
+  account({
+    company: null,
+    setupRequired: true,
+    account: { id: 'sys', username: 'system', name: null, mustChangePassword: false, isSystem: true },
+    ...over,
+  })
 
 export const ok = (data: unknown) => ({ ok: true, data, error: null })
 export const rejected = (code: string, fields: unknown[] = []) => ({ ok: false, data: null, error: { code, fields } })

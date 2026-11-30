@@ -8,7 +8,9 @@ using Osme.Core.Documents;
 using Osme.Core.Packages;
 using Osme.Host;
 
-var builder = WebApplication.CreateBuilder(args);
+// Taken out before the configuration reads the arguments: it would take the one after it as its value.
+var resetSystemPassword = SystemAccount.IsResetAsked(args);
+var builder = WebApplication.CreateBuilder([.. args.Where(argument => argument != SystemAccount.ResetArgument)]);
 
 // Every interface, one port, and only over an encrypted connection: whoever types http:// does not connect.
 // The certificate is the installation's own; Kestrel asks for it on every connection, so a renewal needs no restart.
@@ -31,6 +33,17 @@ var app = builder.Build();
 await using var dataSource = NpgsqlDataSource.Create(connectionString);
 await CoreSchema.EnsureAsync(dataSource);
 
+// Access events go to the log of the server, without passwords nor tokens: the one exception is
+// the temporary password of the system account, in the single line that hands it over.
+var accessLog = new AccessLog(app.Logger);
+
+// Every installation has the system account. Only an argument of this start gives it a new
+// password: a setting or a variable left in place would change it at every start.
+if (await SystemAccount.EnsureAsync(
+        dataSource, app.Services.GetRequiredService<TimeProvider>(), accessLog,
+        resetPassword: resetSystemPassword) is { } issued)
+    app.Services.GetService<SystemPasswordIssued>()?.Invoke(issued);
+
 var packagesPath = Path.GetFullPath(
     builder.Configuration["Osme:PackagesPath"] ?? "packages",
     builder.Environment.ContentRootPath);
@@ -50,27 +63,14 @@ _ = certificate.CheckDailyAsync(app.Lifetime.ApplicationStopping);
 var sessions = new Sessions(dataSource, clock);
 var setup = new InitialSetup(dataSource, clock);
 
-// Without a company, every start makes a new installation code and writes it where whoever
-// runs the server can read it: it is what another machine must present to do the initial setup.
-InstallationCode? installationCode = null;
-if (!await setup.IsDoneAsync())
-{
-    installationCode = new InstallationCode();
-    app.Logger.LogWarning(
-        "This installation has no company yet. Installation code for the initial setup from another machine: {InstallationCode}",
-        installationCode.Display);
-}
-
 // What can be granted comes from the loaded packages; their factory roles are created once.
 var catalog = new PermissionCatalog(packages);
 var roles = new Roles(dataSource, catalog, clock);
 await roles.SeedAsync(packages.SelectMany(p => p.FactoryRoles), app.Logger);
 
-// Access events go to the log of the server, without passwords nor tokens.
-var accessLog = new AccessLog(app.Logger);
 var access = new AccessApi(
     setup, sessions, new SignIn(dataSource, sessions, clock, accessLog),
-    new Accounts(dataSource, sessions, catalog, clock, accessLog), installationCode, accessLog);
+    new Accounts(dataSource, sessions, catalog, clock, accessLog), accessLog);
 
 // First of all: the headers also go on what the handler below answers after a failure.
 SecurityHeaders.Use(app);

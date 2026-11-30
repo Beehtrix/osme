@@ -3,7 +3,7 @@ import { ArrowLeft, CircleCheck, CircleOff, Ellipsis, KeyRound, Lock, Pencil, Us
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react'
 import { api, ApiFailure, type FieldError, type NamedRole, type UserAccount, type UserChange } from './api'
 import { FormProblem, PasswordField, TextField } from './forms'
-import { describeError, type MessageKey, named, t } from './messages'
+import { describeError, type MessageKey, named, nameOf, t } from './messages'
 import { NEW_USER_PATH, userPasswordPath, userPath, USERS_PATH } from './paths'
 import { focusField, missingRequired, onlyMissing } from './required'
 import { Loaded } from './screens'
@@ -38,7 +38,7 @@ function StateTag({ user }: { user: UserAccount }) {
 
 const roleNames = (roles: NamedRole[]) => roles.map((role) => named('role', role.name)).join(', ')
 
-const REFUSALS: Partial<Record<string, MessageKey>> = { own_account: 'ownAccount', last_administrator: 'lastAdministrator' }
+const REFUSALS: Partial<Record<string, MessageKey>> = { own_account: 'ownAccount' }
 
 /** What to say of a change the server did not make. */
 function refusalOf(error: unknown): { problem: string; fields: FieldError[] } {
@@ -171,7 +171,7 @@ function UsersTable({ initial }: { initial: UserAccount[] }) {
                 <td>
                   <a href={userPath(user.id)}>{user.username}</a>
                 </td>
-                <td>{user.name}</td>
+                <td>{nameOf(user)}</td>
                 <td>{user.roles.length > 0 ? roleNames(user.roles) : <span className="muted">{t('withoutRoles')}</span>}</td>
                 <td>
                   <StateTag user={user} />
@@ -179,8 +179,11 @@ function UsersTable({ initial }: { initial: UserAccount[] }) {
                 <td className="actions">
                   {user.id === me.account.id ? (
                     <span className="muted">{t('yourAccount')}</span>
+                  ) : user.isSystem ? (
+                    // Seen and not touched: no action is offered (change 0-2-2, decision 8).
+                    <span className="muted">{t('systemAccount')}</span>
                   ) : confirming === user.id ? (
-                    <div className="row-actions" role="group" aria-label={t('confirmDeactivate', { name: user.name })}>
+                    <div className="row-actions" role="group" aria-label={t('confirmDeactivate', { name: nameOf(user) })}>
                       <span>{t('confirmDeactivateShort')}</span>
                       <button type="button" className="danger" disabled={sending} onClick={() => void change(user, { is_active: false })}>
                         {t('confirm')}
@@ -191,11 +194,11 @@ function UsersTable({ initial }: { initial: UserAccount[] }) {
                     </div>
                   ) : (
                     <div className="row-actions">
-                      <a className="button" href={userPath(user.id)} aria-label={t('editOf', { name: user.name })}>
+                      <a className="button" href={userPath(user.id)} aria-label={t('editOf', { name: nameOf(user) })}>
                         <Pencil aria-hidden="true" size={15} />
                         {t('edit')}
                       </a>
-                      <MoreMenu label={t('moreOf', { name: user.name })}>
+                      <MoreMenu label={t('moreOf', { name: nameOf(user) })}>
                         {(close) => (
                           <>
                             {/* It needs a password typed: that is a form, and forms live in the screen of the account. */}
@@ -333,7 +336,7 @@ function NewUserSteps({ roles }: { roles: NamedRole[] }) {
       <div className="panel">
         <div className="panel-body">
           <h2>{t('accountCreated')}</h2>
-          <p role="status">{t('accountCreatedLead', { name: created.name, username: created.username })}</p>
+          <p role="status">{t('accountCreatedLead', { name: nameOf(created), username: created.username })}</p>
           <div className="form-actions">
             <a className="button primary" href={USERS_PATH}>
               {t('backToList')}
@@ -544,7 +547,7 @@ function UserDetail({ initial, roles, action }: { initial: UserAccount; roles: N
 
   return (
     <>
-      <ScreenHeader icon={<Users aria-hidden="true" size={22} />} title={user.name}>
+      <ScreenHeader icon={<Users aria-hidden="true" size={22} />} title={nameOf(user)}>
         <a className="button" href={USERS_PATH}>
           <ArrowLeft aria-hidden="true" size={17} />
           {t('backToList')}
@@ -558,7 +561,7 @@ function UserDetail({ initial, roles, action }: { initial: UserAccount; roles: N
         </div>
         <div>
           <dt>{t('personName')}</dt>
-          <dd>{user.name}</dd>
+          <dd>{nameOf(user)}</dd>
         </div>
         <div>
           <dt>{t('state')}</dt>
@@ -583,7 +586,7 @@ function UserDetail({ initial, roles, action }: { initial: UserAccount; roles: N
 
       {isOwn ? (
         <Notice tone="info">{t('ownAccount')}</Notice>
-      ) : (
+      ) : user.isSystem ? null : (
         <>
           <form
             className="form boxed"
@@ -666,8 +669,8 @@ function UserDetail({ initial, roles, action }: { initial: UserAccount; roles: N
                   <p className="hint">{t('deactivateEffect')}</p>
                 </div>
                 {asking === 'deactivate' ? (
-                  <div className="form-actions" role="group" aria-label={t('confirmDeactivate', { name: user.name })}>
-                    <span>{t('confirmDeactivate', { name: user.name })}</span>
+                  <div className="form-actions" role="group" aria-label={t('confirmDeactivate', { name: nameOf(user) })}>
+                    <span>{t('confirmDeactivate', { name: nameOf(user) })}</span>
                     <button type="button" className="danger" disabled={sending} onClick={() => void change({ is_active: false })}>
                       {t('confirm')}
                     </button>

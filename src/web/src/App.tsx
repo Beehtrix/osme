@@ -66,9 +66,10 @@ export default function App() {
       session.set(signedOut)
     }, session.reload)
 
-  if (state.state === 'setup_required') return <SetupScreen codeRequired={state.codeRequired} onDone={session.set} />
-  if (state.state === 'signed_out') return <SignInScreen company={state.company.name} onDone={session.set} />
-  if (state.account.mustChangePassword) return <TemporaryPasswordScreen company={state.company.name} onDone={session.set} onLeave={leave} />
+  if (state.state === 'signed_out') return <SignInScreen company={state.company?.name} onDone={session.set} />
+  if (state.account.mustChangePassword) return <TemporaryPasswordScreen company={state.company?.name} onDone={session.set} onLeave={leave} />
+  // Only the system account gets this far without a company: the initial setup is all it has (change 0-2-2).
+  if (state.setupRequired) return <SetupScreen onDone={session.set} />
 
   return (
     <AccountContext.Provider value={state}>

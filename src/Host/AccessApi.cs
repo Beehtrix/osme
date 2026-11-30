@@ -11,10 +11,9 @@ public sealed record Caller(Session Session, Account Account, string Token);
 
 /// <summary>
 /// The gate every /api request goes through, and the routes of the initial setup and of the
-/// session (change 0-2-1, decisions 3, 4, 12 and 13).
+/// session (change 0-2-1, decisions 3, 12 and 13; change 0-2-2, decisions 5, 6, 18, 19 and 25).
 /// </summary>
-public sealed class AccessApi(
-    InitialSetup setup, Sessions sessions, SignIn signIn, Accounts accounts, InstallationCode? installationCode, AccessLog log)
+public sealed class AccessApi(InitialSetup setup, Sessions sessions, SignIn signIn, Accounts accounts, AccessLog log)
 {
     public const string CookieName = "__Host-osme_session";
 
@@ -118,15 +117,19 @@ public sealed class AccessApi(
             return;
         }
 
-        if (!await IsSetUpAsync(context.RequestAborted))
+        var isSignOut = HttpMethods.IsDelete(method) && Is(path, SessionPath);
+        var isPasswordChange = HttpMethods.IsPost(method) && Is(path, PasswordPath);
+
+        // Without a company the system account gets in, changes its password and does the initial
+        // setup; nothing else answers, with a session or without one.
+        if (!(isState || isSignIn || isSignOut || isPasswordChange || isSetup) && !await IsSetUpAsync(context.RequestAborted))
         {
-            if (isState || isSetup) await next(context);
-            else await Api.Fail(StatusCodes.Status409Conflict, "setup_required").ExecuteAsync(context);
+            await Api.Fail(StatusCodes.Status409Conflict, "setup_required").ExecuteAsync(context);
             return;
         }
 
-        // These three work without a session and look at it themselves.
-        if (isState || isSignIn || isSetup)
+        // These two work without a session and look at it themselves.
+        if (isState || isSignIn)
         {
             if (isSignIn)
             {
@@ -151,8 +154,6 @@ public sealed class AccessApi(
         }
 
         // With a temporary password the only things left are leaving and changing it.
-        var isSignOut = HttpMethods.IsDelete(method) && Is(path, SessionPath);
-        var isPasswordChange = HttpMethods.IsPost(method) && Is(path, PasswordPath);
         if (caller.Account.MustChangePassword && !isSignOut && !isPasswordChange)
         {
             await Api.Fail(StatusCodes.Status403Forbidden, "password_change_required").ExecuteAsync(context);
@@ -168,7 +169,7 @@ public sealed class AccessApi(
     /// How many sign-ins and changes of the own password may be under way at once: the ones
     /// computing and the ones waiting. Creating an account, a temporary password and the initial
     /// setup compute a password too and are not counted here: they ask for a session that may
-    /// do it, or happen once.
+    /// do it.
     /// </summary>
     public const int MaxCheckingPasswords = PasswordHasher.MaxAtOnce + PasswordHasher.MaxWaiting;
 
@@ -213,8 +214,6 @@ public sealed class AccessApi(
     {
         app.MapGet(SessionPath, async (HttpContext context, CancellationToken cancel) =>
         {
-            if (!await IsSetUpAsync(cancel))
-                return Api.Ok(new { State = "setup_required", CodeRequired = !IsServerMachine(context) });
             return await ResolveAsync(context) is { } caller
                 ? Api.Ok(await SignedInAsync(caller.Account, cancel))
                 : Api.Ok(await SignedOutAsync(cancel));
@@ -222,35 +221,30 @@ public sealed class AccessApi(
 
         app.MapPost(SetupPath, async (HttpContext context, CancellationToken cancel) =>
         {
+            // Behind the gate: there is a session, and its password is its own. Only the system
+            // account does the setup, from whatever machine; then, whether there is one already.
+            var caller = CallerOf(context);
+            if (!caller.Account.IsSystem) return Api.Fail(StatusCodes.Status403Forbidden, "forbidden");
             if (await IsSetUpAsync(cancel)) return SetupDone();
             if (await ReadObjectAsync(context.Request, cancel) is not { } document) return InvalidBody();
             using (document)
             {
                 var body = document.RootElement;
-
-                // From any other machine the installation code comes first, before looking at the data.
-                if (!IsServerMachine(context))
-                {
-                    var check = installationCode?.Check(Text(body, "code")) ?? CodeCheck.Exhausted;
-                    if (check == CodeCheck.Exhausted) return Api.Fail(StatusCodes.Status403Forbidden, "code_attempts_exhausted");
-                    if (check != CodeCheck.Accepted) return Api.Fail(StatusCodes.Status403Forbidden, "invalid_code");
-                }
-
                 var result = await setup.RunAsync(
                     Text(body, "company_name"),
                     new PersonName(
                         Text(body, PersonName.GivenNameField), Text(body, PersonName.FirstSurnameField), Text(body, PersonName.SecondSurnameField)),
-                    Text(body, "username"), Text(body, "password"), cancel);
+                    Text(body, "username"), Text(body, "password"), caller.Account.Id, cancel);
                 if (result.Status == SetupStatus.AlreadyDone) return SetupDone();
                 if (result.Status == SetupStatus.Invalid)
                     return Api.Fail(StatusCodes.Status422UnprocessableEntity, "validation", result.Errors);
 
-                // The administrator stays inside, without typing the password again.
+                // The system account stays inside with the session it had; the person signs in with what was typed.
                 _isSetUp = true;
-                log.Info("initial setup done, {Username} is the administrator", UsernameRules.Normalize(Text(body, "username")));
-                return await EnterAsync(
-                    context, await sessions.CreateAsync(result.UserAccountId, cancel), result.UserAccountId,
-                    StatusCodes.Status201Created, cancel);
+                log.Info(
+                    "initial setup done by {Actor}, {Username} is the administrator",
+                    caller.Account.Username, UsernameRules.Normalize(Text(body, "username")));
+                return Api.Ok(await SignedInAsync(caller.Account, cancel), StatusCodes.Status201Created);
             }
         });
 
@@ -294,21 +288,32 @@ public sealed class AccessApi(
     // The company of an installation does not change in this change, so its name is read once.
     private string? _companyName;
 
-    private async Task<object> CompanyAsync(CancellationToken cancel) =>
-        new { Name = _companyName ??= await setup.CompanyNameAsync(cancel) ?? "" };
+    /// <summary>Null while the initial setup has not been done.</summary>
+    private async Task<object?> CompanyAsync(CancellationToken cancel) =>
+        await IsSetUpAsync(cancel) ? new { Name = _companyName ??= await setup.CompanyNameAsync(cancel) ?? "" } : null;
 
-    /// <summary>Nobody signed in: the sign-in screen says which company is being entered, and nothing else.</summary>
-    private async Task<object> SignedOutAsync(CancellationToken cancel) => new { State = "signed_out", Company = await CompanyAsync(cancel) };
+    /// <summary>
+    /// Nobody signed in: the sign-in screen says which company is being entered, and nothing else.
+    /// Before the initial setup there is none to say, and nothing of the system account is said.
+    /// </summary>
+    private async Task<object> SignedOutAsync(CancellationToken cancel) =>
+        await CompanyAsync(cancel) is { } company ? new { State = "signed_out", Company = company } : new { State = "signed_out" };
 
-    private async Task<object> SignedInAsync(Account account, CancellationToken cancel) => new
+    private async Task<object> SignedInAsync(Account account, CancellationToken cancel)
     {
-        State = "signed_in",
-        Company = await CompanyAsync(cancel),
-        Account = new { account.Id, account.Username, account.Name, account.MustChangePassword },
-        account.IsAdministrator,
-        account.Roles,
-        account.Permissions,
-    };
+        var company = await CompanyAsync(cancel);
+        return new
+        {
+            State = "signed_in",
+            // Only the system account is ever inside without a company: what it has left to do is the initial setup.
+            SetupRequired = company is null,
+            Company = company,
+            Account = new { account.Id, account.Username, account.Name, account.MustChangePassword, account.IsSystem },
+            account.IsAdministrator,
+            account.Roles,
+            account.Permissions,
+        };
+    }
 
     private static IResult SetupDone() => Api.Fail(StatusCodes.Status409Conflict, "setup_done");
 
@@ -342,16 +347,6 @@ public sealed class AccessApi(
             ? new Caller(session, account, token)
             : null;
     }
-
-    /// <summary>
-    /// The machine the server runs on: a loopback connection that nobody forwarded. Behind a
-    /// proxy that announces itself, every caller counts as another machine.
-    /// </summary>
-    private static bool IsServerMachine(HttpContext context) =>
-        context.Connection.RemoteIpAddress is { } address
-        && IPAddress.IsLoopback(address)
-        && !context.Request.Headers.ContainsKey("X-Forwarded-For")
-        && !context.Request.Headers.ContainsKey("Forwarded");
 
     /// <summary>
     /// What the attempts of an address are counted under. A machine gives itself as many IPv6

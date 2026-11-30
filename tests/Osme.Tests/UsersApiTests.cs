@@ -120,13 +120,15 @@ public class UsersApiTests
 
         var list = await ApiTests.Send(server.Administrator, HttpMethod.Get, Users);
 
-        Assert.Equal(["admin", "mlopez", "noroles"], list.Body.GetProperty("data").EnumerateArray().Select(u => u.GetProperty("username").GetString()));
+        Assert.Equal(["admin", "mlopez", "noroles", "system"], list.Body.GetProperty("data").EnumerateArray().Select(u => u.GetProperty("username").GetString()));
         Assert.Equal(
-            ["id", "isActive", "isLocked", "mustChangePassword", "name", "roles", "username"],
+            ["id", "isActive", "isLocked", "isSystem", "mustChangePassword", "name", "roles", "username"],
             list.Body.GetProperty("data")[0].EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));
         var raw = list.Body.GetRawText();
         Assert.DoesNotContain(Temporary, raw);
         Assert.DoesNotContain(OsmeApp.Password, raw);
+        Assert.DoesNotContain(OsmeApp.SystemPassword, raw);
+        Assert.DoesNotContain(server.App.TemporaryPassword()!, raw);
         Assert.DoesNotContain("argon2", raw);
         Assert.DoesNotContain("hash", raw, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("password\"", raw.Replace("mustChangePassword\"", ""), StringComparison.OrdinalIgnoreCase);
@@ -180,7 +182,7 @@ public class UsersApiTests
         using var response = await server.Administrator.PostAsync(Users, new StringContent(body, System.Text.Encoding.UTF8, "application/json"));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal(1L, await server.Database.ScalarAsync<long>("SELECT count(*) FROM core.user_account"));
+        Assert.Equal(1L, await server.Database.ScalarAsync<long>("SELECT count(*) FROM core.user_account WHERE NOT is_system"));
     }
 
     public static TheoryData<string, string, string, string, string> Rejections() => new()
@@ -218,7 +220,7 @@ public class UsersApiTests
         Assert.Equal("validation", CodeOf(refused));
         Assert.Contains((field, code), FieldsOf(refused));
         Assert.All(FieldsOf(refused), e => Assert.Equal(field, e.Item1));
-        Assert.Equal(1L, await server.Database.ScalarAsync<long>("SELECT count(*) FROM core.user_account"));
+        Assert.Equal(1L, await server.Database.ScalarAsync<long>("SELECT count(*) FROM core.user_account WHERE NOT is_system"));
     }
 
     [Fact]
@@ -237,7 +239,7 @@ public class UsersApiTests
         var error = Assert.Single(refused.Body.GetProperty("error").GetProperty("fields").EnumerateArray());
         Assert.Equal(("roles", "unknown_role"), (error.GetProperty("field").GetString(), error.GetProperty("code").GetString()));
         Assert.Equal([technician, ghost, "not-an-id"], error.GetProperty("values").EnumerateArray().Select(v => v.GetString()));
-        Assert.Equal(1L, await server.Database.ScalarAsync<long>("SELECT count(*) FROM core.user_account"));
+        Assert.Equal(1L, await server.Database.ScalarAsync<long>("SELECT count(*) FROM core.user_account WHERE NOT is_system"));
     }
 
     [Fact]
@@ -307,7 +309,7 @@ public class UsersApiTests
         Assert.Equal(HttpStatusCode.Forbidden, refused.Status);
         Assert.Equal("""{"ok":false,"data":null,"error":{"code":"forbidden","fields":null}}""", refused.Body.GetRawText());
         Assert.Equal("admin|mlopez", await server.Database.ScalarAsync<string>(
-            "SELECT string_agg(username, '|' ORDER BY username) FROM core.user_account WHERE is_active"));
+            "SELECT string_agg(username, '|' ORDER BY username) FROM core.user_account WHERE is_active AND NOT is_system"));
     }
 
     [Theory]
@@ -500,7 +502,7 @@ public class UsersApiTests
         Assert.Equal(HttpStatusCode.OK, (await OsmeApp.SignInAsync(server.App.Browser(), "mlopez", Temporary)).Status);
     }
 
-    // ---- 6.3 The own account and the last administrator ----
+    // ---- 6.3 The own account ----
 
     [Theory]
     [InlineData("""{"roles":[]}""")]
@@ -524,28 +526,133 @@ public class UsersApiTests
         Assert.Equal(HttpStatusCode.OK, (await OsmeApp.SignInAsync(server.App.Browser(), "admin")).Status);
     }
 
+    // ---- Change 0-2-2: the system account stays, so the rule of the last administrator is gone ----
+
     [Theory]
     [InlineData("""{"is_active":false}""")]
     [InlineData("""{"roles":[]}""")]
-    public async Task The_last_active_administrator_can_neither_be_deactivated_nor_lose_the_role(string json)
+    public async Task The_only_person_who_is_administrator_can_be_deactivated_or_lose_the_role_and_system_stays(string json)
     {
         await using var server = await StartAsync();
-        // Whoever has the Users view may touch administrators, so the rule has to hold for them.
         var (_, keeper) = await server.UserKeeperAsync();
-        // A second administrator that is deactivated does not count.
-        var (second, _) = await server.ReadyAsync("second", "core.administrator");
-        await ApiTests.Send(server.Administrator, Patch, $"{Users}/{second}", new { is_active = false });
         var admin = (await server.UserAsync("admin")).GetProperty("id").GetString();
-        var before = (await server.UserAsync("admin")).GetRawText();
 
         using var response = await keeper.PatchAsync(
             $"{Users}/{admin}", new StringContent(json, System.Text.Encoding.UTF8, "application/json"));
-        var body = await System.Net.Http.Json.HttpContentJsonExtensions.ReadFromJsonAsync<JsonElement>(response.Content);
 
-        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-        Assert.Equal("""{"ok":false,"data":null,"error":{"code":"last_administrator","fields":null}}""", body.GetRawText());
-        Assert.Equal(before, (await server.UserAsync("admin")).GetRawText());
-        Assert.Equal(HttpStatusCode.OK, (await ApiTests.Send(server.Administrator, HttpMethod.Get, Users)).Status);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        // The person lost the administration; the system account is still active and administrator.
+        Assert.NotEqual(HttpStatusCode.OK, (await ApiTests.Send(server.Administrator, HttpMethod.Get, Users)).Status);
+        Assert.Equal("true|core.administrator", await server.Database.ScalarAsync<string>("""
+            SELECT u.is_active || '|' || r.origin FROM core.user_account u
+            JOIN core.role_user_account ru ON ru.user_account_id = u.id JOIN core.role r ON r.id = ru.role_id
+            WHERE u.is_system
+            """));
+        Assert.Equal(HttpStatusCode.OK, (await ApiTests.Send(await server.App.SystemAsync(), HttpMethod.Get, Users)).Status);
+    }
+
+    [Fact]
+    public async Task The_system_account_is_listed_marked_as_such_and_without_a_name_of_a_person()
+    {
+        await using var server = await StartAsync();
+
+        var system = await server.UserAsync("system");
+
+        Assert.Equal((true, JsonValueKind.Null, true, false, false), (
+            system.GetProperty("isSystem").GetBoolean(), system.GetProperty("name").ValueKind, system.GetProperty("isActive").GetBoolean(),
+            system.GetProperty("mustChangePassword").GetBoolean(), system.GetProperty("isLocked").GetBoolean()));
+        Assert.Equal(["core.administrator"], RolesOf(system));
+        Assert.False((await server.UserAsync("admin")).GetProperty("isSystem").GetBoolean());
+    }
+
+    [Theory]
+    [InlineData("system")]
+    [InlineData("System")]
+    [InlineData(" SYSTEM ")]
+    public async Task An_account_with_the_reserved_username_is_refused_pointing_at_it_and_none_is_created(string username)
+    {
+        await using var server = await StartAsync();
+
+        var refused = await ApiTests.Send(server.Administrator, HttpMethod.Post, Users, new
+        {
+            username, given_name = "María", first_surname = "López", password = Temporary, roles = Array.Empty<string>(),
+        });
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, refused.Status);
+        Assert.Equal([("username", "reserved")], FieldsOf(refused));
+        Assert.Equal(1L, await server.Database.ScalarAsync<long>("SELECT count(*) FROM core.user_account WHERE NOT is_system"));
+    }
+
+    private const string SystemRow = """
+        SELECT concat_ws('|', u.is_active, u.must_change_password, u.password_hash, u.failed_attempts, u.locked_until, u.version,
+            (SELECT string_agg(r.origin, ',') FROM core.role_user_account ru JOIN core.role r ON r.id = ru.role_id WHERE ru.user_account_id = u.id))
+        FROM core.user_account u WHERE u.is_system
+        """;
+
+    [Theory]
+    [InlineData("""{"roles":[]}""")]
+    [InlineData("""{"is_active":false}""")]
+    [InlineData("""{"password":"Tempor4l!"}""")]
+    [InlineData("""{"unlock":true}""")]
+    public async Task Nobody_changes_the_system_account_from_the_users_screen_not_even_itself(string json)
+    {
+        await using var server = await StartAsync();
+        var (_, keeper) = await server.UserKeeperAsync();
+        var itself = await server.App.SystemAsync(from: OsmeApp.OtherMachine);
+        var system = (await server.UserAsync("system")).GetProperty("id").GetString();
+        // Locked, so that unlocking it would show.
+        await server.Database.ScalarAsync<object>(
+            "UPDATE core.user_account SET locked_until = now() + interval '1 day', failed_attempts = 2 WHERE is_system");
+        var before = await server.Database.ScalarAsync<string>(SystemRow);
+        var sessions = await server.Database.ScalarAsync<long>("SELECT count(*) FROM core.session");
+
+        foreach (var who in new[] { server.Administrator, keeper, itself })
+        {
+            using var response = await who.PatchAsync(
+                $"{Users}/{system}", new StringContent(json, System.Text.Encoding.UTF8, "application/json"));
+            var body = await System.Net.Http.Json.HttpContentJsonExtensions.ReadFromJsonAsync<JsonElement>(response.Content);
+
+            Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+            Assert.Equal("""{"ok":false,"data":null,"error":{"code":"system_account","fields":null}}""", body.GetRawText());
+        }
+        Assert.Equal(before, await server.Database.ScalarAsync<string>(SystemRow));
+        Assert.Equal(sessions, await server.Database.ScalarAsync<long>("SELECT count(*) FROM core.session"));
+    }
+
+    [Fact]
+    public async Task System_changes_its_own_password_presenting_the_current_one()
+    {
+        await using var server = await StartAsync();
+        var system = await server.App.SystemAsync();
+
+        var changed = await ApiTests.Send(system, HttpMethod.Post, "/api/session/password",
+            new { current_password = OsmeApp.SystemPassword, password = Fresh });
+
+        Assert.Equal(HttpStatusCode.OK, changed.Status);
+        Assert.Equal(HttpStatusCode.OK, (await OsmeApp.SignInAsync(server.App.Browser(), "system", Fresh)).Status);
+    }
+
+    [Fact]
+    public async Task After_a_reset_from_the_server_system_gets_in_only_to_change_its_password_and_the_rest_is_as_it_was()
+    {
+        await using var server = await StartAsync();
+        await server.ReadyAsync("mlopez", "Solicitante");
+        const string rest = """
+            SELECT (SELECT string_agg(concat_ws('|', username, version, is_active), ',' ORDER BY username) FROM core.user_account WHERE NOT is_system)
+                || ' ' || (SELECT string_agg(name, ',') FROM core.company) || ' ' || (SELECT count(*) FROM core.role_user_account)
+            """;
+        var before = await server.Database.ScalarAsync<string>(rest);
+
+        // What a start with the argument does, on the database of a running installation.
+        var temporary = await Osme.Core.Access.SystemAccount.EnsureAsync(server.Database.DataSource, server.App.Clock, resetPassword: true);
+        var browser = server.App.Browser();
+        var entered = await OsmeApp.SignInAsync(browser, "system", temporary!);
+
+        Assert.Equal(HttpStatusCode.OK, entered.Status);
+        Assert.True(entered.Body.GetProperty("data").GetProperty("account").GetProperty("mustChangePassword").GetBoolean());
+        Assert.Equal("password_change_required", CodeOf(await ApiTests.Send(browser, HttpMethod.Get, Users)));
+        Assert.Equal("invalid_credentials", CodeOf(await OsmeApp.SignInAsync(server.App.Browser(), "system", OsmeApp.SystemPassword)));
+        Assert.Equal(before, await server.Database.ScalarAsync<string>(rest));
     }
 
     [Fact]
@@ -684,7 +791,7 @@ public class UsersApiTests
         await ApiTests.Send(server.Administrator, HttpMethod.Delete, Session);
 
         var log = AccessLog(server);
-        Assert.Contains("Information: Access: initial setup done, admin is the administrator", log);
+        Assert.Contains("Information: Access: initial setup done by system, admin is the administrator", log);
         Assert.Contains("Information: Access: admin created account mlopez", log);
         Assert.Contains("Information: Access: signed in mlopez from 127.0.0.1", log);
         Assert.Contains("Information: Access: mlopez changed their password", log);
@@ -703,8 +810,10 @@ public class UsersApiTests
 
         // No password and no session token anywhere in the log.
         var everything = string.Join("\n", server.App.Log.Entries.Select(e => e.Message));
-        foreach (var secret in new[] { OsmeApp.Password, Temporary, Fresh, "Wrong000!", "argon2" })
+        foreach (var secret in new[] { OsmeApp.Password, OsmeApp.SystemPassword, Temporary, Fresh, "Wrong000!", "argon2" })
             Assert.DoesNotContain(secret, everything);
+        // The temporary password of the system account is the one exception, in the one line that hands it over.
+        Assert.Single(server.App.Log.Entries, e => e.Message.Contains(server.App.TemporaryPassword()!));
         using var entered = await server.App.Browser().PostAsJsonAsync(Session, new { username = "admin", password = OsmeApp.Password });
         var token = entered.Headers.GetValues("Set-Cookie").Single().Split(';')[0].Split('=')[1];
         Assert.Equal(43, token.Length);

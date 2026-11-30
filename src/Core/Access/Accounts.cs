@@ -6,9 +6,12 @@ namespace Osme.Core.Access;
 
 public sealed record AccountRole(Guid Id, string Name);
 
-/// <summary>An account as the rest of the server sees it. Never carries the password nor its hash.</summary>
+/// <summary>
+/// An account as the rest of the server sees it. Never carries the password nor its hash. The
+/// system account has no name of a person: the interface names it.
+/// </summary>
 public sealed record Account(
-    Guid Id, string Username, string Name, bool IsActive, bool MustChangePassword,
+    Guid Id, string Username, string? Name, bool IsActive, bool MustChangePassword, bool IsSystem,
     bool IsAdministrator, IReadOnlyList<AccountRole> Roles, IReadOnlyList<Grant> Permissions)
 {
     /// <summary>The scope the account has a permission with, or null when no active role of its grants it.</summary>
@@ -21,24 +24,28 @@ public sealed record Account(
 public sealed class Accounts(
     NpgsqlDataSource dataSource, Sessions sessions, PermissionCatalog catalog, TimeProvider clock, AccessLog? log = null)
 {
+    /// <summary>The full name of a person as one text; null for the system account, which has none.</summary>
+    internal const string NameSql = "CASE WHEN is_system THEN NULL ELSE concat_ws(' ', given_name, first_surname, second_surname) END";
+
     /// <summary>
     /// The account with its active roles and what they add up to, or null when it does not exist.
     /// Read on every request, so a change to a role or to an account holds from the next one.
     /// </summary>
     public async Task<Account?> FindAsync(Guid id, CancellationToken cancel = default)
     {
-        string username, name;
-        bool isActive, mustChangePassword;
-        await using (var find = dataSource.CreateCommand(
-            "SELECT username, concat_ws(' ', given_name, first_surname, second_surname), is_active, must_change_password FROM core.user_account WHERE id = $1"))
+        string username;
+        string? name;
+        bool isActive, mustChangePassword, isSystem;
+        await using (var find = dataSource.CreateCommand($"SELECT username, {NameSql}, is_active, must_change_password, is_system FROM core.user_account WHERE id = $1"))
         {
             find.Parameters.AddWithValue(id);
             await using var reader = await find.ExecuteReaderAsync(cancel);
             if (!await reader.ReadAsync(cancel)) return null;
             username = reader.GetString(0);
-            name = reader.GetString(1);
+            name = reader.IsDBNull(1) ? null : reader.GetString(1);
             isActive = reader.GetBoolean(2);
             mustChangePassword = reader.GetBoolean(3);
+            isSystem = reader.GetBoolean(4);
         }
 
         var roles = new List<AccountRole>();
@@ -60,7 +67,7 @@ public sealed class Accounts(
         }
 
         var permissions = isAdministrator ? catalog.All : await PermissionsOfAsync(id, cancel);
-        return new Account(id, username, name, isActive, mustChangePassword, isAdministrator, roles, permissions);
+        return new Account(id, username, name, isActive, mustChangePassword, isSystem, isAdministrator, roles, permissions);
     }
 
     /// <summary>

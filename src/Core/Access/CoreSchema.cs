@@ -6,7 +6,8 @@ namespace Osme.Core.Access;
 /// <summary>
 /// The tables the core owns: company, accounts, roles, sessions and settings. Written by hand
 /// following documents/arquitectura/base-de-datos.md, because the document engine does not
-/// generate them (change 0-2-1, decision 1). Creates what is missing and never drops or alters.
+/// generate them (change 0-2-1, decision 1). Creates what is missing and never drops. The one
+/// thing it alters is core.user_account, for the system account (change 0-2-2, decisions 11, 13 and 26).
 /// </summary>
 public static class CoreSchema
 {
@@ -22,11 +23,12 @@ public static class CoreSchema
         CREATE TABLE IF NOT EXISTS core.user_account (
             id                   uuid        NOT NULL,
             username             text        NOT NULL,
-            given_name           text        NOT NULL,
-            first_surname        text        NOT NULL,
+            given_name           text,
+            first_surname        text,
             second_surname       text,
             password_hash        text        NOT NULL,
             is_active            boolean     NOT NULL DEFAULT true,
+            is_system            boolean     NOT NULL DEFAULT false,
             must_change_password boolean     NOT NULL DEFAULT false,
             failed_attempts      integer     NOT NULL DEFAULT 0,
             locked_until         timestamptz,
@@ -44,6 +46,23 @@ public static class CoreSchema
         );
         CREATE INDEX IF NOT EXISTS ix_user_account__created_by ON core.user_account (created_by);
         CREATE INDEX IF NOT EXISTS ix_user_account__updated_by ON core.user_account (updated_by);
+
+        -- An installation older than the system account: the mark is added, and the two names stop
+        -- being mandatory for everyone to stay mandatory for people.
+        ALTER TABLE core.user_account ADD COLUMN IF NOT EXISTS is_system boolean NOT NULL DEFAULT false;
+        ALTER TABLE core.user_account ALTER COLUMN given_name DROP NOT NULL;
+        ALTER TABLE core.user_account ALTER COLUMN first_surname DROP NOT NULL;
+        DO $$
+        BEGIN
+            IF NOT EXISTS (
+                SELECT 1 FROM pg_constraint
+                WHERE conname = 'ck_user_account__person_name' AND conrelid = 'core.user_account'::regclass) THEN
+                ALTER TABLE core.user_account ADD CONSTRAINT ck_user_account__person_name
+                    CHECK (is_system OR (given_name IS NOT NULL AND first_surname IS NOT NULL));
+            END IF;
+        END $$;
+        -- One system account, whoever writes to the table.
+        CREATE UNIQUE INDEX IF NOT EXISTS uq_user_account__is_system ON core.user_account (is_system) WHERE is_system;
 
         CREATE TABLE IF NOT EXISTS core.company (
             id         uuid        NOT NULL,

@@ -389,7 +389,7 @@ public class ApiLimitsTests
         values[field] = $"a{bad}b";
         var json = "{" + string.Join(",", values.Select(v => $"\"{v.Key}\":\"{v.Value}\"")) + "}";
 
-        AssertInvalidFormat(await SendRawAsync(app.Browser(), HttpMethod.Post, "/api/setup", json), field);
+        AssertInvalidFormat(await SendRawAsync(await app.SystemAsync(), HttpMethod.Post, "/api/setup", json), field);
         Assert.Equal(0L, await database.ScalarAsync<long>("SELECT count(*) FROM core.company"));
     }
 

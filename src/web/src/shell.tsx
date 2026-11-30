@@ -3,7 +3,7 @@ import { ChevronDown, KeyRound, LogOut, PanelLeft, Search } from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import type { SignedIn } from './api'
 import osmeLogoDark from './brand/osme-logo-dark.svg'
-import { t } from './messages'
+import { nameOf, t } from './messages'
 import type { NavGroup } from './navigation'
 import { PASSWORD_PATH } from './paths'
 import { Initials } from './ui'
@@ -74,14 +74,14 @@ function AccountMenu({ account, onSignOut }: { account: SignedIn; onSignOut: () 
   return (
     <div className="account" ref={wrapper}>
       <button ref={button} type="button" className="account-button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <Initials name={account.account.name} />
-        <span className="account-name">{account.account.name}</span>
+        <Initials name={nameOf(account.account)} />
+        <span className="account-name">{nameOf(account.account)}</span>
         <ChevronDown aria-hidden="true" size={15} />
       </button>
       {open && (
         <div className="account-menu" role="menu" aria-label={t('accountMenu')}>
           <p className="account-who">
-            <strong>{account.account.name}</strong>
+            <strong>{nameOf(account.account)}</strong>
             <span>{account.account.username}</span>
           </p>
           <a role="menuitem" href={PASSWORD_PATH} onClick={() => setOpen(false)}>
@@ -162,7 +162,7 @@ export function Frame({ account, groups, section, detail, onSignOut, children }:
           </label>
           <input id="option-search" type="search" placeholder={t('searchOptions')} value={query} onChange={(event) => setQuery(event.target.value)} />
         </div>
-        <p className="company">{account.company.name}</p>
+        <p className="company">{account.company?.name}</p>
         <AccountMenu account={account} onSignOut={onSignOut} />
       </header>
 

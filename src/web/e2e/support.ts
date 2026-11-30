@@ -3,6 +3,7 @@ import { test as base, expect, type Locator, type Page } from '@playwright/test'
 
 // The installation the browser tests build on the empty database. Values of the tests only.
 export const company = 'Acme'
+export const system = { username: 'system', password: 'Sistema-2026!' }
 export const administrator = { givenName: 'Ana', firstSurname: 'Admin', username: 'admin', password: 'Administra-2026!' }
 
 /** Signs in from the entrance screen and waits for whatever comes after it. */

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 import { expect } from '@playwright/test'
-import { administrator, company, confirmReview, raiseTicket, signIn, test } from './support.ts'
+import { takeTemporarySystemPassword } from './server-output.ts'
+import { administrator, company, confirmReview, raiseTicket, signIn, system, test } from './support.ts'
 
 // Runs first (files go in alphabetical order, one at a time): it is the one that does the initial
 // setup on the empty database, and what follows signs in with the administrator it leaves.
@@ -10,15 +11,23 @@ test('from an empty installation to a requester who only sees their own tickets'
   const administratorTicket = 'El proyector de la sala no enciende'
   const requesterTicket = 'No imprime la impresora del segundo piso'
 
-  // Initial setup, in four steps, from the server's own machine: no installation code is asked.
-  await page.goto('/')
+  // An empty installation shows the entrance. The system account gets in with the temporary
+  // password the server wrote to its console, and the only thing it can do is change it.
+  const temporary = takeTemporarySystemPassword()
+  await signIn(page, system.username, temporary)
+  await expect(page.getByText('Tu contraseña es temporal. Cámbiala para continuar.')).toBeVisible()
+  await page.getByLabel('Contraseña actual').fill(temporary)
+  await page.getByLabel('Contraseña nueva', { exact: true }).fill(system.password)
+  await page.getByLabel('Repetir contraseña nueva').fill(system.password)
+  await page.getByRole('button', { name: 'Cambiar contraseña' }).click()
+
+  // Then the initial setup, in four steps.
   await expect(page.getByRole('heading', { name: '¿Cómo se llama tu empresa?' })).toBeVisible()
   await page.getByLabel('Nombre de la empresa').fill(company)
   await page.getByRole('button', { name: 'Siguiente' }).click()
   await page.getByLabel('Nombre', { exact: true }).fill(administrator.givenName)
   await page.getByLabel('Apellido paterno').fill(administrator.firstSurname)
   await page.getByRole('button', { name: 'Siguiente' }).click()
-  await expect(page.getByLabel('Código de instalación')).toHaveCount(0)
   await page.getByLabel('Usuario', { exact: true }).fill(administrator.username)
   await page.getByLabel('Contraseña', { exact: true }).fill(administrator.password)
   await page.getByLabel('Repetir contraseña').fill(administrator.password)
@@ -30,6 +39,17 @@ test('from an empty installation to a requester who only sees their own tickets'
   await expect(page.getByRole('main')).not.toContainText(administrator.password)
   const sections = page.getByRole('navigation', { name: 'Secciones' })
   await confirmReview(page, 'Crear empresa y entrar', sections.getByRole('link', { name: 'Usuarios' }))
+
+  // The system account stays inside, named as such; it leaves, and the person signs in with what was typed.
+  await page.getByRole('button', { name: 'Cuenta de sistema' }).click()
+  await page.getByRole('menuitem', { name: 'Salir' }).click()
+  await signIn(page, administrator.username, administrator.password)
+
+  // The system account is in the list of users, and nothing can be done to it.
+  await sections.getByRole('link', { name: 'Usuarios' }).click()
+  const systemRow = page.getByRole('row').filter({ has: page.getByRole('link', { name: system.username, exact: true }) })
+  await expect(systemRow.getByText('Cuenta de sistema')).toHaveCount(2)
+  await expect(systemRow.getByRole('button')).toHaveCount(0)
 
   // The ticket the requester must not see later.
   await raiseTicket(page, administratorTicket, 'Se queda con la luz en naranja.')

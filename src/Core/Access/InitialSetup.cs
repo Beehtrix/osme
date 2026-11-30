@@ -16,7 +16,8 @@ public sealed record SetupResult(SetupStatus Status, Guid UserAccountId, IReadOn
 
 /// <summary>
 /// The first thing an empty installation asks for: its company and the account of its
-/// administrator, created together or not at all, once.
+/// administrator, created together or not at all, once. The system account does it, and is
+/// their author (change 0-2-2, decisions 5 and 17).
 /// </summary>
 public sealed class InitialSetup(NpgsqlDataSource dataSource, TimeProvider clock)
 {
@@ -47,7 +48,7 @@ public sealed class InitialSetup(NpgsqlDataSource dataSource, TimeProvider clock
     }
 
     public async Task<SetupResult> RunAsync(
-        string companyName, PersonName name, string username, string password, CancellationToken cancel = default)
+        string companyName, PersonName name, string username, string password, Guid by, CancellationToken cancel = default)
     {
         // Checked before the data: an installation that is already set up says so and nothing else.
         if (await IsDoneAsync(cancel)) return new SetupResult(SetupStatus.AlreadyDone, Guid.Empty, []);
@@ -80,11 +81,11 @@ public sealed class InitialSetup(NpgsqlDataSource dataSource, TimeProvider clock
             if ((bool)(await check.ExecuteScalarAsync(cancel))!)
                 return new SetupResult(SetupStatus.AlreadyDone, Guid.Empty, []);
 
-        // The account and the company name this same administrator as their author.
+        // The account, the company and the role assignment name the system account as their author.
         await using (var account = new NpgsqlCommand("""
             INSERT INTO core.user_account
                 (id, username, given_name, first_surname, second_surname, password_hash, created_at, created_by, updated_at, updated_by)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $1, $7, $1)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $7, $8)
             """, connection, transaction))
         {
             account.Parameters.AddWithValue(accountId);
@@ -94,6 +95,7 @@ public sealed class InitialSetup(NpgsqlDataSource dataSource, TimeProvider clock
             account.Parameters.AddWithValue((object?)name.SecondSurname ?? DBNull.Value);
             account.Parameters.AddWithValue(hash);
             account.Parameters.AddWithValue(now);
+            account.Parameters.AddWithValue(by);
             await account.ExecuteNonQueryAsync(cancel);
         }
 
@@ -105,19 +107,20 @@ public sealed class InitialSetup(NpgsqlDataSource dataSource, TimeProvider clock
             company.Parameters.AddWithValue(Guid.CreateVersion7(now));
             company.Parameters.AddWithValue(companyName);
             company.Parameters.AddWithValue(now);
-            company.Parameters.AddWithValue(accountId);
+            company.Parameters.AddWithValue(by);
             await company.ExecuteNonQueryAsync(cancel);
         }
 
         await using (var role = new NpgsqlCommand("""
             INSERT INTO core.role_user_account (id, role_id, user_account_id, created_at, created_by)
-            SELECT $1, id, $2, $3, $2 FROM core.role WHERE origin = $4
+            SELECT $1, id, $2, $3, $5 FROM core.role WHERE origin = $4
             """, connection, transaction))
         {
             role.Parameters.AddWithValue(Guid.CreateVersion7(now));
             role.Parameters.AddWithValue(accountId);
             role.Parameters.AddWithValue(now);
             role.Parameters.AddWithValue(CoreSchema.AdministratorRole);
+            role.Parameters.AddWithValue(by);
             if (await role.ExecuteNonQueryAsync(cancel) != 1)
                 throw new InvalidOperationException("The administrator role is missing: CoreSchema.EnsureAsync must run first.");
         }

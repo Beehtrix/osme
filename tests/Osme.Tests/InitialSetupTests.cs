@@ -7,11 +7,24 @@ public class InitialSetupTests
 {
     private const string Password = AccessDatabase.Password;
 
-    private static InitialSetup SetupOf(AccessDatabase access) => new(access.Database.DataSource, access.Clock);
+    /// <summary>The initial setup as the system account does it; the account is created with the first one.</summary>
+    private sealed class SetupBySystem(AccessDatabase access)
+    {
+        private readonly InitialSetup _setup = new(access.Database.DataSource, access.Clock);
+        private readonly Lazy<Task<Guid>> _system = new(access.SystemAsync);
 
+        public Task<bool> IsDoneAsync() => _setup.IsDoneAsync();
+
+        public async Task<SetupResult> RunAsync(string companyName, PersonName name, string username, string password) =>
+            await _setup.RunAsync(companyName, name, username, password, await _system.Value);
+    }
+
+    private static SetupBySystem SetupOf(AccessDatabase access) => new(access);
+
+    // Companies, accounts of people and their role assignments: the system account is not counted.
     private static Task<string?> RowsAsync(AccessDatabase access) => access.Database.ScalarAsync<string>("""
-        SELECT (SELECT count(*) FROM core.company) || ' ' || (SELECT count(*) FROM core.user_account)
-            || ' ' || (SELECT count(*) FROM core.role_user_account)
+        SELECT (SELECT count(*) FROM core.company) || ' ' || (SELECT count(*) FROM core.user_account WHERE NOT is_system)
+            || ' ' || (SELECT count(*) FROM core.role_user_account ru JOIN core.user_account u ON u.id = ru.user_account_id WHERE NOT u.is_system)
         """);
 
     [Fact]
@@ -29,9 +42,9 @@ public class InitialSetupTests
         Assert.Equal("Acme S.A.", await access.Database.ScalarAsync<string>("SELECT name FROM core.company"));
         Assert.Equal("mlopez|María|López|Ruiz|true|false", await access.Database.ScalarAsync<string>("""
             SELECT concat_ws('|', username, given_name, first_surname, second_surname, is_active::text, must_change_password::text)
-            FROM core.user_account
+            FROM core.user_account WHERE NOT is_system
             """));
-        Assert.Equal(result.UserAccountId, await access.Database.ScalarAsync<Guid>("SELECT id FROM core.user_account"));
+        Assert.Equal(result.UserAccountId, await access.Database.ScalarAsync<Guid>("SELECT id FROM core.user_account WHERE NOT is_system"));
     }
 
     [Fact]
@@ -43,23 +56,25 @@ public class InitialSetupTests
 
         Assert.Equal(CoreSchema.AdministratorRole, await access.Database.ScalarAsync<string>("""
             SELECT r.origin FROM core.role_user_account ru JOIN core.role r ON r.id = ru.role_id
-            WHERE ru.user_account_id = (SELECT id FROM core.user_account)
+            WHERE ru.user_account_id = (SELECT id FROM core.user_account WHERE NOT is_system)
             """));
         Assert.Equal(result.UserAccountId, (await access.SignIn.SignInAsync("mlopez", Password))?.UserAccountId);
-        Assert.StartsWith("$argon2id$", await access.Database.ScalarAsync<string>("SELECT password_hash FROM core.user_account"));
+        Assert.StartsWith("$argon2id$", await access.Database.ScalarAsync<string>("SELECT password_hash FROM core.user_account WHERE NOT is_system"));
     }
 
     [Fact]
-    public async Task The_company_and_the_account_name_that_administrator_as_their_author()
+    public async Task The_company_the_account_and_its_role_name_the_system_account_as_their_author()
     {
         await using var access = await AccessDatabase.CreateAsync();
 
         var result = await SetupOf(access).RunAsync("Acme", María, "mlopez", Password);
 
-        var id = result.UserAccountId.ToString();
+        var id = (await access.SystemAsync()).ToString();
+        Assert.NotEqual(result.UserAccountId.ToString(), id);
         Assert.Equal($"{id} {id} {id} {id} {id}", await access.Database.ScalarAsync<string>("""
             SELECT c.created_by || ' ' || c.updated_by || ' ' || u.created_by || ' ' || u.updated_by || ' ' || ru.created_by
-            FROM core.company c, core.user_account u, core.role_user_account ru
+            FROM core.company c, core.user_account u JOIN core.role_user_account ru ON ru.user_account_id = u.id
+            WHERE NOT u.is_system
             """));
     }
 
@@ -75,7 +90,7 @@ public class InitialSetupTests
         Assert.Equal(SetupStatus.AlreadyDone, second.Status);
         Assert.Equal("1 1 1", await RowsAsync(access));
         Assert.Equal("Acme|mlopez", await access.Database.ScalarAsync<string>(
-            "SELECT c.name || '|' || u.username FROM core.company c, core.user_account u"));
+            "SELECT c.name || '|' || u.username FROM core.company c, core.user_account u WHERE NOT u.is_system"));
     }
 
     [Fact]
@@ -125,6 +140,8 @@ public class InitialSetupTests
         { "Acme", "María", " m ", "username", "too_short" },
         { "Acme", "María", "maría", "username", "invalid_format" },
         { "Acme", "María", "m@lopez", "username", "invalid_format" },
+        { "Acme", "María", "system", "username", "reserved" },
+        { "Acme", "María", " System ", "username", "reserved" },
     };
 
     [Theory]
@@ -168,7 +185,7 @@ public class InitialSetupTests
         var result = await SetupOf(access).RunAsync("Acme", new PersonName("María", "López", second), "mlopez", Password);
 
         Assert.Equal(SetupStatus.Done, result.Status);
-        Assert.True(await access.Database.ScalarAsync<bool>("SELECT second_surname IS NULL FROM core.user_account"));
+        Assert.True(await access.Database.ScalarAsync<bool>("SELECT second_surname IS NULL FROM core.user_account WHERE NOT is_system"));
     }
 
     [Fact]
