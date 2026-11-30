@@ -374,7 +374,7 @@ test('the setup is asked in four steps, one at a time, and says which one is bei
   expect(screen.queryByLabelText('Nombre de la empresa')).not.toBeInTheDocument()
   expect(screen.getByLabelText('Apellido materno (opcional)')).toBeInTheDocument()
   expect(stepNames()[0]).toHaveClass('done')
-  expect(stepNames()[0]).toHaveTextContent('EmpresaAcme')
+  expect(stepNames()[0].textContent).toBe('HechoEmpresaAcme')
   expect(stepNames()[1]).toHaveAttribute('aria-current', 'step')
 
   await userEvent.type(screen.getByLabelText('Nombre'), 'Ana')
@@ -384,7 +384,7 @@ test('the setup is asked in four steps, one at a time, and says which one is bei
   expect(screen.getByRole('heading', { name: 'Elige cómo vas a entrar' })).toBeInTheDocument()
   expect(screen.getByText('Tu usuario y tu contraseña de administrador.')).toBeInTheDocument()
   expect(screen.getByText('Paso 3 de 4')).toBeInTheDocument()
-  expect(stepNames()[1]).toHaveTextContent('Tu cuentaAna Admin')
+  expect(stepNames()[1].textContent).toBe('HechoTu cuentaAna Admin')
   expect(posts(fetchMock)).toHaveLength(0)
 })
 
@@ -417,6 +417,15 @@ test('changing of step, forward or back, leaves the cursor in the first field of
   await userEvent.type(screen.getByLabelText('Nombre'), 'Ana')
   await userEvent.type(screen.getByLabelText('Apellido paterno'), 'Admin')
   await next()
+  await waitFor(() => expect(screen.getByLabelText('Usuario')).toHaveFocus())
+
+  // The review asks for nothing: coming back from it is arriving at a step like any other.
+  await userEvent.type(screen.getByLabelText('Usuario'), 'admin')
+  await userEvent.type(screen.getByLabelText('Contraseña'), 'Abcdef1!')
+  await userEvent.type(screen.getByLabelText('Repetir contraseña'), 'Abcdef1!')
+  await next()
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'Revisa antes de crear' })).toHaveFocus())
+  await userEvent.click(screen.getByRole('button', { name: 'Anterior' }))
   await waitFor(() => expect(screen.getByLabelText('Usuario')).toHaveFocus())
 
   await userEvent.click(screen.getByRole('button', { name: 'Anterior' }))
@@ -545,11 +554,16 @@ test('the review shows the company, the person and the username, and never the p
   const review = screen.getByRole('main')
   const said = (term: string) => within(review).getByText(term).nextElementSibling
   expect(said('Nombre de la empresa')).toHaveTextContent('Acme')
-  expect(said('Nombre')).toHaveTextContent('Ana Admin')
+  expect(said('Nombre completo')).toHaveTextContent('Ana Admin')
   expect(said('Usuario')).toHaveTextContent('admin')
-  expect(review).not.toHaveTextContent('Abcdef1!')
+  // Nowhere on the screen: neither in the review nor in the list of steps.
+  expect(document.body).not.toHaveTextContent('Abcdef1!')
+  expect(document.body.innerHTML).not.toContain('Abcdef1!')
+  expect(document.querySelector('input[type="password"]')).toBeNull()
   expect(within(review).queryByText('Contraseña')).not.toBeInTheDocument()
-  expect(stepNames()[2]).toHaveTextContent('Accesoadmin')
+  // A step already filled says so to who cannot see the tick.
+  expect(stepNames()[2].textContent).toBe('HechoAccesoadmin')
+  expect(stepNames()[3]).not.toHaveTextContent('Hecho')
   expect(screen.queryByRole('button', { name: 'Siguiente' })).not.toBeInTheDocument()
   expect(posts(fetchMock)).toHaveLength(0)
 })
@@ -619,6 +633,31 @@ test('a rejected setup goes back to the step of the first rejected field, marks 
   expect(password).toHaveValue('abcdefg1')
   const broken = within(document.getElementById('f-password-rules')!).getAllByRole('listitem').filter((rule) => rule.className === 'broken')
   expect(broken.map((rule) => rule.textContent)).toEqual(['Falta: Una mayúscula', 'Falta: Un símbolo'])
+})
+
+test('the cursor goes to the rejected field of the step, not to its first one', async () => {
+  serve({ ...SETUP(), 'POST /api/setup': rejected('validation', [{ field: 'password', code: 'missing_symbol' }]) })
+  render(<App />)
+
+  await fillSetup('Abcdefg1')
+  await create()
+
+  const password = await screen.findByLabelText('Contraseña')
+  expect(screen.getByText('Paso 3 de 4')).toBeInTheDocument()
+  await waitFor(() => expect(password).toHaveFocus())
+  expect(screen.getByLabelText('Usuario')).toBeValid()
+})
+
+test('while the setup travels there is no going back to a step', async () => {
+  serve({ ...SETUP(), 'POST /api/setup': () => new Promise(() => {}) })
+  render(<App />)
+
+  await fillSetup()
+  expect(screen.getByRole('button', { name: 'Anterior' })).toBeEnabled()
+  await create()
+
+  expect(await screen.findByRole('button', { name: 'Creando…' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Anterior' })).toBeDisabled()
 })
 
 test('a rejection of the company name goes back to the first step', async () => {

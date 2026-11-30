@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 import { expect } from '@playwright/test'
 import { takeTemporarySystemPassword } from './server-output.ts'
-import { administrator, company, confirmReview, raiseTicket, signIn, system, test } from './support.ts'
+import { administrator, company, confirmReview, raiseTicket, signIn, signOut, system, test } from './support.ts'
 
 // Runs first (files go in alphabetical order, one at a time): it is the one that does the initial
 // setup on the empty database, and what follows signs in with the administrator it leaves.
@@ -36,13 +36,14 @@ test('from an empty installation to a requester who only sees their own tickets'
   await expect(page.getByRole('heading', { name: 'Revisa antes de crear' })).toBeVisible()
   await expect(page.getByRole('main')).toContainText(company)
   await expect(page.getByRole('main')).toContainText(administrator.username)
-  await expect(page.getByRole('main')).not.toContainText(administrator.password)
+  await expect(page.locator('body')).not.toContainText(administrator.password)
+  await expect(page.locator('input[type="password"]')).toHaveCount(0)
+  expect(await page.content()).not.toContain(administrator.password)
   const sections = page.getByRole('navigation', { name: 'Secciones' })
   await confirmReview(page, 'Crear empresa y entrar', sections.getByRole('link', { name: 'Usuarios' }))
 
   // The system account stays inside, named as such; it leaves, and the person signs in with what was typed.
-  await page.getByRole('button', { name: 'Cuenta de sistema' }).click()
-  await page.getByRole('menuitem', { name: 'Salir' }).click()
+  await signOut(page, 'Cuenta de sistema')
   await signIn(page, administrator.username, administrator.password)
 
   // The system account is in the list of users, and nothing can be done to it.
@@ -90,8 +91,7 @@ test('from an empty installation to a requester who only sees their own tickets'
   await confirmReview(page, 'Crear cuenta', page.getByRole('heading', { name: 'Cuenta creada' }))
 
   // Leaving is in the menu of the account, behind its name in the top bar.
-  await page.getByRole('button', { name: `${administrator.givenName} ${administrator.firstSurname}` }).click()
-  await page.getByRole('menuitem', { name: 'Salir' }).click()
+  await signOut(page, `${administrator.givenName} ${administrator.firstSurname}`)
 
   // With the temporary password the only thing to do is change it.
   await signIn(page, requester.username, requester.temporary)
@@ -107,8 +107,7 @@ test('from an empty installation to a requester who only sees their own tickets'
   await raiseTicket(page, requesterTicket, 'Desde ayer no sale nada por la bandeja 2.')
   await expect(page.getByRole('row')).toHaveCount(2)
   await expect(page.getByText(administratorTicket)).toHaveCount(0)
-  await page.getByRole('button', { name: 'Sofía Solís' }).click()
-  await page.getByRole('menuitem', { name: 'Salir' }).click()
+  await signOut(page, 'Sofía Solís')
 
   // The role made to measure sees the tickets of everyone and is not offered to raise one.
   await signIn(page, viewer.username, viewer.temporary)

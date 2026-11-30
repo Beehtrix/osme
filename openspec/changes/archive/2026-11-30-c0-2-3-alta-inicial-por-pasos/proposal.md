@@ -38,7 +38,7 @@ Este change agrega requisitos a `primer-arranque`, que nace en `c0-2-1-entrar-al
 
 ## Preguntas abiertas
 
-Las decisiones de comportamiento, estilo y textos están tomadas (decisión 0030). Quedan seis propuestas del agente sin autorizar, listadas en `design.md`, sección "Open Questions", y en la decisión 0030. Están construidas tal como se proponen; cada una se autoriza, se cambia o se retira antes de cerrar.
+Ninguna. Las propuestas del agente y los hallazgos de las revisiones quedaron decididos el 2026-11-30 (`design.md`, decisiones 9 y 10).
 
 ## Capabilities
 

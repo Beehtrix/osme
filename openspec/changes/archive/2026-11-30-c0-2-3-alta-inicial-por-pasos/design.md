@@ -99,12 +99,37 @@ Las decidió David De Leon (DataDave-Dev), 2026-11-30, respondiendo preguntas co
 7. **Cambiada.** Al cambiar de paso, hacia adelante o hacia atrás, el cursor pasa al primer campo del paso que llega. En la revisión no hay campo y el cursor se queda donde estaba. Un rechazo sigue llevando el cursor al dato rechazado. El alta de cuenta no se toca en este change. **Descartado:** dejarlo en el botón, y llevarlo al título del paso. Cierra la tarea 5.5.
 8. **Cambiada.** En pantalla angosta se retira el borde turquesa de 4 px bajo la franja del logo, igual que la decisión 0031 retiró la franja en pantalla ancha. **Descartado:** conservarlo.
 
+### 10. Decisiones de cierre
+
+Las tomó David De Leon (DataDave-Dev) el 2026-11-30, respondiendo preguntas con opciones, con el `0-2-1` y el `0-2-2` ya archivados. Eligió lo recomendado en todas.
+
+- **El código de instalación sale de la spec de este change.** El `0-2-2` lo retiró del sistema: se quitan los escenarios "Código de instalación cuando el servidor lo exige", "Sin código de instalación cuando el servidor no lo exige" y "Código de instalación equivocado", y sus menciones en los requisitos. Quedan 10 escenarios. La decisión 4 y el punto 4 de la decisión 9 ya no tienen código al que aplicarse. **Descartado:** archivar el delta como estaba.
+- **Rama.** El cierre va en `feat/c0-2-3-alta-inicial-por-pasos`, adelantada hasta `main` (que ya trae el `0-2-1` y el `0-2-2`). **Descartado:** una rama nueva `chore/cerrar-c0-2-3`.
+- **Comprobación manual (tareas 5.2 a 5.4): la corre el agente y la acepta un desarrollador**, como la decisión 46 del `0-2-2`. **Descartado:** que la recorra el desarrollador; cerrar sin comprobar.
+- **Ya resueltos por la decisión 29 del `0-2-1`**, sin decisión nueva: lint sin advertencias; los parciales se completan (código L1 y L2); la revisión anunciada y a prueba de doble clic (código M3, seguridad L2). El `0-2-2` retiró el campo del código (seguridad L1, código L3).
+- **Código L4, corregido.** Un paso hecho dice "Hecho" al lector de pantalla, con texto oculto a la vista junto a la palomita. **Descartado:** dejarlo como límite conocido.
+- **Código L5, límite conocido.** Lo que rechazó el servidor sigue marcado hasta el siguiente envío, como en los demás formularios. Anotado en el backlog 0.1. **Descartado:** quitar la marca al editar el campo, que toca `useSubmit`.
+- **Código L6, corregido.** Anterior queda desactivado mientras se envía. **Descartado:** dejarlo como límite conocido.
+- **Código L7, corregido.** En la revisión, el nombre completo va rotulado "Nombre completo". **Descartado:** dejar "Nombre".
+- **Código L8, corregido.** Se borra el `border-right: 0` sobrante.
+- **Seguridad L3, corregido.** Las pruebas de que la contraseña no aparece en la revisión miran toda la pantalla, en la de componente y en la de navegador.
+
+### 11. Decisiones sobre la revisión de lo corregido
+
+El 2026-11-30 dos agentes distintos, sin el contexto de quien construyó, revisaron el código y la seguridad de lo corregido por la decisión 10. Sin críticos ni altos. Cada punto lo decidió David De Leon (DataDave-Dev) ese día, respondiendo preguntas con opciones; eligió lo recomendado en todos.
+
+- **Las pruebas de que la contraseña no aparece en la revisión solo miraban texto visible** (seguridad, medio; código, bajo). **Corregido:** afirman además que el HTML de la página no la contiene y que no hay ningún campo de contraseña, en la de componente y en la de navegador.
+- **Dos afirmaciones de la lista de pasos comparaban por subcadena** (código, bajo). **Corregido:** comparan el texto exacto.
+- **Una petición que nunca responde deja el alta sin salida**: Anterior y "Crear empresa y entrar" quedan desactivados y solo recargar saca de ahí (seguridad, bajo). Las peticiones de la interfaz no tienen tiempo límite. **Al backlog 0.1**, sin change asignado. **Descartado:** un tiempo límite ahora, que toca todos los formularios y pide decidir el valor; aceptar el riesgo sin anotarlo.
+- **En pantalla angosta nadie oye qué pasos están hechos**: la lista se oculta y la barra está oculta al lector de pantalla (código, bajo; ya era así). **Al `0-4-1`**, anotado en el backlog 0.1. **Descartado:** corregir ahora; aceptarlo.
+- **La clave de "Hecho" estaba en la familia del alta de cuenta** (código, bajo). **Corregido:** `setupStep.done`. El alta de cuenta sigue marcando sus pasos hechos solo con estilo: anotado en el backlog 0.1. **Descartado:** decir "Hecho" también en Usuarios dentro de este change; dejar la clave.
+- **Vaciar la base de `OSME_DB`** para la prueba de navegador y el recorrido: autorizado por David De Leon el 2026-11-30.
+
 ## Risks / Trade-offs
 
 - **Dos altas por pasos, dos implementaciones.** `NewUserSteps` y `SetupScreen` comparten mecánica y textos pero no código, y se ven distintas (una con la guía, otra con la excepción). → Si aparece una tercera, se extrae lo común.
-- **Un doble clic en Siguiente desde el paso Acceso puede caer sobre "Crear empresa y entrar"**, que ocupa el mismo lugar. Es el mismo hallazgo bajo, sin decidir, del alta de cuenta. → Se resuelve con lo que decida el cierre del 0-2-1.
-- **El 0-2-2 quita el código de instalación.** → El campo está aislado en un bloque propio del paso Acceso; se retira sin tocar lo demás.
-- **Un código de instalación equivocado se avisa en la revisión**, a un paso del campo. → Propuesta 4 de abajo, por autorizar.
+- **Un doble clic en Siguiente desde el paso Acceso podía caer sobre "Crear empresa y entrar"**, que ocupa el mismo lugar. → Resuelto por la decisión 29 del `0-2-1`: el botón que crea no responde durante medio segundo al llegar a la revisión.
+- **El 0-2-2 quitó el código de instalación** del paso Acceso (2026-11-30).
 
 ## Migration Plan
 
@@ -112,4 +137,4 @@ Solo interfaz: se despliega con la compilación de siempre. Volver atrás es rev
 
 ## Open Questions
 
-Ninguna. Las ocho propuestas del agente quedaron decididas el 2026-11-30 (decisión 9 de este documento).
+Ninguna. Las ocho propuestas del agente quedaron decididas el 2026-11-30 (decisión 9 de este documento), y los hallazgos de las revisiones, en la decisión 10.

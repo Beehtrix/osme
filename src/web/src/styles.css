@@ -1731,7 +1731,6 @@ fieldset {
     justify-content: flex-start;
     gap: 12px 20px;
     padding: 20px;
-    border-right: 0;
   }
 
   .door-brand .logo {

@@ -17,6 +17,16 @@ export async function signIn(page: Page, username: string, password: string) {
 }
 
 /**
+ * Leaves from the menu of the account and waits for the entrance. Going anywhere before the
+ * server has answered could cut the request short and leave the session open.
+ */
+export async function signOut(page: Page, account: string) {
+  await page.getByRole('button', { name: account }).click()
+  await page.getByRole('menuitem', { name: 'Salir' }).click()
+  await expect(page.getByRole('heading', { name: 'Entrar' })).toBeVisible()
+}
+
+/**
  * Confirms a review. A review does not answer for half a second after it arrives, so that a
  * double click on the step before cannot confirm it: the click is repeated until it takes.
  */
