@@ -106,8 +106,24 @@ Lo que pide `documents/proceso/calidad.md` (decisión 0028).
   | 13 | código | bajo | iniciales parten un carácter fuera del plano básico | corregido |
   | 14 | código | bajo | faltaban tres pruebas de servidor | agregadas; pasaron sin tocar el código |
 
-  Lo que las revisiones dijeron no haber podido comprobar: el icono de la pestaña en Chrome, Firefox y Safari reales; que la integración continua instale con el archivo de versiones congelado; avisos publicados de `lucide-react` 1.82.0; lectura línea por línea de `users.tsx`, `roles.tsx`, `settings.tsx`, `access.tsx`, `forms.tsx` y `styles.css`. **Las correcciones posteriores a las revisiones no pasaron por una segunda revisión independiente.**
-- [ ] 8.7 Firma del cierre por un desarrollador, con nombre y fecha.
+  Lo que las revisiones dijeron no haber podido comprobar: el icono de la pestaña en Chrome, Firefox y Safari reales; que la integración continua instale con el archivo de versiones congelado; avisos publicados de `lucide-react` 1.82.0; lectura línea por línea de `users.tsx`, `roles.tsx`, `settings.tsx`, `access.tsx`, `forms.tsx` y `styles.css`. Las correcciones posteriores a las revisiones pasaron por una segunda revisión independiente (abajo).
+
+  **Segunda revisión, 2026-11-30**, pedida por David De Leon antes de firmar: otro agente sin contexto, solo lectura, sobre lo corregido tras las primeras. Corrió `pnpm --dir src/web test` (156 de 156). **Ningún hallazgo crítico ni alto.** Un medio y ocho bajos, **todos pendientes de que un desarrollador los decida, uno por uno**; hasta entonces la tarea 8.7 no se firma.
+
+  | # | Nivel | Dónde | Hallazgo | Decisión |
+  |---|---|---|---|---|
+  | S1 | medio | `shell.tsx:149-152` | Con la barra oculta y algo escrito en el buscador, el botón dice "Ocultar el menú" pero el clic invierte lo recordado (de oculta a mostrada) sin efecto a la vista; al borrar la búsqueda la barra queda mostrada, lo contrario de lo pulsado. Sale de la corrección 8 de la primera ronda. Salidas vistas: que el clic vacíe la búsqueda y deje la barra oculta; desactivar el botón mientras se busca; volver a que etiqueta y `aria-expanded` sigan lo recordado | pendiente |
+  | S2 | bajo | `DocumentModelBuilder.cs:96` | `Identifier()` sigue con `$` y acepta un salto de línea final; valida paquete, documento, campo, opciones y el nombre del manifiesto, y es la guarda de los nombres en el SQL de tablas. No es inyección. Ya está en el backlog 0.1 por la decisión 13 | pendiente |
+  | S3 | bajo | `ui.tsx:19-22,42` | Lo ya traído solo se consulta al montar: si el nombre del icono cambia en la misma instancia, se ve la hoja genérica un instante. Hoy las pantallas se montan de nuevo al cambiar de sección | pendiente |
+  | S4 | bajo | `fields.test.tsx:122-130` | La prueba de `constructor`, `toString` y `valueOf` no fija por sí sola el `Object.hasOwn` (la otra guarda basta para que pase); no cubre `__proto__` ni la cadena vacía. Inferido | pendiente |
+  | S5 | bajo | `App.tsx:143` | `nested` vale para cualquier sección: en `#/access-settings/loquesea` la miga "Ajustes de acceso" es un enlace a sí misma, sin página actual | pendiente |
+  | S6 | bajo | `shell.tsx:199` | Dentro de un registro la barra lateral sigue marcando la opción con `aria-current="page"` mientras la miga ya no; existía antes | pendiente |
+  | S7 | bajo | `shell.tsx:90-104` | Las dos opciones del menú quedaron con la sangría anterior dentro del `div` nuevo; solo formato | pendiente |
+  | S8 | bajo | `ui.tsx:115` | Las iniciales toman el primer punto de código, no el primer grafema: una bandera o una letra con acento combinante salen partidas | pendiente |
+  | S9 | bajo | `favicon.svg` | Sin comprobar en un navegador: si la política de contenido bloquea el estilo de dentro del SVG, en tema oscuro el icono queda petróleo sobre oscuro. Falta verlo en Chrome y Firefox en oscuro | pendiente |
+
+  No pudo comprobar: las pruebas de C# (leídas, no corridas por ese agente; el constructor las corrió: 510 de 510), el icono de la pestaña en un navegador real y el aspecto de las tarjetas y del menú (solo leyó los estilos).
+- [ ] 8.7 Firma del cierre por un desarrollador, con nombre y fecha. **2026-11-30:** David De Leon pidió una segunda revisión antes de firmar; llegó sin críticos ni altos y con nueve hallazgos por decidir (tarea 8.6, S1 a S9). **Para retomar:** decidir S1 a S9, aplicar lo que se decida corregir con prueba primero, volver a correr `dotnet test`, `pnpm test`, `pnpm lint` y `pnpm e2e`, y entonces preguntar la firma. Después: archivar el change y seguir con el `0-2-6`.
 
 ## Workflow follow-up
 
