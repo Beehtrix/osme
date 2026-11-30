@@ -1,10 +1,10 @@
 # OSME — guía de interfaz
 
-Fecha: 2026-11-29 · Estado: **decidido** lo marcado **[D]**; lo marcado **[P]** es propuesta del agente sin autorizar · Relacionado: [arquitectura](arquitectura.md), [decisión 0024](../decisiones/0024-lenguaje-visual.md), [decisión 0025](../decisiones/0025-esquinas-redondeadas.md), [decisión 0026](../decisiones/0026-aprovechar-el-ancho.md), [decisión 0027](../decisiones/0027-entrada-con-logo-de-modulo.md), [decisión 0030](../decisiones/0030-alta-inicial-por-pasos.md), [decisión 0031](../decisiones/0031-mitad-petroleo-de-las-pantallas-sin-sesion.md), [decisión 0032](../decisiones/0032-sistema-de-componentes.md)
+Fecha: 2026-11-29 · Estado: **decidido** · Relacionado: [arquitectura](arquitectura.md), [decisión 0024](../decisiones/0024-lenguaje-visual.md), [decisión 0025](../decisiones/0025-esquinas-redondeadas.md), [decisión 0026](../decisiones/0026-aprovechar-el-ancho.md), [decisión 0027](../decisiones/0027-entrada-con-logo-de-modulo.md), [decisión 0030](../decisiones/0030-alta-inicial-por-pasos.md), [decisión 0031](../decisiones/0031-mitad-petroleo-de-las-pantallas-sin-sesion.md), [decisión 0032](../decisiones/0032-sistema-de-componentes.md)
 
 Esta guía vale para el núcleo, los módulos oficiales, las localizaciones y las extensiones. Casi ninguna pantalla se escribe a mano: las dibuja la interfaz a partir de la declaración de cada documento, y es la interfaz quien aplica esta guía. Una pantalla propia del núcleo (entrada, usuarios, roles) la sigue igual.
 
-La interfaz se arma con un **sistema de componentes** ([decisión 0032](../decisiones/0032-sistema-de-componentes.md), David De Leon, 2026-11-29), que reemplazó al lenguaje "Institucional" de la decisión 0024 en color, forma y estructura. Los valores exactos de color y los detalles que el agente eligió al construir están marcados **[P]** hasta que un desarrollador los autorice.
+La interfaz se arma con un **sistema de componentes** ([decisión 0032](../decisiones/0032-sistema-de-componentes.md), David De Leon, 2026-11-29), que reemplazó al lenguaje "Institucional" de la decisión 0024 en color, forma y estructura. Los valores exactos de color y los detalles que el agente eligió al construir los autorizó David De Leon el 2026-11-30 (decisión 0032, "Propuestas del agente, autorizadas").
 
 ## 1. Principios **[D]**
 
@@ -19,7 +19,7 @@ La interfaz se arma con un **sistema de componentes** ([decisión 0032](../decis
 
 ## 2. Color
 
-**Marca y neutros.** Los valores de marca son **[D]**; los neutros nuevos, **[P]**.
+**Marca y neutros.** Los valores de marca y los neutros son **[D]**.
 
 | Uso | Valor |
 |---|---|
@@ -38,7 +38,7 @@ La interfaz se arma con un **sistema de componentes** ([decisión 0032](../decis
 | Superficie | `#ffffff` |
 | Texto secundario sobre petróleo | `#d3e6eb` |
 
-**Estado.** Los cuatro significados son **[D]**; los valores, **[P]**.
+**Estado.** Los cuatro significados y sus valores son **[D]**.
 
 | Significado | Para qué | Color | Tinte | Línea |
 |---|---|---|---|---|
@@ -65,7 +65,7 @@ La interfaz se arma con un **sistema de componentes** ([decisión 0032](../decis
 - Solo se redondea lo que flota. La barra superior y la barra lateral van de borde a borde y siguen rectas.
 - Bordes de 1 px; 2 px solo en un campo con error.
 - Controles de formulario y botones de pantalla de al menos 44 px de alto. La barra superior y la barra lateral usan 36 y 40 px.
-- **Movimiento** (pedido por David De Leon el 2026-11-29): nada salta. Lo que llega a la pantalla aparece subiendo un poco (la pantalla, cada parte suya cuando llegan sus datos, los avisos, el paso siguiente de un alta); los menús caen desde donde cuelgan; la barra lateral se desliza hacia la izquierda al ocultarse y la pantalla ocupa su lugar; botones, opciones, renglones y campos cambian de color sin golpe. Todo dura menos de un cuarto de segundo. **Quien pidió menos movimiento a su sistema recibe la versión suave, no una pantalla inmóvil** (David De Leon, 2026-11-29): nada viaja, sube ni se desliza; lo que llega aparece con un fundido, la barra lateral está o no está, y la barra de carga no viaja sino que llena su riel y late. Los cambios de color siguen siendo suaves. Duraciones y curvas, **[P]**.
+- **Movimiento** (pedido por David De Leon el 2026-11-29): nada salta. Lo que llega a la pantalla aparece subiendo un poco (la pantalla, cada parte suya cuando llegan sus datos, los avisos, el paso siguiente de un alta); los menús caen desde donde cuelgan; la barra lateral se desliza hacia la izquierda al ocultarse y la pantalla ocupa su lugar; botones, opciones, renglones y campos cambian de color sin golpe. Todo dura menos de un cuarto de segundo. **Quien pidió menos movimiento a su sistema recibe la versión suave, no una pantalla inmóvil** (David De Leon, 2026-11-29): nada viaja, sube ni se desliza; lo que llega aparece con un fundido, la barra lateral está o no está, y la barra de carga no viaja sino que llena su riel y late. Los cambios de color siguen siendo suaves. Duraciones y curvas, **[D]**.
 - **Iconos: Lucide** (licencia ISC), empaquetado con la interfaz. De un solo trazo, de 14 a 22 px según dónde van, y siempre ocultos para lectores de pantalla: el texto de al lado dice lo mismo.
 - **El hexágono del logo**, dibujado en líneas detrás de la mitad petróleo de las tres pantallas sin sesión ([decisión 0031](../decisiones/0031-mitad-petroleo-de-las-pantallas-sin-sesion.md)), es el único adorno de la interfaz.
 
@@ -86,9 +86,9 @@ La interfaz se arma con un **sistema de componentes** ([decisión 0032](../decis
 ```
 
 - **Barra superior.** Petróleo oscuro, a todo lo ancho. De izquierda a derecha: el botón que oculta y muestra la barra lateral, el logo (el del módulo donde se está, o el de OSME), el nombre del módulo actual, el buscador de opciones, el nombre de la empresa y la cuenta. No hay botón para cambiar de módulo mientras solo exista uno.
-- **Buscador de opciones.** Filtra las opciones de la barra lateral por nombre mientras se escribe, sin distinguir mayúsculas ni acentos. Mientras hay algo escrito, la barra lateral se muestra aunque esté oculta **[P]**.
-- **Cuenta.** Las iniciales y el nombre abren un menú con el nombre completo, el usuario, "Cambiar contraseña" y "Salir". Se cierra con Escape y al hacer clic fuera **[P]**.
-- **Barra lateral.** Clara, de 244 px **[P]**. Las opciones se agrupan por módulo; cada grupo lleva el nombre del módulo como rótulo y se pliega y despliega. Cada opción lleva su icono: el que declara el documento, o el de la pantalla del núcleo. La opción actual va rellena en petróleo con texto blanco; es lo único relleno de la barra. Solo aparecen las opciones que la cuenta puede ver; un grupo sin opciones visibles no aparece.
+- **Buscador de opciones.** Filtra las opciones de la barra lateral por nombre mientras se escribe, sin distinguir mayúsculas ni acentos. Mientras hay algo escrito, la barra lateral se muestra aunque esté oculta.
+- **Cuenta.** Las iniciales y el nombre abren un menú con el nombre completo, el usuario, "Cambiar contraseña" y "Salir". Se cierra con Escape y al hacer clic fuera.
+- **Barra lateral.** Clara, de 244 px. Las opciones se agrupan por módulo; cada grupo lleva el nombre del módulo como rótulo y se pliega y despliega. Cada opción lleva su icono: el que declara el documento, o el de la pantalla del núcleo. La opción actual va rellena en petróleo con texto blanco; es lo único relleno de la barra. Solo aparecen las opciones que la cuenta puede ver; un grupo sin opciones visibles no aparece.
 - **Migas de pan.** Sobre el título, en texto de apoyo: módulo y opción; al crear, también "Nuevo". No repiten la empresa, que ya está en la barra superior.
 - **Encabezado de pantalla.** Igual en todas: un cuadro petróleo con el icono, el título, una línea que dice para qué sirve (cuando el documento la declara) y, a la derecha, las acciones con la principal al final. En la lista de un documento el título es su nombre en plural.
 - **Contenido.** Usa todo el ancho disponible, sin ancho máximo ([decisión 0026](../decisiones/0026-aprovechar-el-ancho.md)).
@@ -106,7 +106,7 @@ Las pantallas sin sesión (entrada, alta inicial, cambio de contraseña obligato
 
 ## 6. Componentes
 
-Los construidos son **[D]** en su forma general y **[P]** en el detalle que lista la decisión 0032. Los cinco últimos están descritos y **no construidos**: llegan con la función que los necesite.
+Los construidos son **[D]**, en su forma general y en el detalle que lista la decisión 0032. Los cinco últimos están descritos y **no construidos**: llegan con la función que los necesite.
 
 | Componente | Cómo es |
 |---|---|
@@ -161,4 +161,4 @@ La maqueta dejó ocho puntos sin decidir. DataDave-Dev respondió siete el 2026-
 
 ## 10. Referencia visual **[D]**
 
-La maqueta vive en un lienzo privado y sus doce pantallas **no se exportan al repositorio** (DataDave-Dev, 2026-11-28; decisión 27 del `design.md` del change `0-2-1`). La referencia son esta guía y las pantallas construidas. El sistema de componentes se aprobó sobre una hoja y tres pantallas dibujadas en ese mismo lienzo (2026-11-29), que tampoco se exportan. Las preguntas abiertas de esta guía son las propuestas por autorizar de la [decisión 0032](../decisiones/0032-sistema-de-componentes.md), marcadas **[P]** abajo.
+La maqueta vive en un lienzo privado y sus doce pantallas **no se exportan al repositorio** (DataDave-Dev, 2026-11-28; decisión 27 del `design.md` del change `0-2-1`). La referencia son esta guía y las pantallas construidas. El sistema de componentes se aprobó sobre una hoja y tres pantallas dibujadas en ese mismo lienzo (2026-11-29), que tampoco se exportan. Esta guía no tiene preguntas abiertas: las propuestas de la [decisión 0032](../decisiones/0032-sistema-de-componentes.md) se autorizaron el 2026-11-30.

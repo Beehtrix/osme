@@ -50,7 +50,9 @@ test('the name of the account opens its menu: who it is, changing the password a
   const menu = await openAccount()
 
   expect(button).toHaveAttribute('aria-expanded', 'true')
-  expect(menu).toHaveTextContent('Ana Adminadmin')
+  // Who it is goes next to the menu, not in it: a menu holds only what can be chosen.
+  expect(menu.parentElement).toHaveTextContent('Ana Adminadmin')
+  expect([...menu.children].map((child) => child.getAttribute('role'))).toEqual(['menuitem', 'menuitem'])
   expect(within(menu).getByRole('menuitem', { name: 'Cambiar contraseña' })).toHaveAttribute('href', '#/password')
   expect(within(menu).getByRole('menuitem', { name: 'Salir' })).toBeInTheDocument()
 
@@ -88,7 +90,7 @@ test('a document that declares none of that keeps its name, without a line under
 
   expect(screen.getByRole('heading', { level: 1, name: 'Request' })).toBeInTheDocument()
   expect(document.querySelector('.screen-header .lead')).toBeNull()
-  expect(within(sidebar()).getByRole('link', { name: 'Request' }).querySelector('svg')).not.toBeNull()
+  expect(within(sidebar()).getByRole('link', { name: 'Request' }).querySelector('svg')).toHaveClass('lucide-file-text')
 })
 
 test('an account that only sees a document gets that option and is not offered to create', async () => {
@@ -206,6 +208,8 @@ test('the sidebar hides and comes back with its button, and the browser remember
   await userEvent.type(search, 'rol')
   expect(options()).toEqual(['Roles'])
   expect(JSON.parse(window.localStorage.getItem('osme.sidebar')!).hidden).toBe(true)
+  // Its button says what is in sight, not what is remembered.
+  expect(screen.getByRole('button', { name: 'Ocultar el menú' })).toHaveAttribute('aria-expanded', 'true')
   await userEvent.clear(search)
   expect(screen.queryByRole('navigation', { name: 'Secciones' })).not.toBeInTheDocument()
 
@@ -289,4 +293,23 @@ test('leaving forgets the screen that was open, so whoever signs in next lands o
 
   expect(await screen.findByRole('cell', { name: 'Only' })).toBeInTheDocument()
   expect(screen.queryByText(/No se encontró/)).not.toBeInTheDocument()
+})
+
+test('inside a record the breadcrumbs lead back to its list, which is no longer the page in sight', async () => {
+  serve({ ...frame(), ...screens, 'GET /api/docs/sample.request/1': ok(record('1', 'Only')) })
+  open('#/sample.request/1')
+  await screen.findByRole('link', { name: 'Volver a la lista' })
+
+  const crumbs = screen.getByRole('navigation', { name: 'Migas de pan' })
+  expect(within(crumbs).getByRole('link', { name: 'Request' })).toHaveAttribute('href', '#/sample.request')
+  expect(crumbs.querySelector('[aria-current]')).toBeNull()
+})
+
+test.each(['#/users/no-such-account', '#/roles/no-such-role'])('%s, which does not exist, says so in the middle of the screen', async (hash) => {
+  serve({ ...frame(), ...screens, 'GET /api/users': ok([]), 'GET /api/roles': ok([]), 'GET /api/users/roles': ok([]), 'GET /api/permissions': ok([]) })
+  open(hash)
+
+  const alert = await screen.findByRole('alert')
+  expect(alert).toHaveTextContent('No se encontró')
+  expect(alert).toHaveClass('screen-message', 'warning')
 })

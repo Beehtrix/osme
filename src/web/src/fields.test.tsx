@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
-import { render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { FieldInput, FieldValue } from './fields'
+import { DocumentIcon, Initials } from './ui'
 import { request } from './test-helpers'
 
 const [subject, notes, kind, createdAt] = request.fields
@@ -101,4 +102,45 @@ test('an option with a declared meaning is shown as a tag of its tone, with its 
 
   render(<FieldValue field={kind} value="one" />)
   expect(document.querySelector('.tag')).toBeNull()
+})
+
+test('a document without an icon, or with one the set does not have, carries the generic one; a declared one that exists replaces it', async () => {
+  const none = render(<DocumentIcon />)
+  expect(none.container.querySelector('svg')).toHaveClass('lucide-file-text')
+  expect(none.container.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+  none.unmount()
+
+  const declared = render(<DocumentIcon name="ticket" />)
+  await waitFor(() => expect(declared.container.querySelector('svg')).toHaveClass('lucide-ticket'))
+  declared.unmount()
+
+  // A name the set lacks, and names every object answers to without being icons: the search has
+  // run by the time the set itself has been fetched, and the generic icon stays.
+  for (const name of ['no-such-icon-in-the-set', 'constructor', 'toString', 'valueOf']) {
+    const unknown = render(<DocumentIcon name={name} />)
+    await act(async () => {
+      await import('lucide-react/dynamicIconImports')
+      await new Promise((done) => setTimeout(done))
+    })
+    expect(unknown.container.querySelector('svg')).toHaveClass('lucide-file-text')
+    unknown.unmount()
+  }
+
+  // Once fetched, an icon is there from the first paint: no generic one in between.
+  const again = render(<DocumentIcon name="ticket" />)
+  expect(again.container.querySelector('svg')).toHaveClass('lucide-ticket')
+})
+
+test('a tone the interface does not know is not painted: the option stays plain text', () => {
+  const state = { ...kind, options: [{ value: 'one', label: 'First kind', tone: 'danger sidebar' as never }] }
+  render(<FieldValue field={state} value="one" />)
+
+  expect(screen.getByText('First kind')).not.toHaveClass('tag')
+  expect(document.querySelector('.tag')).toBeNull()
+})
+
+test('the initials are whole characters, also outside the basic plane', () => {
+  const { container } = render(<Initials name="😀mile zola" />)
+
+  expect(container).toHaveTextContent(/^😀Z$/u)
 })

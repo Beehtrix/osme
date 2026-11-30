@@ -73,6 +73,41 @@ public class DocumentModelBuilderTests
         public string? State { get; set; }
     }
 
+    [Document("Bad")]
+    private sealed class DeclaresTooManyTones
+    {
+        [Field("State", Options = ["open"], OptionTones = ["info", "danger"])]
+        public string? State { get; set; }
+    }
+
+    [Document("Bad")]
+    private sealed class DeclaresANullTone
+    {
+        [Field("State", Options = ["open", "late"], OptionTones = ["info", null!])]
+        public string? State { get; set; }
+    }
+
+    [Document("Bad", Icon = "ticket\n")]
+    private sealed class DeclaresAnIconThatEndsInANewLine
+    {
+        [Field("Subject")]
+        public string? Subject { get; set; }
+    }
+
+    [Document("Bad", PluralLabel = " ")]
+    private sealed class DeclaresABlankPlural
+    {
+        [Field("Subject")]
+        public string? Subject { get; set; }
+    }
+
+    [Document("Bad", Description = "")]
+    private sealed class DeclaresAnEmptyDescription
+    {
+        [Field("Subject")]
+        public string? Subject { get; set; }
+    }
+
     [Fact]
     public void Carries_what_a_document_declares_to_be_recognised_at_a_glance()
     {
@@ -98,7 +133,12 @@ public class DocumentModelBuilderTests
     [InlineData(typeof(DeclaresAnUnknownTone), "tone")]
     [InlineData(typeof(DeclaresTooFewTones), "tone")]
     [InlineData(typeof(DeclaresTonesWithoutOptions), "tone")]
-    public void Rejects_an_icon_or_a_tone_that_is_not_one(Type type, string about)
+    [InlineData(typeof(DeclaresTooManyTones), "tone")]
+    [InlineData(typeof(DeclaresANullTone), "tone")]
+    [InlineData(typeof(DeclaresAnIconThatEndsInANewLine), "icon")]
+    [InlineData(typeof(DeclaresABlankPlural), "plural label")]
+    [InlineData(typeof(DeclaresAnEmptyDescription), "description")]
+    public void Rejects_an_icon_a_tone_or_a_text_that_is_not_one(Type type, string about)
     {
         var error = Assert.Throws<ArgumentException>(() => DocumentModelBuilder.FromType("sample", type));
 

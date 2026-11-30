@@ -43,6 +43,8 @@ interface FrameProps {
   section: string
   /** What goes after the option in the breadcrumbs, such as "Nuevo". */
   detail?: string
+  /** Inside a record of the option: the option is then a way back, not the page in sight. */
+  nested?: boolean
   onSignOut: () => void
   children: ReactNode
 }
@@ -79,11 +81,12 @@ function AccountMenu({ account, onSignOut }: { account: SignedIn; onSignOut: () 
         <ChevronDown aria-hidden="true" size={15} />
       </button>
       {open && (
-        <div className="account-menu" role="menu" aria-label={t('accountMenu')}>
+        <div className="account-menu">
           <p className="account-who">
             <strong>{nameOf(account.account)}</strong>
             <span>{account.account.username}</span>
           </p>
+          <div role="menu" aria-label={t('accountMenu')}>
           <a role="menuitem" href={PASSWORD_PATH} onClick={() => setOpen(false)}>
             <KeyRound aria-hidden="true" size={17} />
             {t('changePassword')}
@@ -99,6 +102,7 @@ function AccountMenu({ account, onSignOut }: { account: SignedIn; onSignOut: () 
             <LogOut aria-hidden="true" size={17} />
             {t('signOut')}
           </button>
+          </div>
         </div>
       )}
     </div>
@@ -106,7 +110,7 @@ function AccountMenu({ account, onSignOut }: { account: SignedIn; onSignOut: () 
 }
 
 /** The frame of every screen with a session: top bar, sidebar, breadcrumbs and the screen itself. */
-export function Frame({ account, groups, section, detail, onSignOut, children }: FrameProps) {
+export function Frame({ account, groups, section, detail, nested, onSignOut, children }: FrameProps) {
   const [state, setState] = useState(remembered)
   const [query, setQuery] = useState('')
 
@@ -142,8 +146,8 @@ export function Frame({ account, groups, section, detail, onSignOut, children }:
         <button
           type="button"
           className="icon"
-          aria-label={t(state.hidden ? 'showSidebar' : 'hideSidebar')}
-          aria-expanded={!state.hidden}
+          aria-label={t(sidebarShown ? 'hideSidebar' : 'showSidebar')}
+          aria-expanded={sidebarShown}
           aria-controls="sidebar"
           onClick={() => update({ ...state, hidden: !state.hidden })}
         >
@@ -215,7 +219,7 @@ export function Frame({ account, groups, section, detail, onSignOut, children }:
                     <span aria-hidden="true">›</span>
                   </>
                 )}
-                {detail ? <a href={currentItem.href}>{currentItem.label}</a> : <span aria-current="page">{currentItem.label}</span>}
+                {detail || nested ? <a href={currentItem.href}>{currentItem.label}</a> : <span aria-current="page">{currentItem.label}</span>}
                 {detail && (
                   <>
                     <span aria-hidden="true">›</span>

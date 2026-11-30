@@ -32,7 +32,7 @@ David De Leon (DataDave-Dev) vio cuatro propuestas para la estructura con sesió
 | Botón para cambiar de módulo | cuando exista un segundo módulo |
 | Barra superior, menú de cuenta y tablas en celular | `c0-4-1-dos-idiomas-y-celular` |
 | Tema oscuro | sin fecha |
-| Recorrer el menú de cuenta con las flechas del teclado | por decidir (propuesta 9 de la decisión 0032) |
+| Recorrer el menú de cuenta con las flechas del teclado | backlog 0.1, sin change asignado (propuesta 9 de la decisión 0032, autorizada el 2026-11-30) |
 
 ## Orden con los otros changes
 
@@ -40,7 +40,7 @@ Se construye en la rama `feat/c0-2-3-alta-inicial-por-pasos`, encima del 0-2-3 y
 
 ## Preguntas abiertas
 
-Las decisiones de dirección, alcance, color, iconos, declaración y estructura están tomadas (decisión 0032). Quedan dieciocho propuestas del agente sin autorizar (valores de color, nombres en la declaración, lo que declara TI interno y detalles de construcción), listadas en la decisión 0032 y resumidas en `design.md`, "Open Questions". Están construidas tal como se proponen.
+Ninguna. Las dieciocho propuestas del agente las autorizó David De Leon (DataDave-Dev) el 2026-11-30, una por una; cambió la 5 (la prioridad Normal pasa a neutro). Ver la decisión 0032 y `design.md`, decisión 10.
 
 ## Capabilities
 

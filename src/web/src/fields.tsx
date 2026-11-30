@@ -73,6 +73,9 @@ export function FieldInput(props: InputProps) {
 
 const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
+// The tones that say something; neutral says nothing and is shown as plain text.
+const MEANINGS: readonly string[] = ['info', 'success', 'warning', 'danger']
+
 /** A stored value, shown the way its type asks. */
 export function FieldValue({ field, value }: { field: FieldDescription; value: string | null }) {
   if (value === null || value === '') return <span className="empty-value">—</span>
@@ -80,7 +83,8 @@ export function FieldValue({ field, value }: { field: FieldDescription; value: s
   if (field.type === 'option') {
     const option = field.options?.find((candidate) => candidate.value === value)
     // An option says its meaning with colour only when the module declared one.
-    if (option?.tone && option.tone !== 'neutral') return <Tag tone={option.tone}>{option.label}</Tag>
+    // Only a tone the interface knows: the tone becomes a class, and what the server says is not trusted for that.
+    if (option?.tone && MEANINGS.includes(option.tone)) return <Tag tone={option.tone}>{option.label}</Tag>
     return <>{option?.label ?? value}</>
   }
   return <>{value}</>

@@ -9,7 +9,7 @@ import { focusField, missingRequired, onlyMissing } from './required'
 import { Loaded } from './screens'
 import { useAccount } from './session'
 import { ScreenHeader } from './shell'
-import { Notice, Tag } from './ui'
+import { Notice, ScreenMessage, Tag } from './ui'
 import { useLoad } from './useLoad'
 import { useReviewGuard } from './useReviewGuard'
 
@@ -504,7 +504,7 @@ export function UserScreen({ id, action }: { id: string; action?: string }) {
     <Loaded load={load}>
       {([users, roles]) => {
         const user = users.find((candidate) => candidate.id === id)
-        return user ? <UserDetail key={user.id} initial={user} roles={roles} action={action} /> : <p role="alert">{t('notFound')}</p>
+        return user ? <UserDetail key={user.id} initial={user} roles={roles} action={action} /> : <ScreenMessage tone="warning" role="alert"><p>{t('notFound')}</p></ScreenMessage>
       }}
     </Loaded>
   )

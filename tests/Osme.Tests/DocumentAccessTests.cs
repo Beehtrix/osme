@@ -67,6 +67,20 @@ public class DocumentAccessTests
     }
 
     [Fact]
+    public async Task A_document_that_declares_no_plural_no_description_and_no_icon_publishes_them_empty_not_missing()
+    {
+        var (database, app, administrator) = await StartAsync();
+        await using var _ = database; await using var __ = app;
+
+        var described = (await ApiTests.Send(administrator, HttpMethod.Get, "/api/meta/gamma.job")).Body.GetProperty("data");
+        var listed = (await ApiTests.Send(administrator, HttpMethod.Get, "/api/meta")).Body.GetProperty("data").EnumerateArray()
+            .Single(document => document.GetProperty("key").GetString() == "gamma.job");
+
+        Assert.All(new[] { "pluralLabel", "description", "icon" }, name => Assert.Equal(JsonValueKind.Null, described.GetProperty(name).ValueKind));
+        Assert.All(new[] { "pluralLabel", "icon" }, name => Assert.Equal(JsonValueKind.Null, listed.GetProperty(name).ValueKind));
+    }
+
+    [Fact]
     public async Task An_account_without_roles_is_offered_no_document_and_every_document_answers_as_if_it_did_not_exist()
     {
         var (database, app, administrator) = await StartAsync();

@@ -39,6 +39,10 @@ public static partial class DocumentModelBuilder
         }
         fields.Add(CreatedAtField);
 
+        if (document.PluralLabel is not null && string.IsNullOrWhiteSpace(document.PluralLabel))
+            throw new ArgumentException($"{type.FullName}: the plural label is blank; leave it out to use the label.");
+        if (document.Description is not null && string.IsNullOrWhiteSpace(document.Description))
+            throw new ArgumentException($"{type.FullName}: the description is blank; leave it out to show none.");
         if (document.Icon is not null && !IconName().IsMatch(document.Icon))
             throw new ArgumentException($"{type.FullName}: icon '{document.Icon}' is not a lowercase kebab-case name (max 63 characters).");
 
@@ -92,7 +96,8 @@ public static partial class DocumentModelBuilder
     [GeneratedRegex("^[a-z][a-z0-9_]{0,62}$")]
     private static partial Regex Identifier();
 
-    [GeneratedRegex("^[a-z][a-z0-9-]{0,62}$")]
+    // \z and not $: $ also matches before a final line break.
+    [GeneratedRegex(@"^[a-z][a-z0-9-]{0,62}\z")]
     private static partial Regex IconName();
 
     [GeneratedRegex("(?<=[a-z0-9])(?=[A-Z])")]

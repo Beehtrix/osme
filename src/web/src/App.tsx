@@ -140,7 +140,7 @@ function Application({ account, onSignOut, onChanged }: { account: SignedIn; onS
   }
 
   return (
-    <Frame account={account} groups={groups} section={section} detail={detail} onSignOut={onSignOut}>
+    <Frame account={account} groups={groups} section={section} detail={detail} nested={rest !== ''} onSignOut={onSignOut}>
       {screen}
     </Frame>
   )

@@ -52,25 +52,29 @@ DataDave-Dev vio cuatro propuestas para la estructura con sesión y las rechazó
 - **Pantallas sin sesión**: dejarlas con su estilo propio.
 - **Clave del change**: `0-3-2`.
 
-## Propuestas del agente, pendientes de autorizar
+## Propuestas del agente, autorizadas
 
-Valores, nombres y detalles que el agente eligió al construir. Cada uno se autoriza, se cambia o se retira:
+Valores, nombres y detalles que el agente eligió al construir. Las autorizó David De Leon (DataDave-Dev) el 2026-11-30, una por una, en cinco rondas de preguntas con opciones (autorizar, cambiar o retirar). Autorizó diecisiete como estaban y cambió la 5.
 
 1. **Valores de los colores de estado.** Verde `#17794a` (tinte `#e5f5ec`, línea `#a9dcc0`), ámbar `#8a5a00` (`#fff3d1`, `#f1cf78`), rojo `#b42318` (`#fde9e7`, `#f3b4ad`), azul `#1b5aa8` (`#e6f0fb`, `#a9c8ee`). El rojo de peligro pasa de `#9b1c14` a `#b42318`.
 2. **Neutros nuevos.** Texto de apoyo `#5b727b`, borde de campo `#7d939c`, línea de tarjeta `#dfe6e9`, línea entre renglones `#e6ecee`, página `#f3f6f7`.
 3. **Nombres en la declaración**: `PluralLabel`, `Description` e `Icon` en `[Document]`; `OptionTones` en `[Field]`; tonos `neutral`, `info`, `success`, `warning`, `danger`. En la API: `pluralLabel`, `description`, `icon` y `tone`.
 4. **El icono se declara por su nombre en Lucide**, en minúsculas con guiones (máximo 63 caracteres). Un nombre que el juego no tiene muestra el icono genérico, sin error.
-5. **TI interno declara**: plural "Tickets", línea "Lo que se le ha pedido a TI.", icono `ticket`, y prioridad Baja = información, Normal = atención, Alta = urgente (como en el dibujo). El agente recomienda revisarlo: una prioridad Normal en ámbar dice "atención" de casi todos los tickets.
+5. **TI interno declara**: plural "Tickets", línea "Lo que se le ha pedido a TI.", icono `ticket`, y prioridad Baja = información, Normal = neutro, Alta = urgente. **Cambiada al autorizar:** la propuesta, como en el dibujo, ponía Normal = atención; casi todos los tickets son normales y la lista habría pedido atención de casi todos. **Descartado:** Normal en ámbar como en el dibujo; Baja en neutro y Normal en información.
 6. **Una opción con tono se muestra como etiqueta con un punto delante**; una opción sin tono, como texto.
 7. **Estados de cuenta y de rol**: Activa/Activo en verde con palomita, Temporal en ámbar con llave, Bloqueada en rojo con candado, Inactiva/Inactivo en neutro.
 8. **Iconos de las pantallas del núcleo**: Usuarios, Roles (escudo), Ajustes de acceso (controles), contraseña (llave); documento sin icono declarado: hoja de texto.
-9. **El menú de cuenta** se llama "Cuenta" para lectores de pantalla, se cierra con Escape (devolviendo el cursor) y al hacer clic fuera. No se recorre con las flechas: se recorre con Tab.
+9. **El menú de cuenta** se llama "Cuenta" para lectores de pantalla, se cierra con Escape (devolviendo el cursor) y al hacer clic fuera. No se recorre con las flechas: se recorre con Tab. Recorrerlo con flechas queda como pendiente en el [backlog 0.1](../fases/fase-00-base-ti-interno/backlog-0.1.md), sin change asignado. **Descartado:** agregar las flechas en el change `0-2-5`; no anotarlo como pendiente.
 10. **Mientras se busca, la barra lateral se muestra aunque esté oculta**, sin cambiar lo que el navegador recuerda.
 11. **El botón "Más" de un renglón** muestra tres puntos, con su texto para lectores de pantalla.
 12. **Los formularios van en una tarjeta con sus botones en una franja al pie**, salvo el de un rol, que ya se compone de tarjetas.
 13. **Avisos**: lo guardado sale en verde, lo que falla en rojo, lo que no se encuentra o no se puede en ámbar, lo informativo en azul.
 14. **La lista vacía** lleva el icono del documento en un cuadro turquesa claro sobre los textos de siempre.
-15. **Ancho de la barra lateral**: 244 px (la guía decía 260 px).
+15. **Ancho de la barra lateral**: 244 px (la guía decía 260 px). **Descartado:** volver a 260 px.
 16. **Pasos en flecha** (pedidos por David De Leon el 2026-11-29): punta de 16 px, una línea de 4 px de la página entre flecha y flecha, 48 px de alto; pendientes en gris `#e1e8eb`, hechos en tinte turquesa, actual en petróleo. En pantalla angosta las flechas pasan a otro renglón. La lista de pasos del alta inicial, en la mitad petróleo, no cambia.
 17. **Movimiento** (pedido por David De Leon el 2026-11-29): entrada de 200 ms subiendo 6 px, menús de 140 ms, barra lateral de 220 ms, cambios de color de 140 ms. La barra lateral oculta sigue en la página, fuera del alcance del teclado y del lector de pantalla, para poder deslizarse. La salida de una pantalla y el cierre de un menú no se animan; las migas tampoco. En la versión suave: fundido de la misma duración, y la barra de carga late entre opacidad 1 y 0,3 cada 900 ms.
-18. **Componentes descritos y no construidos**: indicador, actividad, medidor de tiempo, pestañas de vistas, barra de filtros y paginación. Su forma es la del dibujo aprobado; se construyen con la función que los necesite.
+18. **Componentes descritos y no construidos**: indicador, actividad, medidor de tiempo, pestañas de vistas, barra de filtros y paginación. Su forma es la del dibujo aprobado; se construyen con la función que los necesite. **Descartado:** quitarlos de la guía; construirlos ahora.
+
+## Propuestas del agente, pendientes de autorizar
+
+Ninguna.

@@ -6,6 +6,9 @@ import type { Tone } from './api'
 // The pieces every screen is made of (decision 0032). Each one says what matters at a glance:
 // what a thing is, in which state it is and what there is to do.
 
+// The icons already fetched, so that the next screen paints them at once instead of the generic one first.
+const fetched = new Map<string, LucideIcon>()
+
 /**
  * The icon a document declares, by its name in the icon set. The set is large, so it is fetched
  * apart and only when a document names an icon: the application does not wait for it to start.
@@ -13,15 +16,21 @@ import type { Tone } from './api'
  * the time the fetch takes: a module can never break a screen with it.
  */
 export function DocumentIcon({ name, size = 18 }: { name?: string | null; size?: number }) {
-  const [found, setFound] = useState<{ name: string; Icon: LucideIcon } | null>(null)
+  const [found, setFound] = useState<{ name: string; Icon: LucideIcon } | null>(() => {
+    const Icon = name ? fetched.get(name) : undefined
+    return name && Icon ? { name, Icon } : null
+  })
 
   useEffect(() => {
     if (!name) return
     let current = true
     import('lucide-react/dynamicIconImports')
-      .then((set) => (set.default as Record<string, (() => Promise<{ default: LucideIcon }>) | undefined>)[name]?.())
+      // Only a name of the set itself: "constructor" and the like are in every object and are no icons.
+      .then((set) => (Object.hasOwn(set.default, name) ? (set.default as Record<string, () => Promise<{ default: LucideIcon }>>)[name]!() : undefined))
       .then((icon) => {
-        if (current && icon) setFound({ name, Icon: icon.default })
+        if (!icon?.default) return
+        fetched.set(name, icon.default)
+        if (current) setFound({ name, Icon: icon.default })
       })
       // Without the icon the screen works the same.
       .catch(() => undefined)
@@ -103,7 +112,7 @@ export function Initials({ name }: { name: string }) {
     .split(/\s+/)
     .filter(Boolean)
     .slice(0, 2)
-    .map((word) => word[0]!.toUpperCase())
+    .map((word) => [...word][0]!.toUpperCase())
     .join('')
   return (
     <span className="initials" aria-hidden="true">

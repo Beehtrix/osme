@@ -100,9 +100,29 @@ Decidió David De Leon (DataDave-Dev), 2026-11-30, sobre una captura del aviso "
 
 Decidió David De Leon (DataDave-Dev), 2026-11-30, al cerrar el change `0-2-1`. La decisión 27 de ese change dice que la pestaña del navegador lleva un icono de OSME, hecho del logo de `brand/osme/` y servido por la propia instalación, y que el agente lo muestra antes de darlo por bueno. No se construyó allí; se construye aquí (tarea 5.6). **Descartado:** construirlo en el `0-2-1` antes de cerrarlo; dejarlo en el backlog 0.1 sin change asignado.
 
+### 10. Las dieciocho propuestas del agente, autorizadas
+
+Decidió David De Leon (DataDave-Dev), 2026-11-30, una por una, en cinco rondas de preguntas con opciones. Autorizó diecisiete como estaban construidas y cambió una. El detalle está en la decisión 0032, "Propuestas del agente, autorizadas".
+
+- **Cambiada, la 5:** la prioridad Normal del ticket declara tono neutro (texto, sin color) en vez de atención. Baja sigue en información y Alta en urgente. **Descartado:** Normal en ámbar como en el dibujo; Baja en neutro y Normal en información. Prueba primero: `ApiTests.Publishes_the_description_of_a_document` pasó a esperar `neutral`, falló (1 de 151) y pasa con el cambio en `Ticket.cs`.
+- **La 9, con pendiente:** el menú de cuenta queda con Tab, Enter y Escape; recorrerlo con flechas va al backlog 0.1, sin change asignado. **Descartado:** agregarlas en este change; no anotarlo.
+- **La 15:** 244 px. **Descartado:** volver a los 260 px de la guía anterior.
+- **La 18:** los componentes no construidos se quedan descritos en la guía. **Descartado:** quitarlos de la guía; construirlos ahora.
+
+### 11. Forma del icono de la pestaña
+
+Decidió David De Leon (DataDave-Dev), 2026-11-30, sobre una vista previa a 16, 32, 64 y 180 px en pestaña clara y oscura.
+
+- **El icono es el cubo del logo, sin las letras**, recortado de `brand/osme/osme-logo.svg` a un cuadro. Las piezas petróleo pasan a blanco cuando el navegador está en tema oscuro, como en `osme-logo-dark.svg`; la pieza naranja no cambia. **Descartado:** siempre petróleo (casi no se ve en una pestaña oscura).
+- **Se sirve solo como SVG**: `src/web/public/favicon.svg`, enlazado desde `index.html`. **Descartado:** agregar un `.ico` de respaldo para navegadores sin SVG.
+- Prueba primero: `self-contained.test.tsx` exige el enlace y el archivo (falló 1 de 150, pasa 150 de 150); `e2e/access.spec.ts` comprueba que el servidor real lo entrega con 200 y `image/svg+xml`.
+
+### 12. Quién hace la comprobación manual
+
+Decidió David De Leon (DataDave-Dev), 2026-11-30: el agente recorre las tareas 7.1 a 7.5 con el servidor real y Chromium, deja capturas y lo anotado, y un desarrollador lo acepta o no. El lector de pantalla no se oye: se revisan roles y nombres accesibles y se dice así. **Descartado:** que lo recorra el desarrollador; mitad y mitad.
+
 ## Risks / Trade-offs
 
-- **La prioridad Normal sale en ámbar**, y ámbar significa "atención". Casi todos los tickets son normales, así que la lista puede pedir atención de más. → Propuesta 5 de la decisión 0032: revisar qué tono declara TI interno.
 - **El change toca casi todos los archivos de la interfaz** encima de dos changes sin cerrar. → Los tres van en la misma rama; conviene cerrarlos juntos o en orden.
 - **Controles de 36 y 40 px en las barras.** → Solo en las barras; se revisa con la adaptación a celular (`0-4-1`).
 - **El menú de cuenta no se recorre con flechas.** → Se recorre con Tab; propuesta 9 de la decisión 0032.
@@ -115,23 +135,4 @@ Interfaz y núcleo se despliegan juntos con la compilación de siempre. La inter
 
 ## Open Questions
 
-Las dieciocho propuestas del agente de la decisión 0032, sin autorizar. En corto:
-
-1. Valores de los cuatro colores de estado y del rojo de peligro.
-2. Valores de los neutros nuevos.
-3. Nombres en la declaración y en la API.
-4. Formato del nombre del icono y qué pasa si no existe.
-5. Lo que declara TI interno, con la duda sobre la prioridad Normal en ámbar.
-6. Opción con tono como etiqueta con punto; sin tono, texto.
-7. Tono e icono de cada estado de cuenta y de rol.
-8. Iconos de las pantallas del núcleo y el genérico.
-9. Comportamiento del menú de cuenta.
-10. La barra lateral se muestra mientras se busca.
-11. "Más" como tres puntos.
-12. Formularios en tarjeta con franja al pie.
-13. Qué color lleva cada tipo de aviso.
-14. La lista vacía con icono y los textos de siempre.
-15. Barra lateral de 244 px.
-16. Medidas y colores de los pasos en flecha.
-17. Duraciones y alcance del movimiento.
-18. Componentes descritos y no construidos.
+Ninguna. Las dieciocho propuestas del agente de la decisión 0032 se autorizaron el 2026-11-30 (decisión 10 de este documento).
