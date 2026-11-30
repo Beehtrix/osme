@@ -54,6 +54,14 @@ Un change no se da por terminado, ni pasa a pull request como terminado, hasta c
 - **El cierre lo firma un desarrollador**, con nombre y fecha. Un agente no se aprueba a sí mismo ni firma.
 - Si un criterio no se pudo comprobar, se dice así; no se marca como cumplido.
 
+## Releases (obligatorio)
+
+Regla completa en `documents/proceso/releases.md` (decisión 0037).
+
+- Se lanza un release **al terminar cada entrega**, con la versión de la entrega (`v0.1.0`), en `0.x` corrido. No por change, ni por fase, ni al final.
+- No se lanza sin: todos los changes de la entrega archivados y firmados, integración continua en verde sobre el commit etiquetado, instalación limpia probada de punta a punta y **firma de un desarrollador**.
+- **Un agente no etiqueta, no publica ni firma un release.** Lo prepara y pregunta.
+
 ## Reglas del proyecto
 
 - **Base de datos.** Toda tabla sigue `documents/arquitectura/base-de-datos.md`: el esquema es el prefijo (`itdesk.ticket`), tablas en singular, `id` UUID v7, columnas fijas, y sin llaves foráneas entre paquetes distintos. Las extensiones usan esquema `x_<autor>_<nombre>`.

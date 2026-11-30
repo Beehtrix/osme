@@ -40,3 +40,4 @@ Una decisión por archivo: qué se decidió, por qué y qué se descartó. Los n
 | 0034 | [TI interno: lo que entra tras comparar contra el catálogo de un IT Desk](0034-alcance-de-ti-interno-tras-el-catalogo.md) |
 | 0035 | [Apertura a contribuidores: cara pública del repositorio y reglas para aportar](0035-apertura-a-contribuidores.md) |
 | 0036 | [Servidor de Discord de la comunidad](0036-servidor-de-discord.md) |
+| 0037 | [Releases: uno por entrega, numerados en 0.x](0037-releases.md) |
