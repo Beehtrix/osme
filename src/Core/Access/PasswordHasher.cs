@@ -22,8 +22,52 @@ public static class PasswordHasher
     private const int MaxMemoryKib = 1024 * 1024;
     private const int MaxPasses = 10;
 
+    /// <summary>How many hashes are computed at the same time in the whole server; the rest wait their turn.</summary>
+    public const int MaxAtOnce = 4;
+
+    // Each hash takes 19 MiB and a processor for a moment: without turns, a burst of sign-ins takes them all.
+    internal static readonly SemaphoreSlim Turns = new(MaxAtOnce, MaxAtOnce);
+
+    /// <summary>
+    /// How many may wait for a turn. The routes anyone can call in bursts let in as many as
+    /// compute plus as many as wait, and turn the next one away before it takes a connection.
+    /// </summary>
+    public const int MaxWaiting = 20;
+
     private static readonly Lazy<string> Filler = new(() => Hash("filler"));
 
+    /// <summary><see cref="Hash"/>, in turn. What the server uses.</summary>
+    public static Task<string> HashAsync(string password, CancellationToken cancel = default) =>
+        InTurnAsync(() => Hash(password), cancel);
+
+    /// <summary>
+    /// <see cref="Verify"/>, in turn. A password over the maximum is refused without computing
+    /// anything: no account has one, and its length must not buy work from the server.
+    /// </summary>
+    public static async Task<bool> VerifyAsync(string password, string stored, CancellationToken cancel = default) =>
+        !PasswordRules.IsTooLong(password) && await InTurnAsync(() => Verify(password, stored), cancel);
+
+    /// <summary>
+    /// Spends the same work as a real check and always refuses. Used when there is no account to
+    /// check against, so the response time does not tell which usernames exist.
+    /// </summary>
+    public static Task<bool> VerifyAgainstNothingAsync(string password, CancellationToken cancel = default) =>
+        VerifyAsync(password, Filler.Value, cancel);
+
+    private static async Task<T> InTurnAsync<T>(Func<T> work, CancellationToken cancel)
+    {
+        await Turns.WaitAsync(cancel);
+        try
+        {
+            return work();
+        }
+        finally
+        {
+            Turns.Release();
+        }
+    }
+
+    /// <summary>The computation itself, without a turn: for <see cref="HashAsync"/> and for tests.</summary>
     public static string Hash(string password)
     {
         var salt = RandomNumberGenerator.GetBytes(SaltBytes);
@@ -31,19 +75,16 @@ public static class PasswordHasher
         return $"$argon2id$v=19$m={MemoryKib},t={Passes},p=1${Encode(salt)}${Encode(hash)}";
     }
 
-    /// <summary>False for a wrong password and for anything that is not a hash this class wrote.</summary>
+    /// <summary>
+    /// False for a wrong password and for anything that is not a hash this class wrote. Without a
+    /// turn: for <see cref="VerifyAsync"/> and for tests.
+    /// </summary>
     public static bool Verify(string password, string stored)
     {
         if (!TryParse(stored, out var memoryKib, out var passes, out var salt, out var expected)) return false;
         var actual = Derive(password, salt, memoryKib, passes, expected.Length);
         return CryptographicOperations.FixedTimeEquals(actual, expected);
     }
-
-    /// <summary>
-    /// Spends the same work as a real check and always refuses. Used when there is no account to
-    /// check against, so the response time does not tell which usernames exist.
-    /// </summary>
-    public static void VerifyAgainstNothing(string password) => Verify(password, Filler.Value);
 
     private static byte[] Derive(string password, byte[] salt, int memoryKib, int passes, int count)
     {

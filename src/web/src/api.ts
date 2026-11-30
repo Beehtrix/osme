@@ -2,9 +2,14 @@
 
 export type FieldType = 'text' | 'long_text' | 'option' | 'datetime'
 
+/** What a state means at a glance (decision 0032). */
+export type Tone = 'neutral' | 'info' | 'success' | 'warning' | 'danger'
+
 export interface FieldOption {
   value: string
   label: string
+  /** Declared by the module; an option without one is neutral. */
+  tone?: Tone
 }
 
 export interface FieldDescription {
@@ -22,9 +27,24 @@ export interface FieldDescription {
 export interface DocumentSummary {
   key: string
   label: string
+  /** The package that declares it: the sidebar groups the documents by it. */
+  package: string
+  /** What it is called where it is many: its list and the navigation. */
+  pluralLabel?: string | null
+  /** Its icon, by name in the icon set of the interface. */
+  icon?: string | null
+}
+
+export interface PackageSummary {
+  name: string
+  version: string
+  label: string
+  hasLogo: boolean
 }
 
 export interface DocumentDescription extends DocumentSummary {
+  /** One line that says what the document is for. */
+  description?: string | null
   fields: FieldDescription[]
 }
 
@@ -33,8 +53,105 @@ export type DocumentRecord = { id: string } & Record<string, string | null>
 export interface FieldError {
   field: string
   code: string
-  maxLength: number | null
-  options: string[] | null
+  maxLength?: number | null
+  options?: string[] | null
+  /** What the rejection is about when the field alone does not say it: permissions, documents or roles. */
+  values?: string[] | null
+}
+
+export interface Grant {
+  key: string
+  scope: 'all' | 'own'
+}
+
+export interface NamedRole {
+  id: string
+  name: string
+}
+
+export interface SignedIn {
+  state: 'signed_in'
+  company: { name: string }
+  account: { id: string; username: string; name: string; mustChangePassword: boolean }
+  isAdministrator: boolean
+  roles: NamedRole[]
+  permissions: Grant[]
+}
+
+/** Nobody signed in: the sign-in screen says which company is being entered. */
+export interface SignedOut {
+  state: 'signed_out'
+  company: { name: string }
+}
+
+/** What the server says of whoever is in front of it; the interface decides its first screen from this. */
+export type SessionState = { state: 'setup_required'; codeRequired: boolean } | SignedOut | SignedIn
+
+/** An account as the users screen lists it. */
+export interface UserAccount {
+  id: string
+  username: string
+  name: string
+  isActive: boolean
+  mustChangePassword: boolean
+  isLocked: boolean
+  roles: NamedRole[]
+}
+
+/** The name of a person, in its parts. The second surname is optional. */
+export interface PersonName {
+  given_name: string
+  first_surname: string
+  second_surname: string
+}
+
+export interface NewUser extends PersonName {
+  username: string
+  password: string
+  roles: string[]
+}
+
+export interface UserChange {
+  roles?: string[]
+  is_active?: boolean
+  unlock?: true
+  password?: string
+}
+
+export interface Role {
+  id: string
+  name: string
+  isActive: boolean
+  isSystem: boolean
+  origin: string | null
+  permissions: Grant[]
+}
+
+export interface RoleChange {
+  name?: string
+  permissions?: Grant[]
+  is_active?: boolean
+}
+
+/** Everything a role can grant, as the loaded packages make it. */
+export interface PermissionCatalog {
+  core: string[]
+  packages: {
+    name: string
+    label: string
+    documents: { key: string; label: string; read: string; create: string }[]
+  }[]
+}
+
+export interface AccessSettings {
+  allowMultipleSessions: boolean
+}
+
+export interface SetupForm extends PersonName {
+  company_name: string
+  username: string
+  password: string
+  code?: string
 }
 
 /** Any answer that is not a success: a rejection from the server, or no usable answer at all. */
@@ -51,6 +168,10 @@ export class ApiFailure extends Error {
 
 export const UNREACHABLE = 'unreachable'
 
+/** Fired when the server says the session is gone, or that something else must happen before anything. */
+export const SESSION_LOST = 'osme:session-lost'
+const sessionCodes = ['unauthenticated', 'setup_required', 'setup_done', 'password_change_required']
+
 async function call<T>(url: string, init?: RequestInit): Promise<T> {
   let body: { ok?: unknown; data?: unknown; error?: { code?: unknown; fields?: unknown } | null } | null
   try {
@@ -63,6 +184,8 @@ async function call<T>(url: string, init?: RequestInit): Promise<T> {
   if (!body.ok) {
     const code = typeof body.error?.code === 'string' ? body.error.code : 'internal'
     const fields = Array.isArray(body.error?.fields) ? (body.error.fields as FieldError[]) : []
+    // Whatever screen is open, the application goes back to asking the server where it stands.
+    if (sessionCodes.includes(code)) window.dispatchEvent(new Event(SESSION_LOST))
     throw new ApiFailure(code, fields)
   }
   return body.data as T
@@ -70,15 +193,34 @@ async function call<T>(url: string, init?: RequestInit): Promise<T> {
 
 const encode = encodeURIComponent
 
+const json = (method: string, body?: unknown): RequestInit => ({
+  method,
+  headers: { 'Content-Type': 'application/json' },
+  body: body === undefined ? undefined : JSON.stringify(body),
+})
+
 export const api = {
+  session: () => call<SessionState>('/api/session'),
+  setup: (form: SetupForm) => call<SignedIn>('/api/setup', json('POST', form)),
+  signIn: (username: string, password: string) => call<SignedIn>('/api/session', json('POST', { username, password })),
+  signOut: () => call<SessionState>('/api/session', { method: 'DELETE' }),
+  changePassword: (current_password: string, password: string) =>
+    call<SignedIn>('/api/session/password', json('POST', { current_password, password })),
   documents: () => call<DocumentSummary[]>('/api/meta'),
+  packages: () => call<PackageSummary[]>('/api/packages'),
+  users: () => call<UserAccount[]>('/api/users'),
+  createUser: (user: NewUser) => call<UserAccount>('/api/users', json('POST', user)),
+  updateUser: (id: string, change: UserChange) => call<UserAccount>(`/api/users/${encode(id)}`, json('PATCH', change)),
+  assignableRoles: () => call<NamedRole[]>('/api/users/roles'),
+  roles: () => call<Role[]>('/api/roles'),
+  createRole: (name: string, permissions: Grant[]) => call<Role>('/api/roles', json('POST', { name, permissions })),
+  updateRole: (id: string, change: RoleChange) => call<Role>(`/api/roles/${encode(id)}`, json('PATCH', change)),
+  permissions: () => call<PermissionCatalog>('/api/permissions'),
+  accessSettings: () => call<AccessSettings>('/api/settings/access'),
+  setAccessSettings: (allow: boolean) =>
+    call<AccessSettings>('/api/settings/access', json('PATCH', { allow_multiple_sessions: allow })),
   describe: (key: string) => call<DocumentDescription>(`/api/meta/${encode(key)}`),
   list: (key: string) => call<DocumentRecord[]>(`/api/docs/${encode(key)}`),
   get: (key: string, id: string) => call<DocumentRecord>(`/api/docs/${encode(key)}/${encode(id)}`),
-  create: (key: string, values: Record<string, string>) =>
-    call<DocumentRecord>(`/api/docs/${encode(key)}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(values),
-    }),
+  create: (key: string, values: Record<string, string>) => call<DocumentRecord>(`/api/docs/${encode(key)}`, json('POST', values)),
 }

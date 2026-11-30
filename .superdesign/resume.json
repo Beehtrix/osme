@@ -1,0 +1,230 @@
+{
+  "schemaVersion": 1,
+  "targets": {
+    "sign-in": {
+      "targetKind": "existing-ui",
+      "projectId": "33d73a82-a500-4db6-abd6-809b6f453561",
+      "baselineDraftId": "dd963db6-3fa2-42ca-83a1-fe6b8748504e",
+      "activeDraftId": "e842412c-c0c8-4eb1-b079-ef3a473eabae",
+      "designSystemPath": ".superdesign/design-system.md",
+      "referenceIds": [
+        "brand-itdesk-osme-it-desk-logo-dark.svg",
+        "brand-itdesk-osme-it-desk-logo.svg"
+      ],
+      "brandAssets": {
+        "logo": {
+          "assetKey": "brand-itdesk-osme-it-desk-logo-dark.svg",
+          "url": "https://vgbujcuwptvheqijyjbe.supabase.co/storage/v1/object/public/hmac-uploads/projects/33d73a82-a500-4db6-abd6-809b6f453561/brand-assets/brand-itdesk-osme-it-desk-logo-dark.svg/osme-it-desk-logo-dark.svg",
+          "sourcePath": "brand/itdesk/osme-it-desk-logo-dark.svg"
+        }
+      },
+      "contextFiles": [
+        ".superdesign/design-system.md",
+        ".superdesign/sign-in-brief.md",
+        "src/web/src/access.tsx:1:56",
+        "src/web/src/forms.tsx:1:67",
+        "src/web/src/shell.tsx:122:155",
+        "src/web/src/styles.css:26:232",
+        "src/web/src/styles.css:325:420",
+        "src/web/src/styles.css:561:642",
+        "src/web/src/styles.css:720:738",
+        "src/web/src/styles.css:870:946"
+      ],
+      "fingerprints": {
+        ".superdesign/design-system.md": "464258fc81129f47efa8161ac8cc4ff48b0b3b4f2a0fc11d79cff4ab416b77bf",
+        ".superdesign/sign-in-brief.md": "8484791a1d83fdc7408b45a148a9a031d85a402c33a907c0981aed50ed63fcc8",
+        "src/web/src/access.tsx": "afdaee4e6a00632df82153a9a3de18998fcf3012cae8a6fcad97138b854989ff",
+        "src/web/src/forms.tsx": "aea99e52f2f2dfe057a70716320012cf06da8290f9ab52029e56864ab0b4ebba",
+        "src/web/src/shell.tsx": "8a1a60a0c635b06708bdd060c7db384230cd913df4042b55c2f27b85f9258eb0",
+        "src/web/src/styles.css": "dc32f69618a0e68eced28cf037ab452f0329722e8711c2046cb021969f54f238"
+      },
+      "components": [],
+      "drafts": {
+        "dd963db6-3fa2-42ca-83a1-fe6b8748504e": {
+          "title": "Entrada actual (reproducción)",
+          "visualDirection": "baseline: two halves, OSME logo, bare form",
+          "currentVersion": 1
+        },
+        "0510dd6b-0cf2-4130-aaa2-41f0ad307ed6": {
+          "title": "Variación A — mismo marco que la aplicación",
+          "visualDirection": "petrol app header with IT Desk logo, breadcrumb band, one centered panel with title band",
+          "parentDraftId": "dd963db6-3fa2-42ca-83a1-fe6b8748504e",
+          "currentVersion": 1
+        },
+        "e842412c-c0c8-4eb1-b079-ef3a473eabae": {
+          "title": "Variación B — dos mitades, refinadas",
+          "visualDirection": "petrol left half with IT Desk logo, company and welcome line; form in a panel on the right",
+          "parentDraftId": "dd963db6-3fa2-42ca-83a1-fe6b8748504e",
+          "currentVersion": 1
+        }
+      },
+      "updatedAt": "2026-11-28T00:00:00Z"
+    },
+    "loading": {
+      "targetKind": "existing-ui",
+      "projectId": "33d73a82-a500-4db6-abd6-809b6f453561",
+      "activeDraftId": "d0a50b40-a35b-464e-b576-13f9f25ad897",
+      "designSystemPath": ".superdesign/design-system.md",
+      "referenceIds": [
+        "brand-itdesk-osme-it-desk-logo-dark.svg"
+      ],
+      "brandAssets": {
+        "logo": {
+          "assetKey": "brand-itdesk-osme-it-desk-logo-dark.svg",
+          "url": "https://vgbujcuwptvheqijyjbe.supabase.co/storage/v1/object/public/hmac-uploads/projects/33d73a82-a500-4db6-abd6-809b6f453561/brand-assets/brand-itdesk-osme-it-desk-logo-dark.svg/osme-it-desk-logo-dark.svg",
+          "sourcePath": "brand/itdesk/osme-it-desk-logo-dark.svg"
+        }
+      },
+      "contextFiles": [
+        ".superdesign/design-system.md",
+        ".superdesign/loading-brief.md",
+        "src/web/src/loading.tsx",
+        "src/web/src/styles.css:26:99",
+        "src/web/src/styles.css:352:393"
+      ],
+      "fingerprints": {},
+      "components": [],
+      "drafts": {
+        "d0a50b40-a35b-464e-b576-13f9f25ad897": {
+          "title": "Carga A — centrada",
+          "visualDirection": "full petrol, IT Desk logo centered, thin teal bar and small text under it; hand-authored import, no baseline reproduction (the current screen has no styles)",
+          "currentVersion": 1
+        },
+        "69de871c-8712-4bf2-a790-75c02bc87f51": {
+          "title": "Carga B — continuidad con la entrada",
+          "visualDirection": "full petrol laid out like the sign-in brand half: logo top-left, big 'Cargando…' with bar in the middle, licence at the bottom; hand-authored import",
+          "currentVersion": 1
+        }
+      },
+      "updatedAt": "2026-11-28T00:00:00Z"
+    },
+    "setup": {
+      "targetKind": "existing-ui",
+      "projectId": "33d73a82-a500-4db6-abd6-809b6f453561",
+      "activeDraftId": "b1f47916-9973-4207-848d-28ffe8506fea",
+      "designSystemPath": ".superdesign/design-system.md",
+      "referenceIds": [
+        "525d3a40-72d6-436a-9e7f-7fea39f14425",
+        "brand-itdesk-osme-it-desk-logo-dark.svg"
+      ],
+      "brandAssets": {
+        "logo": {
+          "assetKey": "brand-itdesk-osme-it-desk-logo-dark.svg",
+          "url": "https://vgbujcuwptvheqijyjbe.supabase.co/storage/v1/object/public/hmac-uploads/projects/33d73a82-a500-4db6-abd6-809b6f453561/brand-assets/brand-itdesk-osme-it-desk-logo-dark.svg/osme-it-desk-logo-dark.svg",
+          "sourcePath": "brand/itdesk/osme-it-desk-logo-dark.svg"
+        }
+      },
+      "contextFiles": [
+        ".superdesign/design-system.md",
+        "src/web/src/access.tsx:1:68",
+        "src/web/src/access.tsx:113:218",
+        "src/web/src/forms.tsx",
+        "src/web/src/styles.css:26:156",
+        "src/web/src/styles.css:352:394",
+        "src/web/src/styles.css:561:756",
+        "src/web/src/styles.css:971:1084"
+      ],
+      "fingerprints": {
+        ".superdesign/design-system.md": "464258fc81129f47efa8161ac8cc4ff48b0b3b4f2a0fc11d79cff4ab416b77bf",
+        "src/web/src/access.tsx": "2e83e00bc65045b8cf18a097559319ba4151066cd5e463ff44b40ab8accbcd27",
+        "src/web/src/forms.tsx": "be46a011d52ead16d9bbc7ba9ff22491f458b04d1987352d77b8a52d5ea23b7f",
+        "src/web/src/styles.css": "010d4fcc701565beed33947d011b39fbf2e05c9c7107fdfd0542b6f8c7c8e3be"
+      },
+      "components": [],
+      "drafts": {
+        "b1f47916-9973-4207-848d-28ffe8506fea": {
+          "title": "Primer arranque A — panel con secciones",
+          "visualDirection": "exploration only, 'evolución de la marca' (soft shadows, 16px/10px radii, hexagon motif): 38/62 halves, brand half lists the three things created, one floating panel with four labelled sections (Empresa, Administrador, Acceso, Verificación) and a single submit; hand-authored import, no baseline reproduction (out of credits). No direction selected yet by the user",
+          "currentVersion": 1
+        },
+        "9c8b5da2-2ea2-467a-be98-232b3192aaa5": {
+          "title": "Primer arranque B — por pasos",
+          "visualDirection": "exploration only, same evolved style: 42/58 halves, vertical stepper on the brand half (Empresa, Tu cuenta, Acceso), right half shows step 3 with progress bar, access fields, installation code and Atrás / Crear empresa y entrar; hand-authored import",
+          "currentVersion": 1
+        }
+      },
+      "updatedAt": "2026-11-28T00:00:00Z"
+    },
+    "frame": {
+      "targetKind": "existing-ui",
+      "projectId": "33d73a82-a500-4db6-abd6-809b6f453561",
+      "activeDraftId": "6034da37-1239-41b9-92cf-465702bf65d4",
+      "designSystemPath": ".superdesign/design-system.md",
+      "referenceIds": [
+        "brand-itdesk-osme-it-desk-logo-dark.svg"
+      ],
+      "brandAssets": {
+        "logo": {
+          "assetKey": "brand-itdesk-osme-it-desk-logo-dark.svg",
+          "url": "https://vgbujcuwptvheqijyjbe.supabase.co/storage/v1/object/public/hmac-uploads/projects/33d73a82-a500-4db6-abd6-809b6f453561/brand-assets/brand-itdesk-osme-it-desk-logo-dark.svg/osme-it-desk-logo-dark.svg",
+          "sourcePath": "brand/itdesk/osme-it-desk-logo-dark.svg"
+        }
+      },
+      "contextFiles": [
+        ".superdesign/design-system.md",
+        "src/web/src/shell.tsx:118:260",
+        "src/web/src/styles.css:26:156",
+        "src/web/src/styles.css:157:560"
+      ],
+      "fingerprints": {
+        ".superdesign/design-system.md": "464258fc81129f47efa8161ac8cc4ff48b0b3b4f2a0fc11d79cff4ab416b77bf",
+        "src/web/src/shell.tsx": "8a1a60a0c635b06708bdd060c7db384230cd913df4042b55c2f27b85f9258eb0",
+        "src/web/src/styles.css": "681dc61655b73281c461df8b24092ba0c5b6835c4397cabd72cf1ec741cada4b"
+      },
+      "components": [],
+      "drafts": {
+        "f544b042-f147-4653-bbf0-2e00d40d4c26": {
+          "title": "Estructura A — encabezado con menú · Institucional",
+          "visualDirection": "A: slim petrol header with an account menu (password, leave), light sidebar with tighter rows, crumbs fused above the title without the company, count next to the title, table of tickets; current Institucional rules; hand-authored import, no baseline reproduction (out of credits). No direction selected yet by the user",
+          "currentVersion": 1
+        },
+        "f9ad6f40-cb44-4c19-a31d-aeb3286871ee": {
+          "title": "Estructura A — encabezado con menú · estilo nuevo",
+          "visualDirection": "A in the evolved style: soft shadows, 10/16px radii, 34px title, no rule under the title; hand-authored import, no baseline reproduction (out of credits). No direction selected yet by the user",
+          "currentVersion": 1
+        },
+        "7ab9074e-517e-4a5d-9e7a-5fdfbd186bce": {
+          "title": "Estructura B — barra lateral petróleo · Institucional",
+          "visualDirection": "B: no top header; petrol sidebar carries logo, company, search, navigation and the account at the bottom; white strip with toggle and crumbs over the content; Institucional rules. Note: decision 0024 discarded a classic dark sidebar; hand-authored import, no baseline reproduction (out of credits). No direction selected yet by the user",
+          "currentVersion": 1
+        },
+        "685bad54-df17-4ba1-97c4-b1f8b34ec3b1": {
+          "title": "Estructura B — barra lateral petróleo · estilo nuevo",
+          "visualDirection": "B in the evolved style; hand-authored import, no baseline reproduction (out of credits). No direction selected yet by the user",
+          "currentVersion": 1
+        },
+        "30577b7d-0356-4653-a843-34111f937478": {
+          "title": "Estructura A — lista vacía · estilo nuevo",
+          "visualDirection": "A with the empty list: tall centered block with a ticket mark, a title, a line and the create button; hand-authored import, no baseline reproduction (out of credits). No direction selected yet by the user",
+          "currentVersion": 1
+        },
+        "b7f1bc7d-10e2-4d30-8a3a-93f8b2696be6": {
+          "title": "Estructura B — lista vacía · estilo nuevo",
+          "visualDirection": "B with the same empty block; hand-authored import, no baseline reproduction (out of credits). No direction selected yet by the user",
+          "currentVersion": 1
+        },
+        "4f0a6f9b-630c-4992-a550-9a9212276766": {
+          "title": "Sistema · hoja de componentes",
+          "visualDirection": "sheet: colour, type, shape, buttons, status and priority, stat tiles, fields and notices, page header, card, empty state; hand-authored import. Component system proposal after the user rejected the four frame drafts as too basic: status colours (ok/warn/bad/info), Lucide icons, soft card shadows, 8/12px radii, dark petrol top bar with module switch and search, light sidebar with icons and counts. Not decided yet",
+          "currentVersion": 1
+        },
+        "6034da37-1239-41b9-92cf-465702bf65d4": {
+          "title": "Sistema · lista de tickets",
+          "visualDirection": "ticket list: page header, four stat tiles, tabs with counts, toolbar, table with folio, priority, status, assignee and age, alarm edge on overdue rows; hand-authored import. Component system proposal after the user rejected the four frame drafts as too basic: status colours (ok/warn/bad/info), Lucide icons, soft card shadows, 8/12px radii, dark petrol top bar with module switch and search, light sidebar with icons and counts. Not decided yet",
+          "currentVersion": 1
+        },
+        "60e34f76-77ef-4dd9-8bf7-4a1f55a4be3d": {
+          "title": "Sistema · detalle de ticket",
+          "visualDirection": "ticket detail: header with status and actions, overdue notice, description, activity timeline, data card, attention-time meter; hand-authored import. Component system proposal after the user rejected the four frame drafts as too basic: status colours (ok/warn/bad/info), Lucide icons, soft card shadows, 8/12px radii, dark petrol top bar with module switch and search, light sidebar with icons and counts. Not decided yet",
+          "currentVersion": 1
+        },
+        "5acbe4de-5a9a-43fb-969b-d7ec8eb97f56": {
+          "title": "Sistema · formulario de ticket",
+          "visualDirection": "new ticket form: sectioned card, priority as three choice cards, footer actions, side help; hand-authored import. Component system proposal after the user rejected the four frame drafts as too basic: status colours (ok/warn/bad/info), Lucide icons, soft card shadows, 8/12px radii, dark petrol top bar with module switch and search, light sidebar with icons and counts. Not decided yet",
+          "currentVersion": 1
+        }
+      },
+      "updatedAt": "2026-11-28T00:00:00Z"
+    }
+  }
+}

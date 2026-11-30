@@ -54,6 +54,20 @@ Decidido por DataDave-Dev el 2026-11-28. Mecanismo y reglas en la [decisión 002
 
 Sin decidir todavía: qué valores de fábrica trae cada catálogo. Se pregunta al detallar el change de cada uno.
 
+### 2.2.2 Ampliación del 2026-11-30 **[D]**
+
+Decidido por DataDave-Dev el 2026-11-30, en la [decisión 0034](../../decisiones/0034-alcance-de-ti-interno-tras-el-catalogo.md). Amplía el alcance de esta fase.
+
+| Entrega | Qué se agrega |
+|---|---|
+| change 0-3-1 | La bitácora de cambios solo admite inserciones y se exporta a Excel/CSV con permiso propio |
+| 0.2 | Un rol puede limitarse a empresa y sucursal; puesto y jefe directo en el directorio de empleados |
+| 0.4 | Equipo con estado operativo (catálogo) y situación administrativa (la mueve el sistema), que incluye extraviado y robado; transferencia entre empresas o sucursales como movimiento propio; licencias asignables a equipo o a persona, con costo y renovación; la clave de licencia no se guarda en el módulo |
+| 0.5 | Calendario de atención por empresa (horarios y festivos), con excepción por sucursal; tipo base de estado "en espera", que pausa el plazo; permiso por acción de negocio; acciones masivas en las listas; escalamiento y cierre automático se arman con las reglas automáticas, no vienen de fábrica |
+| 0.6 | Búsqueda global en el núcleo |
+
+En la tabla de catálogos, "Estado del equipo" es el estado operativo.
+
 ### 2.3 Portal del empleado **[D]**
 
 El empleado común tiene una cuenta ligera que solo ve el autoservicio; no ve el ERP.

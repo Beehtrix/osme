@@ -3,13 +3,12 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test } from 'vitest'
 import App from './App'
-import { ok, record, rejected, request, serve } from './test-helpers'
+import { frame, ok, record, rejected, request, serve } from './test-helpers'
 
-const META = 'GET /api/meta'
 const DESCRIPTION = 'GET /api/meta/sample.request'
 const LIST = 'GET /api/docs/sample.request'
 const CREATE = 'POST /api/docs/sample.request'
-const base = { [META]: ok([{ key: request.key, label: request.label }]), [DESCRIPTION]: ok(request) }
+const base = { ...frame(), [DESCRIPTION]: ok(request) }
 
 function open(hash: string) {
   window.location.hash = hash
@@ -20,7 +19,8 @@ test('the list shows the records in the order received, with the columns of the 
   serve({ ...base, [LIST]: ok([record('2', 'Newest', 'two'), record('1', 'Oldest')]) })
   open('#/sample.request')
 
-  expect(screen.getByRole('status')).toHaveTextContent('Cargando')
+  // An answer that comes quickly shows nothing of loading: nothing blinks.
+  expect(screen.queryByRole('status')).not.toBeInTheDocument()
   const rows = await screen.findAllByRole('row')
 
   expect(within(rows[0]).getAllByRole('columnheader').map((th) => th.textContent)).toEqual(['Subject', 'Kind', 'Created'])
@@ -57,6 +57,8 @@ test('when the server does not answer the list says so and retries on request', 
   open('#/sample.request')
 
   expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo hablar con el servidor')
+  // A screen with nothing else to show says it centred, not as a band above the content.
+  expect(screen.getByRole('alert')).toHaveClass('screen-message', 'danger')
   expect(screen.queryByRole('status')).not.toBeInTheDocument()
 
   alive = true
@@ -69,10 +71,26 @@ test('the form has one control per writable field, of the right kind, with the r
   serve(base)
   open('#/sample.request/new')
 
-  expect(await screen.findByRole('textbox', { name: /Subject.*obligatorio/ })).toBeRequired()
+  expect(await screen.findByRole('textbox', { name: 'Subject' })).toBeRequired()
+  expect(screen.queryByText(/obligatorio/)).not.toBeInTheDocument()
+  // One asterisk per required field: Subject and Kind, not Notes.
+  expect(screen.getAllByText('*')).toHaveLength(2)
   expect(screen.getByRole('textbox', { name: 'Notes' }).tagName).toBe('TEXTAREA')
-  expect(screen.getByRole('combobox', { name: /Kind.*obligatorio/ })).toHaveValue('one')
+  expect(screen.getByRole('combobox', { name: 'Kind' })).toHaveValue('one')
   expect(screen.queryByLabelText(/Created/)).not.toBeInTheDocument()
+})
+
+test('creating is a screen of its own: the list is not there, and cancelling goes back to it', async () => {
+  serve({ ...base, [LIST]: ok([record('1', 'Only')]) })
+  open('#/sample.request')
+  await userEvent.click(await screen.findByRole('link', { name: 'Nuevo' }))
+
+  expect(await screen.findByLabelText('Subject')).toBeInTheDocument()
+  expect(screen.queryByRole('table')).not.toBeInTheDocument()
+
+  await userEvent.click(screen.getByRole('link', { name: 'Cancelar' }))
+  expect(await screen.findByRole('table')).toBeInTheDocument()
+  expect(screen.queryByLabelText('Subject')).not.toBeInTheDocument()
 })
 
 test('an accepted record leads to the list with the new record on top', async () => {
@@ -103,16 +121,17 @@ test('a rejected record marks the field with the reason and keeps what was typed
   serve({
     ...base,
     [CREATE]: rejected('validation', [
-      { field: 'subject', code: 'required', maxLength: null, options: null },
+      { field: 'subject', code: 'too_long', maxLength: 50, options: null },
       { field: 'kind', code: 'invalid_option', maxLength: null, options: ['one', 'two'] },
     ]),
   })
   open('#/sample.request/new')
 
   await userEvent.type(await screen.findByLabelText('Notes'), 'Do not lose me')
+  await userEvent.type(screen.getByLabelText('Subject'), 'Too much')
   await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
 
-  const subject = await screen.findByRole('textbox', { name: /Subject/, description: 'Este dato es obligatorio.' })
+  const subject = await screen.findByRole('textbox', { name: /Subject/, description: 'Máximo 50 caracteres.' })
   expect(subject).toBeInvalid()
   expect(subject).toHaveFocus()
   expect(screen.getByLabelText(/Kind/)).toHaveAccessibleDescription('Elige una de estas: First kind, Second kind.')
@@ -120,6 +139,29 @@ test('a rejected record marks the field with the reason and keeps what was typed
   expect(screen.getByLabelText('Notes')).not.toBeInvalid()
   expect(screen.getByRole('button', { name: 'Guardar' })).toBeEnabled()
   expect(window.location.hash).toBe('#/sample.request/new')
+})
+
+test('a record without something required is not sent: the field says so, takes the cursor and clears once filled', async () => {
+  const fetchMock = serve({ ...base, [LIST]: ok([record('1', 'Now yes')]), [CREATE]: ok(record('1', 'Now yes')) })
+  open('#/sample.request/new')
+
+  await userEvent.type(await screen.findByLabelText('Notes'), 'Do not lose me')
+  await userEvent.type(screen.getByLabelText('Subject'), '   ')
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+
+  const subject = screen.getByLabelText('Subject')
+  expect(subject).toBeInvalid()
+  expect(subject).toHaveAccessibleDescription('Este dato es obligatorio.')
+  expect(subject).toHaveFocus()
+  expect(screen.getByRole('alert')).toHaveTextContent('Hay datos por corregir.')
+  expect(screen.getByLabelText('Notes')).toHaveValue('Do not lose me')
+  expect(screen.getByRole('button', { name: 'Guardar' })).toBeEnabled()
+  expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(0)
+
+  await userEvent.type(subject, 'Now yes')
+  expect(subject).not.toBeInvalid()
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+  await waitFor(() => expect(window.location.hash).toBe('#/sample.request'))
 })
 
 test('saving twice in a row creates a single record', async () => {
@@ -164,7 +206,9 @@ test('a record opens with all its fields, and one that does not exist says so', 
 
   expect(await screen.findByText('Every detail')).toBeInTheDocument()
   expect(screen.getAllByRole('term').map((dt) => dt.textContent)).toEqual(['Subject', 'Notes', 'Kind', 'Created'])
+  expect(screen.queryByRole('table')).not.toBeInTheDocument()
 
   window.location.hash = '#/sample.request/9'
   expect(await screen.findByRole('alert')).toHaveTextContent('No se encontró')
+  expect(screen.getByRole('alert')).toHaveClass('screen-message', 'warning')
 })

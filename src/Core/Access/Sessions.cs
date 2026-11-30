@@ -29,12 +29,33 @@ public sealed class Sessions(NpgsqlDataSource dataSource, TimeProvider clock)
     /// <summary>Starts a session and returns its token. The caller has already checked the password.</summary>
     public async Task<string> CreateAsync(Guid userAccountId, CancellationToken cancel = default)
     {
+        await using var connection = await dataSource.OpenConnectionAsync(cancel);
+        await using var transaction = await connection.BeginTransactionAsync(cancel);
+
+        // One at a time per account: two sign-ins at once cannot both sweep and then both stay.
+        await using (var hold = new NpgsqlCommand(
+            "SELECT 1 FROM core.user_account WHERE id = $1 FOR UPDATE", connection, transaction))
+        {
+            hold.Parameters.AddWithValue(userAccountId);
+            await hold.ExecuteNonQueryAsync(cancel);
+        }
+
+        var token = await CreateAsync(connection, transaction, userAccountId, cancel);
+        await transaction.CommitAsync(cancel);
+        return token;
+    }
+
+    /// <summary>
+    /// Starts a session inside the caller's transaction, which holds the row of the account locked:
+    /// the session exists only if that transaction commits, and whoever changes the account next
+    /// (deactivating it, a new password) already sees it.
+    /// </summary>
+    public async Task<string> CreateAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, Guid userAccountId, CancellationToken cancel = default)
+    {
         var now = clock.GetUtcNow();
         var token = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(TokenBytes));
         var keepOthers = await _settings.GetAsync(CoreSettings.AllowMultipleSessions, fallback: true, cancel);
-
-        await using var connection = await dataSource.OpenConnectionAsync(cancel);
-        await using var transaction = await connection.BeginTransactionAsync(cancel);
 
         // Signing in sweeps this account's expired sessions; when the installation allows a
         // single session, it closes the live ones too.
@@ -63,7 +84,6 @@ public sealed class Sessions(NpgsqlDataSource dataSource, TimeProvider clock)
             await insert.ExecuteNonQueryAsync(cancel);
         }
 
-        await transaction.CommitAsync(cancel);
         return token;
     }
 
@@ -111,6 +131,22 @@ public sealed class Sessions(NpgsqlDataSource dataSource, TimeProvider clock)
         except is { } spared
             ? ExecuteAsync("DELETE FROM core.session WHERE user_account_id = $1 AND id <> $2", cancel, userAccountId, spared)
             : ExecuteAsync("DELETE FROM core.session WHERE user_account_id = $1", cancel, userAccountId);
+
+    /// <summary>
+    /// Ends every session of an account inside the caller's transaction, optionally sparing one:
+    /// the change that takes the access away and the end of the sessions happen together or not at all.
+    /// </summary>
+    public async Task CloseAllAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, Guid userAccountId, Guid? except = null,
+        CancellationToken cancel = default)
+    {
+        await using var close = new NpgsqlCommand(except is null
+            ? "DELETE FROM core.session WHERE user_account_id = $1"
+            : "DELETE FROM core.session WHERE user_account_id = $1 AND id <> $2", connection, transaction);
+        close.Parameters.AddWithValue(userAccountId);
+        if (except is { } spared) close.Parameters.AddWithValue(spared);
+        await close.ExecuteNonQueryAsync(cancel);
+    }
 
     private static byte[] HashOf(string token) => SHA256.HashData(Encoding.UTF8.GetBytes(token));
 

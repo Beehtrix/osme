@@ -30,7 +30,7 @@ public class CoreSchemaTests
     [Theory]
     [InlineData("company", CatalogColumns + ",is_active,name")]
     [InlineData("user_account", CatalogColumns
-        + ",display_name,failed_attempts,is_active,locked_until,must_change_password,password_hash,username")]
+        + ",failed_attempts,first_surname,given_name,is_active,locked_until,must_change_password,password_hash,second_surname,username")]
     [InlineData("role", CatalogColumns + ",is_active,is_system,name,origin")]
     [InlineData("role_permission", "created_at,created_by,id,permission,role_id,scope")]
     [InlineData("role_user_account", "created_at,created_by,id,role_id,user_account_id")]
@@ -55,8 +55,8 @@ public class CoreSchemaTests
         await using var database = await TestDatabase.CreateAsync();
         await CoreSchema.EnsureAsync(database.DataSource);
         const string role = "INSERT INTO core.role (id, name, created_at, updated_at) VALUES (gen_random_uuid(), '{0}', now(), now())";
-        const string account = "INSERT INTO core.user_account (id, username, display_name, password_hash, created_at, updated_at) "
-            + "VALUES (gen_random_uuid(), '{0}', 'Someone', 'x', now(), now())";
+        const string account = "INSERT INTO core.user_account (id, username, given_name, first_surname, password_hash, created_at, updated_at) "
+            + "VALUES (gen_random_uuid(), '{0}', 'Someone', 'Else', 'x', now(), now())";
         await database.ScalarAsync<object>(string.Format(role, "Auditor"));
         await database.ScalarAsync<object>(string.Format(account, "mlopez"));
 

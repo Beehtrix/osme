@@ -163,6 +163,53 @@ public class DocumentAccessTests
     }
 
     [Fact]
+    public async Task With_one_role_that_lets_see_and_another_that_lets_create_the_account_sees_and_creates()
+    {
+        var (database, app, administrator) = await StartAsync();
+        await using var _ = database; await using var __ = app;
+        await CreateAsync(administrator, Jobs, "Of the administrator");
+
+        // Auditor sees every job and creates none; Worker creates and sees only its own.
+        var auditor = await AccountAsync(database, app, "auditor", "Auditor");
+        Assert.Equal(HttpStatusCode.Forbidden, (await ApiTests.Send(auditor, HttpMethod.Post, Jobs, new { title = "No" })).Status);
+        Assert.Empty(await TitlesAsync(await AccountAsync(database, app, "worker", "Worker"), Jobs));
+
+        var both = await AccountAsync(database, app, "both", "Auditor", "Worker");
+        await CreateAsync(both, Jobs, "Of both");
+
+        Assert.Equal(["Of both", "Of the administrator"], await TitlesAsync(both, Jobs));
+    }
+
+    [Fact]
+    public async Task A_document_no_role_grants_is_used_by_the_administrator_and_offered_to_nobody_else()
+    {
+        var (database, app, administrator) = await StartAsync();
+        await using var _ = database; await using var __ = app;
+        // Auditor was the only role with the reports: without them, no role grants that document.
+        var roles = (await ApiTests.Send(administrator, HttpMethod.Get, "/api/roles")).Body.GetProperty("data");
+        var auditorRole = roles.EnumerateArray().Single(r => r.GetProperty("name").GetString() == "Auditor").GetProperty("id").GetString();
+        await ApiTests.Send(administrator, HttpMethod.Patch, $"/api/roles/{auditorRole}",
+            new { permissions = new[] { new { key = "gamma.job.read", scope = "all" } } });
+        var granted = await database.ScalarAsync<long>(
+            "SELECT count(*) FROM core.role_permission WHERE permission LIKE 'gamma.report.%'");
+        Assert.Equal(0L, granted);
+
+        var id = await CreateAsync(administrator, Reports, "Yearly");
+
+        Assert.Contains("gamma.report", await OfferedAsync(administrator));
+        Assert.Equal(["Yearly"], await TitlesAsync(administrator, Reports));
+        Assert.Equal(HttpStatusCode.OK, (await ApiTests.Send(administrator, HttpMethod.Get, $"{Reports}/{id}")).Status);
+        foreach (var (username, role) in new[] { ("auditor", "Auditor"), ("worker", "Worker") })
+        {
+            var other = await AccountAsync(database, app, username, role);
+            Assert.DoesNotContain("gamma.report", await OfferedAsync(other));
+            AssertNotFound(await ApiTests.Send(other, HttpMethod.Get, Reports));
+            AssertNotFound(await ApiTests.Send(other, HttpMethod.Get, "/api/meta/gamma.report"));
+            AssertNotFound(await ApiTests.Send(other, HttpMethod.Post, Reports, new { title = "Sneaked in" }));
+        }
+    }
+
+    [Fact]
     public async Task Every_record_keeps_who_created_it_and_the_company_whatever_the_caller_sends()
     {
         var (database, app, administrator) = await StartAsync();

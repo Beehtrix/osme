@@ -8,7 +8,7 @@ namespace Osme.Host;
 /// The catalog of what can be granted and the roles that grant it, for whoever has the Roles
 /// view (change 0-2-1, decisions 6 and 14).
 /// </summary>
-public sealed class RolesApi(Roles roles, PermissionCatalog catalog)
+public sealed class RolesApi(Roles roles, PermissionCatalog catalog, AccessLog log)
 {
     public void MapRoutes(WebApplication app)
     {
@@ -26,10 +26,11 @@ public sealed class RolesApi(Roles roles, PermissionCatalog catalog)
             using (document)
             {
                 var body = document.RootElement;
-                if (!TryText(body, "name", out var name) || !TryGrants(body, out var grants)) return AccessApi.InvalidBody();
-                return Answer(
-                    await roles.CreateAsync(name ?? "", grants ?? [], AccessApi.CallerOf(context).Account.Id, cancel),
-                    StatusCodes.Status201Created);
+                if (!AccessApi.TryText(body, "name", out var name) || !TryGrants(body, out var grants)) return AccessApi.InvalidBody();
+                var actor = AccessApi.ActorOf(context);
+                var change = await roles.CreateAsync(name ?? "", grants ?? [], actor.Id, cancel);
+                if (change.Role is { } created) log.Info("{Actor} created role '{Role}'", actor.Username, created.Name);
+                return Answer(change, StatusCodes.Status201Created);
             }
         });
 
@@ -41,11 +42,13 @@ public sealed class RolesApi(Roles roles, PermissionCatalog catalog)
             using (document)
             {
                 var body = document.RootElement;
-                if (!TryText(body, "name", out var name) || !TryGrants(body, out var grants) || !TryFlag(body, "is_active", out var isActive))
+                if (!AccessApi.TryText(body, "name", out var name) || !TryGrants(body, out var grants)
+                    || !AccessApi.TryFlag(body, "is_active", out var isActive))
                     return AccessApi.InvalidBody();
-                return Answer(
-                    await roles.UpdateAsync(roleId, name, grants, isActive, AccessApi.CallerOf(context).Account.Id, cancel),
-                    StatusCodes.Status200OK);
+                var actor = AccessApi.ActorOf(context);
+                var change = await roles.UpdateAsync(roleId, name, grants, isActive, actor.Id, cancel);
+                if (change.Role is { } changed) log.Info("{Actor} changed role '{Role}'", actor.Username, changed.Name);
+                return Answer(change, StatusCodes.Status200OK);
             }
         });
     }
@@ -60,26 +63,6 @@ public sealed class RolesApi(Roles roles, PermissionCatalog catalog)
         _ => Api.NotFound(),
     };
 
-    // What is absent comes out as null; what is present with another type makes the body invalid.
-
-    private static bool TryText(JsonElement body, string name, out string? value)
-    {
-        value = null;
-        if (!body.TryGetProperty(name, out var found)) return true;
-        if (found.ValueKind != JsonValueKind.String) return false;
-        value = found.GetString();
-        return true;
-    }
-
-    private static bool TryFlag(JsonElement body, string name, out bool? value)
-    {
-        value = null;
-        if (!body.TryGetProperty(name, out var found)) return true;
-        if (found.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) return false;
-        value = found.GetBoolean();
-        return true;
-    }
-
     private static bool TryGrants(JsonElement body, out List<Grant>? grants)
     {
         grants = null;
@@ -89,7 +72,7 @@ public sealed class RolesApi(Roles roles, PermissionCatalog catalog)
         var read = new List<Grant>();
         foreach (var item in found.EnumerateArray())
         {
-            if (item.ValueKind != JsonValueKind.Object || !TryText(item, "key", out var key) || key is null) return false;
+            if (item.ValueKind != JsonValueKind.Object || !AccessApi.TryText(item, "key", out var key) || key is null) return false;
             // A scope that is missing or is not a text is refused later as an invalid scope, naming the permission.
             var scope = item.TryGetProperty("scope", out var given) && given.ValueKind == JsonValueKind.String ? given.GetString()! : "";
             read.Add(new Grant(key, scope));

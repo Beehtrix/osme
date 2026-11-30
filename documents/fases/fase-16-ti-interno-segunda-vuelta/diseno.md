@@ -62,6 +62,19 @@ No son parte del módulo; se instalan como paquete.
 - **Bóveda de contraseñas**: cifrado, llave maestra fuera de la base, registro de quién vio qué y revisión de seguridad propia. Quien no la instala no carga el riesgo.
 - **Descubrimiento automático**: recibe el inventario de un agente de código abierto ya existente y lo vuelca a los equipos de TI por el servicio público. No se escribe un agente propio.
 
+### 2.6 Ampliación del 2026-11-30
+
+Decidido por DataDave-Dev el 2026-11-30, en la [decisión 0034](../../decisiones/0034-alcance-de-ti-interno-tras-el-catalogo.md).
+
+- **Prioridad por impacto y urgencia**: opcional, apagada de fábrica.
+- **Aviso de tickets duplicados** al levantar, por parecido de texto y sin IA; no bloquea.
+- **Incidentes de seguridad informática**: tickets con tipo propio y visibilidad limitada a un rol.
+- **Firma de recibido en pantalla** para las entregas de equipo.
+- **PWA**: instalable y con avisos push, sin trabajo sin conexión.
+- **Respaldos de la empresa**: registro manual de respaldos y de pruebas de restauración, con aviso de vencimiento; el estado automático llega por la API pública.
+- **Servicios tecnológicos y proveedores de internet**: documento "servicio", ligado a contratos y a tickets.
+- **Clave de licencia**: va en la bóveda de contraseñas (sección 2.5), no en el módulo.
+
 ## 3. Descartado
 
 - Chat aparte dentro del ticket y chat previo al ticket.

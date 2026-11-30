@@ -1,0 +1,790 @@
+// SPDX-License-Identifier: LGPL-3.0-or-later
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { expect, test } from 'vitest'
+import App from './App'
+import { account, frame, ok, readTheReview, record, rejected, request, serve, signedOut } from './test-helpers'
+
+const SESSION = 'GET /api/session'
+const screens = { 'GET /api/meta/sample.request': ok(request), 'GET /api/docs/sample.request': ok([record('1', 'Only')]) }
+const temporary = account({ account: { id: 'me', username: 'rsoto', name: 'Rosa Soto', mustChangePassword: true } })
+
+const bodyOf = (fetchMock: ReturnType<typeof serve>, method: string, url: string) =>
+  JSON.parse(fetchMock.mock.calls.find(([u, init]) => u === url && init?.method === method)![1]!.body as string)
+
+const SETUP = (codeRequired = false) => ({ [SESSION]: ok({ state: 'setup_required', codeRequired }) })
+const next = () => userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+const posts = (fetchMock: ReturnType<typeof serve>) => fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')
+
+/** Walks the initial setup up to the step that asks for the username and the password. */
+async function toAccessStep() {
+  await userEvent.type(await screen.findByLabelText('Nombre de la empresa'), 'Acme')
+  await next()
+  await userEvent.type(screen.getByLabelText('Nombre'), 'Ana')
+  await userEvent.type(screen.getByLabelText('Apellido paterno'), 'Admin')
+  await next()
+  return screen.getByLabelText('Contraseña')
+}
+
+// ---- The first screen comes from what the server says ----
+
+test('an installation without company shows the initial setup, and asks for the code only when the server wants it', async () => {
+  serve({ [SESSION]: ok({ state: 'setup_required', codeRequired: false }) })
+  const first = render(<App />)
+
+  expect(await screen.findByRole('heading', { name: '¿Cómo se llama tu empresa?' })).toBeInTheDocument()
+  expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+  await toAccessStep()
+  expect(screen.queryByLabelText('Código de instalación')).not.toBeInTheDocument()
+  first.unmount()
+
+  serve(SETUP(true))
+  render(<App />)
+
+  await toAccessStep()
+  expect(screen.getByLabelText('Código de instalación')).toHaveAccessibleDescription(/consola del servidor/)
+})
+
+test('nobody signed in shows the sign-in screen and nothing else', async () => {
+  serve({ [SESSION]: ok(signedOut) })
+  render(<App />)
+
+  expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeInTheDocument()
+  expect(screen.getByLabelText('Usuario')).toBeInTheDocument()
+  expect(screen.getByLabelText('Contraseña')).toHaveAttribute('type', 'password')
+  expect(screen.getByText(/Pide una temporal/)).toBeInTheDocument()
+  expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+})
+
+test('with a temporary password the only screen is the one that changes it', async () => {
+  serve({ [SESSION]: ok(temporary) })
+  render(<App />)
+
+  expect(await screen.findByText('Tu contraseña es temporal. Cámbiala para continuar.')).toBeInTheDocument()
+  expect(screen.getByLabelText('Contraseña actual')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Salir' })).toBeInTheDocument()
+  expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+})
+
+test('a signed-in account lands in the application', async () => {
+  serve({ ...frame(), ...screens })
+  render(<App />)
+
+  expect(await screen.findByRole('cell', { name: 'Only' })).toBeInTheDocument()
+})
+
+test('when the server does not answer at the start the application says so and retries', async () => {
+  let alive = false
+  serve({
+    [SESSION]: () => {
+      if (!alive) throw new TypeError('Failed to fetch')
+      return ok(signedOut)
+    },
+  })
+  render(<App />)
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo hablar con el servidor')
+  expect(screen.getByRole('alert')).toHaveClass('screen-message', 'danger')
+  alive = true
+  await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
+
+  expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeInTheDocument()
+})
+
+test('an answer of no session on any screen leads to the sign-in screen', async () => {
+  let signedIn = true
+  serve({
+    ...frame(),
+    [SESSION]: () => ok(signedIn ? account() : signedOut),
+    'GET /api/meta/sample.request': ok(request),
+    'GET /api/docs/sample.request': () => {
+      signedIn = false
+      return rejected('unauthenticated')
+    },
+  })
+  window.location.hash = '#/sample.request'
+  render(<App />)
+
+  expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeInTheDocument()
+})
+
+// ---- The half that carries the brand ----
+
+test('the sign-in screen says which company is entered, with the logo of the module, a welcome and the licence', async () => {
+  serve({ [SESSION]: ok(signedOut) })
+  render(<App />)
+
+  const brand = await screen.findByRole('banner')
+  expect(within(brand).getByRole('img', { name: 'OSME IT Desk' })).toHaveAttribute('src', '/api/packages/itdesk/logo-dark')
+  expect(within(brand).getByText('Empresa')).toBeInTheDocument()
+  expect(within(brand).getByText('Acme')).toBeInTheDocument()
+  expect(within(brand).getByText('Mesa de ayuda de TI interno. Entra con tu usuario para ver y registrar tickets.')).toBeInTheDocument()
+  expect(within(brand).getByText('OSME · LGPL-3.0-or-later')).toBeInTheDocument()
+  expect(within(screen.getByRole('main')).getByText('TI interno')).toBeInTheDocument()
+  expect(screen.getByText('Conexión cifrada')).toBeInTheDocument()
+})
+
+test('when the module brings no logo the screens before a session show the one of OSME', async () => {
+  serve({ [SESSION]: ok(signedOut) })
+  render(<App />)
+
+  fireEvent.error(await screen.findByRole('img', { name: 'OSME IT Desk' }))
+
+  expect(screen.getByRole('img', { name: 'OSME' })).not.toHaveAttribute('src', expect.stringContaining('/api/'))
+  expect(screen.queryByRole('img', { name: 'OSME IT Desk' })).not.toBeInTheDocument()
+})
+
+test('the initial setup and the temporary password carry the same half, without the welcome of the sign-in', async () => {
+  serve({ [SESSION]: ok({ state: 'setup_required', codeRequired: false }) })
+  const first = render(<App />)
+
+  const setup = await screen.findByRole('banner')
+  expect(within(setup).getByRole('img', { name: 'OSME IT Desk' })).toBeInTheDocument()
+  expect(within(setup).getByText('OSME · LGPL-3.0-or-later')).toBeInTheDocument()
+  expect(within(setup).getByText('Pon en marcha tu instalación')).toBeInTheDocument()
+  expect(within(setup).getByText('Se hace una sola vez en esta instalación.')).toBeInTheDocument()
+  expect(screen.queryByText(/Mesa de ayuda/)).not.toBeInTheDocument()
+  first.unmount()
+
+  serve({ [SESSION]: ok(temporary) })
+  render(<App />)
+
+  const change = await screen.findByRole('banner')
+  expect(within(change).getByRole('img', { name: 'OSME IT Desk' })).toBeInTheDocument()
+  expect(within(change).getByText('Acme')).toBeInTheDocument()
+  expect(within(change).getByText('OSME · LGPL-3.0-or-later')).toBeInTheDocument()
+  expect(screen.queryByText(/Mesa de ayuda/)).not.toBeInTheDocument()
+})
+
+test('the three screens before a session share one brand half, with the hexagon of the logo behind it', async () => {
+  for (const state of [{ state: 'setup_required', codeRequired: false }, signedOut, temporary]) {
+    serve({ [SESSION]: ok(state) })
+    const shown = render(<App />)
+
+    const brand = await screen.findByRole('banner')
+    expect(brand).toHaveClass('door-brand')
+    expect(brand.querySelector('svg.door-motif')).toHaveAttribute('aria-hidden', 'true')
+    shown.unmount()
+  }
+})
+
+// ---- Signing in ----
+
+test('the password of the sign-in can be shown and hidden again, and only there', async () => {
+  serve({ [SESSION]: ok(signedOut) })
+  const first = render(<App />)
+  const password = await screen.findByLabelText('Contraseña')
+  const show = screen.getByRole('button', { name: 'Mostrar contraseña' })
+  await userEvent.type(password, 'Abcdef1!')
+
+  expect(show).toHaveAttribute('aria-pressed', 'false')
+  await userEvent.click(show)
+  expect(password).toHaveAttribute('type', 'text')
+  expect(password).toHaveValue('Abcdef1!')
+  expect(show).toHaveAttribute('aria-pressed', 'true')
+
+  await userEvent.click(show)
+  expect(password).toHaveAttribute('type', 'password')
+  first.unmount()
+
+  serve({ [SESSION]: ok({ state: 'setup_required', codeRequired: false }) })
+  render(<App />)
+  await toAccessStep()
+  expect(screen.queryByRole('button', { name: 'Mostrar contraseña' })).not.toBeInTheDocument()
+})
+
+
+test('the right username and password get into the application, from the keyboard', async () => {
+  const fetchMock = serve({ ...frame(), [SESSION]: ok(signedOut), 'POST /api/session': ok(account()), ...screens })
+  render(<App />)
+
+  await userEvent.type(await screen.findByLabelText('Usuario'), 'admin')
+  await userEvent.type(screen.getByLabelText('Contraseña'), 'Abcdef1!{Enter}')
+
+  expect(await screen.findByRole('cell', { name: 'Only' })).toBeInTheDocument()
+  expect(bodyOf(fetchMock, 'POST', '/api/session')).toEqual({ username: 'admin', password: 'Abcdef1!' })
+  // Inside, the screen names the account and offers what its roles grant.
+  expect(screen.getByRole('banner')).toHaveTextContent('Ana Admin')
+  const sections = within(screen.getByRole('navigation', { name: 'Secciones' }))
+  expect(sections.getAllByRole('link').map((link) => link.textContent)).toEqual(['Request', 'Usuarios', 'Roles', 'Ajustes de acceso'])
+})
+
+test('a refused sign-in says so without saying which was wrong, and can be tried again', async () => {
+  serve({ [SESSION]: ok(signedOut), 'POST /api/session': rejected('invalid_credentials') })
+  render(<App />)
+
+  await userEvent.type(await screen.findByLabelText('Usuario'), 'admin')
+  await userEvent.type(screen.getByLabelText('Contraseña'), 'nope')
+  await userEvent.click(screen.getByRole('button', { name: 'Entrar' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('El usuario o la contraseña no son correctos.')
+  expect(screen.getByLabelText('Usuario')).toHaveValue('admin')
+  expect(screen.getByRole('button', { name: 'Entrar' })).toBeEnabled()
+})
+
+test('too many sign-ins are told apart from a wrong one, and say how long to wait', async () => {
+  serve({ [SESSION]: ok(signedOut), 'POST /api/session': rejected('too_many_attempts') })
+  render(<App />)
+
+  await userEvent.type(await screen.findByLabelText('Usuario'), 'admin')
+  await userEvent.type(screen.getByLabelText('Contraseña'), 'Abcdef1!')
+  await userEvent.click(screen.getByRole('button', { name: 'Entrar' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Demasiados intentos. Espera un minuto y vuelve a intentarlo.')
+  expect(screen.getByLabelText('Usuario')).toHaveValue('admin')
+  expect(screen.getByRole('button', { name: 'Entrar' })).toBeEnabled()
+})
+
+// ---- Remembering the username ----
+
+const REMEMBERED = 'osme.username'
+const remember = () => screen.getByRole('checkbox', { name: 'Recordar mi usuario' })
+
+async function enter(username: string, password = 'Abcdef1!') {
+  const box = await screen.findByLabelText('Usuario')
+  await userEvent.clear(box)
+  await userEvent.type(box, username)
+  await userEvent.type(screen.getByLabelText('Contraseña'), password)
+  await userEvent.click(screen.getByRole('button', { name: 'Entrar' }))
+}
+
+test('the first time nothing is remembered: the box is unticked, the username empty and no field takes the focus', async () => {
+  serve({ [SESSION]: ok(signedOut) })
+  render(<App />)
+
+  expect(await screen.findByLabelText('Usuario')).toHaveValue('')
+  expect(remember()).not.toBeChecked()
+  expect(document.body).toHaveFocus()
+})
+
+test('entering with the box ticked remembers the username, and only the username, for the next time', async () => {
+  serve({ ...frame(), [SESSION]: ok(signedOut), 'POST /api/session': ok(account()), ...screens })
+  const first = render(<App />)
+  await screen.findByLabelText('Usuario')
+  await userEvent.click(remember())
+  await enter('admin')
+  expect(await screen.findByRole('cell', { name: 'Only' })).toBeInTheDocument()
+
+  expect(window.localStorage.getItem(REMEMBERED)).toBe('admin')
+  expect(JSON.stringify({ ...window.localStorage })).not.toContain('Abcdef1!')
+  first.unmount()
+
+  serve({ [SESSION]: ok(signedOut) })
+  render(<App />)
+
+  expect(await screen.findByLabelText('Usuario')).toHaveValue('admin')
+  expect(remember()).toBeChecked()
+  expect(screen.getByLabelText('Contraseña')).toHaveValue('')
+  await waitFor(() => expect(screen.getByLabelText('Contraseña')).toHaveFocus())
+})
+
+test('a refused sign-in remembers nothing, and does not forget what was remembered', async () => {
+  serve({ [SESSION]: ok(signedOut), 'POST /api/session': rejected('invalid_credentials') })
+  const first = render(<App />)
+  await screen.findByLabelText('Usuario')
+  await userEvent.click(remember())
+  await enter('admn', 'nope')
+  await screen.findByRole('alert')
+
+  expect(window.localStorage.getItem(REMEMBERED)).toBeNull()
+  first.unmount()
+
+  window.localStorage.setItem(REMEMBERED, 'admin')
+  render(<App />)
+  await screen.findByLabelText('Usuario')
+  await userEvent.click(remember())
+  await enter('admn', 'nope')
+  await screen.findByRole('alert')
+
+  expect(window.localStorage.getItem(REMEMBERED)).toBe('admin')
+})
+
+test('entering with the box unticked forgets the username that was remembered', async () => {
+  window.localStorage.setItem(REMEMBERED, 'admin')
+  serve({ ...frame(), [SESSION]: ok(signedOut), 'POST /api/session': ok(account()), ...screens })
+  render(<App />)
+  expect(await screen.findByLabelText('Usuario')).toHaveValue('admin')
+
+  await userEvent.click(remember())
+  expect(window.localStorage.getItem(REMEMBERED)).toBe('admin')
+  await userEvent.type(screen.getByLabelText('Contraseña'), 'Abcdef1!')
+  await userEvent.click(screen.getByRole('button', { name: 'Entrar' }))
+  expect(await screen.findByRole('cell', { name: 'Only' })).toBeInTheDocument()
+
+  expect(window.localStorage.getItem(REMEMBERED)).toBeNull()
+})
+
+// ---- Initial setup ----
+
+/** Fills the three steps that ask for something and stops at the review. */
+async function fillSetup(password = 'Abcdef1!', repeat = password, code?: string) {
+  await userEvent.type(await screen.findByLabelText('Nombre de la empresa'), 'Acme')
+  await next()
+  await userEvent.type(screen.getByLabelText('Nombre'), 'Ana')
+  await userEvent.type(screen.getByLabelText('Apellido paterno'), 'Admin')
+  await next()
+  await userEvent.type(screen.getByLabelText('Usuario'), 'admin')
+  await userEvent.type(screen.getByLabelText('Contraseña'), password)
+  await userEvent.type(screen.getByLabelText('Repetir contraseña'), repeat)
+  if (code) await userEvent.type(screen.getByLabelText('Código de instalación'), code)
+  await next()
+}
+
+const create = () => {
+  readTheReview()
+  return userEvent.click(screen.getByRole('button', { name: 'Crear empresa y entrar' }))
+}
+const stepNames = () => within(screen.getByRole('list', { name: 'Pasos' })).getAllByRole('listitem')
+
+test('the setup is asked in four steps, one at a time, and says which one is being filled', async () => {
+  const fetchMock = serve(SETUP())
+  render(<App />)
+
+  expect(await screen.findByRole('heading', { name: '¿Cómo se llama tu empresa?' })).toBeInTheDocument()
+  expect(screen.getByText('Es el nombre que verán todos al entrar.')).toBeInTheDocument()
+  expect(screen.getByText('Paso 1 de 4')).toBeInTheDocument()
+  expect(stepNames().map((step) => step.textContent)).toEqual(['1Empresa', '2Tu cuenta', '3Acceso', '4Revisar'])
+  expect(stepNames()[0]).toHaveAttribute('aria-current', 'step')
+  expect(screen.queryByLabelText('Nombre')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Anterior' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Crear empresa y entrar' })).not.toBeInTheDocument()
+
+  await userEvent.type(screen.getByLabelText('Nombre de la empresa'), 'Acme{Enter}')
+
+  expect(screen.getByRole('heading', { name: '¿Quién administra?' })).toBeInTheDocument()
+  expect(screen.getByText('Tus datos: serás la primera persona con acceso.')).toBeInTheDocument()
+  expect(screen.getByText('Paso 2 de 4')).toBeInTheDocument()
+  expect(screen.queryByLabelText('Nombre de la empresa')).not.toBeInTheDocument()
+  expect(screen.getByLabelText('Apellido materno (opcional)')).toBeInTheDocument()
+  expect(stepNames()[0]).toHaveClass('done')
+  expect(stepNames()[0]).toHaveTextContent('EmpresaAcme')
+  expect(stepNames()[1]).toHaveAttribute('aria-current', 'step')
+
+  await userEvent.type(screen.getByLabelText('Nombre'), 'Ana')
+  await userEvent.type(screen.getByLabelText('Apellido paterno'), 'Admin')
+  await next()
+
+  expect(screen.getByRole('heading', { name: 'Elige cómo vas a entrar' })).toBeInTheDocument()
+  expect(screen.getByText('Tu usuario y tu contraseña de administrador.')).toBeInTheDocument()
+  expect(screen.getByText('Paso 3 de 4')).toBeInTheDocument()
+  expect(stepNames()[1]).toHaveTextContent('Tu cuentaAna Admin')
+  expect(posts(fetchMock)).toHaveLength(0)
+})
+
+test('going back keeps what was typed in every step', async () => {
+  serve(SETUP())
+  render(<App />)
+  await fillSetup()
+
+  await userEvent.click(screen.getByRole('button', { name: 'Anterior' }))
+  expect(screen.getByLabelText('Usuario')).toHaveValue('admin')
+  expect(screen.getByLabelText('Contraseña')).toHaveValue('Abcdef1!')
+  expect(screen.getByLabelText('Repetir contraseña')).toHaveValue('Abcdef1!')
+
+  await userEvent.click(screen.getByRole('button', { name: 'Anterior' }))
+  expect(screen.getByLabelText('Nombre')).toHaveValue('Ana')
+
+  await userEvent.click(screen.getByRole('button', { name: 'Anterior' }))
+  expect(screen.getByLabelText('Nombre de la empresa')).toHaveValue('Acme')
+  expect(stepNames()[0]).not.toHaveClass('done')
+})
+
+test('changing of step, forward or back, leaves the cursor in the first field of the step that arrives', async () => {
+  serve(SETUP())
+  render(<App />)
+
+  await userEvent.type(await screen.findByLabelText('Nombre de la empresa'), 'Acme')
+  await next()
+  await waitFor(() => expect(screen.getByLabelText('Nombre')).toHaveFocus())
+
+  await userEvent.type(screen.getByLabelText('Nombre'), 'Ana')
+  await userEvent.type(screen.getByLabelText('Apellido paterno'), 'Admin')
+  await next()
+  await waitFor(() => expect(screen.getByLabelText('Usuario')).toHaveFocus())
+
+  await userEvent.click(screen.getByRole('button', { name: 'Anterior' }))
+  await waitFor(() => expect(screen.getByLabelText('Nombre')).toHaveFocus())
+
+  await userEvent.click(screen.getByRole('button', { name: 'Anterior' }))
+  await waitFor(() => expect(screen.getByLabelText('Nombre de la empresa')).toHaveFocus())
+})
+
+test('a step is not left with something required empty: it says which, takes the cursor there and sends nothing', async () => {
+  const fetchMock = serve(SETUP(true))
+  render(<App />)
+
+  const company = await screen.findByLabelText('Nombre de la empresa')
+  expect(company).toBeRequired()
+  await userEvent.type(company, '  ')
+  await next()
+  expect(screen.getByText('Paso 1 de 4')).toBeInTheDocument()
+  expect(company).toBeInvalid()
+  expect(company).toHaveAccessibleDescription('Este dato es obligatorio.')
+  expect(company).toHaveFocus()
+  expect(screen.getByRole('alert')).toHaveTextContent('Hay datos por corregir.')
+
+  await userEvent.type(company, 'Acme')
+  expect(company).not.toBeInvalid()
+  await next()
+  expect(screen.getByText('Paso 2 de 4')).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+  // Both missing are marked at once, the cursor goes to the first, and the optional one asks nothing.
+  await next()
+  expect(screen.getByText('Paso 2 de 4')).toBeInTheDocument()
+  expect(screen.getByLabelText('Nombre')).toHaveFocus()
+  expect(screen.getByLabelText('Apellido paterno')).toHaveAccessibleDescription('Este dato es obligatorio.')
+  expect(screen.getByLabelText('Apellido materno (opcional)')).not.toBeInvalid()
+  expect(screen.getByLabelText('Apellido materno (opcional)')).not.toBeRequired()
+  await userEvent.type(screen.getByLabelText('Nombre'), 'Ana')
+  await userEvent.type(screen.getByLabelText('Apellido paterno'), 'Admin')
+  await next()
+
+  expect(screen.getByText('Paso 3 de 4')).toBeInTheDocument()
+  await next()
+  expect(screen.getByText('Paso 3 de 4')).toBeInTheDocument()
+  for (const label of ['Usuario', 'Contraseña', 'Repetir contraseña', 'Código de instalación']) {
+    expect(screen.getByLabelText(label)).toBeInvalid()
+  }
+  expect(posts(fetchMock)).toHaveLength(0)
+})
+
+test('going on judges nothing but what is empty, and going back asks for nothing', async () => {
+  serve(SETUP())
+  render(<App />)
+  await toAccessStep()
+
+  await userEvent.click(screen.getByRole('button', { name: 'Anterior' }))
+  expect(screen.getByText('Paso 2 de 4')).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+  await next()
+  await userEvent.type(screen.getByLabelText('Usuario'), 'no válido!')
+  await userEvent.type(screen.getByLabelText('Contraseña'), 'x')
+  await userEvent.type(screen.getByLabelText('Repetir contraseña'), 'x')
+  await next()
+  expect(screen.getByText('Paso 4 de 4')).toBeInTheDocument()
+})
+
+test('the sign-in is not sent with something empty, and carries no asterisks', async () => {
+  const fetchMock = serve({ [SESSION]: ok(signedOut) })
+  render(<App />)
+
+  await userEvent.type(await screen.findByLabelText('Usuario'), 'rsoto')
+  expect(screen.queryByText('*')).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Entrar' }))
+
+  const password = screen.getByLabelText('Contraseña')
+  expect(password).toHaveAccessibleDescription('Este dato es obligatorio.')
+  expect(password).toHaveFocus()
+  expect(posts(fetchMock)).toHaveLength(0)
+})
+
+test('changing the password asks for its three boxes before sending anything', async () => {
+  const fetchMock = serve({ [SESSION]: ok(temporary) })
+  render(<App />)
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Cambiar contraseña' }))
+
+  for (const label of ['Contraseña actual', 'Contraseña nueva', 'Repetir contraseña nueva']) {
+    expect(screen.getByLabelText(label)).toBeRequired()
+    expect(screen.getByLabelText(label)).toBeInvalid()
+  }
+  expect(screen.getByLabelText('Contraseña actual')).toHaveFocus()
+  expect(posts(fetchMock)).toHaveLength(0)
+})
+
+test('the review takes the cursor to its title, and a double click on the step before does not confirm it', async () => {
+  const fetchMock = serve({ ...frame(), ...SETUP(), 'POST /api/setup': ok(account()), ...screens })
+  render(<App />)
+  await toAccessStep()
+  await userEvent.type(screen.getByLabelText('Usuario'), 'admin')
+  await userEvent.type(screen.getByLabelText('Contraseña'), 'Abcdef1!')
+  await userEvent.type(screen.getByLabelText('Repetir contraseña'), 'Abcdef1!')
+
+  await next()
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'Revisa antes de crear' })).toHaveFocus())
+  await userEvent.click(screen.getByRole('button', { name: 'Anterior' }))
+
+  // The second click of a double click lands on the button that creates: it does nothing yet.
+  await userEvent.dblClick(screen.getByRole('button', { name: 'Siguiente' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Crear empresa y entrar' }))
+  expect(posts(fetchMock)).toHaveLength(0)
+  expect(screen.getByText('Paso 4 de 4')).toBeInTheDocument()
+
+  await create()
+  expect(await screen.findByRole('cell', { name: 'Only' })).toBeInTheDocument()
+  expect(posts(fetchMock)).toHaveLength(1)
+})
+
+test('the review shows the company, the person and the username, and never the password or the code', async () => {
+  const fetchMock = serve(SETUP(true))
+  render(<App />)
+  await fillSetup('Abcdef1!', 'Abcdef1!', 'K7QM-2XPD')
+
+  expect(screen.getByRole('heading', { name: 'Revisa antes de crear' })).toBeInTheDocument()
+  expect(screen.getByText('Nada se crea hasta que confirmes.')).toBeInTheDocument()
+  expect(screen.getByText('Paso 4 de 4')).toBeInTheDocument()
+  const review = screen.getByRole('main')
+  const said = (term: string) => within(review).getByText(term).nextElementSibling
+  expect(said('Nombre de la empresa')).toHaveTextContent('Acme')
+  expect(said('Nombre')).toHaveTextContent('Ana Admin')
+  expect(said('Usuario')).toHaveTextContent('admin')
+  expect(review).not.toHaveTextContent('Abcdef1!')
+  expect(review).not.toHaveTextContent('K7QM-2XPD')
+  expect(within(review).queryByText('Contraseña')).not.toBeInTheDocument()
+  expect(stepNames()[2]).toHaveTextContent('Accesoadmin')
+  expect(screen.queryByRole('button', { name: 'Siguiente' })).not.toBeInTheDocument()
+  expect(posts(fetchMock)).toHaveLength(0)
+})
+
+test('the setup shows the rules of the password and of the username before anything is typed', async () => {
+  serve(SETUP())
+  render(<App />)
+
+  const password = await toAccessStep()
+  expect(password).toHaveAccessibleDescription(/De 8 a 128 caracteres.*Una mayúscula.*Una minúscula.*Un número.*Un símbolo/)
+  expect(screen.getByLabelText('Usuario')).toHaveAccessibleDescription(/De 3 a 50 caracteres/)
+})
+
+test('a complete setup creates the company and leaves the administrator inside', async () => {
+  const fetchMock = serve({ ...frame(), ...SETUP(true), 'POST /api/setup': ok(account()), ...screens })
+  render(<App />)
+
+  await fillSetup('Abcdef1!', 'Abcdef1!', 'K7QM-2XPD')
+  await create()
+
+  expect(await screen.findByRole('cell', { name: 'Only' })).toBeInTheDocument()
+  expect(bodyOf(fetchMock, 'POST', '/api/setup')).toEqual({
+    company_name: 'Acme', given_name: 'Ana', first_surname: 'Admin', second_surname: '', username: 'admin', password: 'Abcdef1!', code: 'K7QM-2XPD',
+  })
+})
+
+test('passwords that do not match stop the setup before it is sent and take back to their step', async () => {
+  const fetchMock = serve(SETUP())
+  render(<App />)
+
+  await fillSetup('Abcdef1!', 'Abcdef1?')
+  await create()
+
+  const repeat = await screen.findByLabelText('Repetir contraseña')
+  expect(screen.getByText('Paso 3 de 4')).toBeInTheDocument()
+  expect(repeat).toBeInvalid()
+  expect(repeat).toHaveAccessibleDescription('No coincide con la contraseña.')
+  await waitFor(() => expect(repeat).toHaveFocus())
+  expect(posts(fetchMock)).toHaveLength(0)
+})
+
+test('a rejected setup goes back to the step of the first rejected field, marks each broken rule and keeps what was typed', async () => {
+  serve({
+    ...SETUP(),
+    'POST /api/setup': rejected('validation', [
+      { field: 'username', code: 'invalid_format' },
+      { field: 'password', code: 'missing_uppercase' },
+      { field: 'password', code: 'missing_symbol' },
+    ]),
+  })
+  render(<App />)
+
+  await fillSetup('abcdefg1')
+  await create()
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Hay datos por corregir.')
+  const username = await screen.findByLabelText('Usuario')
+  expect(screen.getByText('Paso 3 de 4')).toBeInTheDocument()
+  expect(username).toBeInvalid()
+  expect(username).toHaveAccessibleDescription(/Tiene caracteres que no se permiten\./)
+  await waitFor(() => expect(username).toHaveFocus())
+  const password = screen.getByLabelText('Contraseña')
+  expect(password).toBeInvalid()
+  expect(password).toHaveValue('abcdefg1')
+  const broken = within(document.getElementById('f-password-rules')!).getAllByRole('listitem').filter((rule) => rule.className === 'broken')
+  expect(broken.map((rule) => rule.textContent)).toEqual(['Falta: Una mayúscula', 'Falta: Un símbolo'])
+})
+
+test('a rejection of the company name goes back to the first step', async () => {
+  serve({
+    ...SETUP(),
+    'POST /api/setup': rejected('validation', [
+      { field: 'password', code: 'missing_symbol' },
+      { field: 'company_name', code: 'too_long', maxLength: 200 },
+    ]),
+  })
+  render(<App />)
+
+  await fillSetup('Abcdefg1')
+  await create()
+
+  const company = await screen.findByLabelText('Nombre de la empresa')
+  expect(screen.getByText('Paso 1 de 4')).toBeInTheDocument()
+  expect(company).toBeInvalid()
+  await waitFor(() => expect(company).toHaveFocus())
+  expect(screen.getByRole('alert')).toHaveTextContent('Hay datos por corregir.')
+})
+
+test('a wrong installation code and an exhausted one are told apart', async () => {
+  let answer = rejected('invalid_code')
+  serve({ ...SETUP(true), 'POST /api/setup': () => answer })
+  render(<App />)
+  await fillSetup('Abcdef1!', 'Abcdef1!', 'WRNG-CODE')
+
+  await create()
+  expect(await screen.findByRole('alert')).toHaveTextContent('El código de instalación no es correcto.')
+
+  answer = rejected('code_attempts_exhausted')
+  await create()
+  expect(await screen.findByRole('alert')).toHaveTextContent('Reinicia el servidor')
+})
+
+test('the rules are marked as kept while the password is typed, before anything is sent', async () => {
+  const fetchMock = serve(SETUP())
+  render(<App />)
+  const password = await toAccessStep()
+  const kept = () =>
+    within(document.getElementById('f-password-rules')!).getAllByRole('listitem').filter((rule) => rule.className === 'kept').map((rule) => rule.textContent)
+
+  expect(kept()).toEqual([])
+  await userEvent.type(password, 'ab')
+  expect(kept()).toEqual(['Cumple: Una minúscula'])
+  expect(password).not.toBeInvalid()
+
+  await userEvent.type(password, 'C1')
+  expect(kept()).toEqual(['Cumple: Una mayúscula', 'Cumple: Una minúscula', 'Cumple: Un número'])
+
+  await userEvent.type(password, 'defg!')
+  expect(kept()).toEqual(['Cumple: De 8 a 128 caracteres', 'Cumple: Una mayúscula', 'Cumple: Una minúscula', 'Cumple: Un número', 'Cumple: Un símbolo'])
+
+  await userEvent.clear(password)
+  expect(kept()).toEqual([])
+  expect(document.querySelector('.rules .broken')).toBeNull()
+  expect(posts(fetchMock)).toHaveLength(0)
+})
+
+test('a rule the server rejected stays red until what is typed keeps it', async () => {
+  serve({
+    ...SETUP(),
+    'POST /api/setup': rejected('validation', [{ field: 'password', code: 'missing_uppercase' }, { field: 'password', code: 'missing_symbol' }]),
+  })
+  render(<App />)
+  await fillSetup('abcdefg1')
+  await create()
+  await screen.findByRole('alert')
+  await screen.findByLabelText('Contraseña')
+  const rule = (text: string) => screen.getByText(text).closest('li')!
+
+  expect(rule('Una mayúscula')).toHaveClass('broken')
+  expect(rule('Un símbolo')).toHaveClass('broken')
+  expect(rule('Un número')).toHaveClass('kept')
+
+  await userEvent.type(screen.getByLabelText('Contraseña'), 'Z')
+
+  expect(rule('Una mayúscula')).toHaveClass('kept')
+  expect(rule('Un símbolo')).toHaveClass('broken')
+  expect(screen.getByLabelText('Contraseña')).toBeInvalid()
+
+  // Once every rejected rule is kept, the box itself stops being marked.
+  await userEvent.type(screen.getByLabelText('Contraseña'), '!')
+  expect(rule('Un símbolo')).toHaveClass('kept')
+  expect(screen.getByLabelText('Contraseña')).not.toBeInvalid()
+})
+
+test('repeating the password says whether it matches as soon as something is typed', async () => {
+  serve(SETUP())
+  render(<App />)
+  await toAccessStep()
+  const repeat = screen.getByLabelText('Repetir contraseña')
+  await userEvent.type(screen.getByLabelText('Contraseña'), 'Abcdef1!')
+
+  expect(repeat).not.toBeInvalid()
+  expect(screen.queryByText('Coincide con la contraseña.')).not.toBeInTheDocument()
+
+  await userEvent.type(repeat, 'Abc')
+  expect(repeat).toBeInvalid()
+  expect(repeat).toHaveAccessibleDescription('No coincide con la contraseña.')
+
+  await userEvent.type(repeat, 'def1!')
+  expect(repeat).not.toBeInvalid()
+  expect(screen.getByText('Coincide con la contraseña.')).toBeInTheDocument()
+
+  await userEvent.type(screen.getByLabelText('Contraseña'), 'x')
+  expect(repeat).toBeInvalid()
+})
+
+// ---- Changing the password ----
+
+test('changing a temporary password opens the application', async () => {
+  const fetchMock = serve({ ...frame(), [SESSION]: ok(temporary), 'POST /api/session/password': ok(account()), ...screens })
+  render(<App />)
+
+  await userEvent.type(await screen.findByLabelText('Contraseña actual'), 'Tempor4l!')
+  await userEvent.type(screen.getByLabelText('Contraseña nueva'), 'Qwerty2#')
+  await userEvent.type(screen.getByLabelText('Repetir contraseña nueva'), 'Qwerty2#')
+  await userEvent.click(screen.getByRole('button', { name: 'Cambiar contraseña' }))
+
+  expect(await screen.findByRole('cell', { name: 'Only' })).toBeInTheDocument()
+  expect(bodyOf(fetchMock, 'POST', '/api/session/password')).toEqual({ current_password: 'Tempor4l!', password: 'Qwerty2#' })
+})
+
+test('a wrong current password and a new one equal to it are said on their fields', async () => {
+  let answer = rejected('validation', [{ field: 'current_password', code: 'wrong_password' }])
+  serve({ [SESSION]: ok(temporary), 'POST /api/session/password': () => answer })
+  render(<App />)
+
+  await userEvent.type(await screen.findByLabelText('Contraseña actual'), 'Wrong000!')
+  await userEvent.type(screen.getByLabelText('Contraseña nueva'), 'Qwerty2#')
+  await userEvent.type(screen.getByLabelText('Repetir contraseña nueva'), 'Qwerty2#')
+  await userEvent.click(screen.getByRole('button', { name: 'Cambiar contraseña' }))
+
+  const current = screen.getByLabelText('Contraseña actual')
+  await screen.findByRole('alert')
+  expect(current).toHaveAccessibleDescription('La contraseña actual no es correcta.')
+  expect(current).toHaveFocus()
+
+  answer = rejected('validation', [{ field: 'password', code: 'same_as_current' }])
+  await userEvent.click(screen.getByRole('button', { name: 'Cambiar contraseña' }))
+  expect(await screen.findByText('La contraseña nueva debe ser distinta de la actual.')).toBeInTheDocument()
+})
+
+test('with a temporary password one can still leave', async () => {
+  serve({ [SESSION]: ok(temporary), 'DELETE /api/session': ok(signedOut) })
+  render(<App />)
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Salir' }))
+
+  expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeInTheDocument()
+})
+
+test('changing the password with the server too busy says to wait, and keeps what was typed', async () => {
+  serve({ ...frame(), ...screens, 'POST /api/session/password': rejected('too_many_attempts') })
+  window.location.hash = '#/password'
+  render(<App />)
+
+  await userEvent.type(await screen.findByLabelText('Contraseña actual'), 'Abcdef1!')
+  await userEvent.type(screen.getByLabelText('Contraseña nueva'), 'Ghijkl2?')
+  await userEvent.type(screen.getByLabelText('Repetir contraseña nueva'), 'Ghijkl2?')
+  await userEvent.click(screen.getByRole('button', { name: 'Cambiar contraseña' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Demasiados intentos. Espera un minuto y vuelve a intentarlo.')
+  expect(screen.getByLabelText('Contraseña actual')).toHaveValue('Abcdef1!')
+  expect(screen.getByRole('button', { name: 'Cambiar contraseña' })).toBeEnabled()
+})
+
+test('a signed-in account changes its own password from inside the application and can cancel', async () => {
+  const fetchMock = serve({ ...frame(), ...screens, 'POST /api/session/password': ok(account()) })
+  window.location.hash = '#/password'
+  render(<App />)
+
+  expect(await screen.findByRole('heading', { name: 'Cambiar contraseña' })).toBeInTheDocument()
+  expect(screen.getByRole('navigation', { name: 'Secciones' })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Cancelar' })).toHaveAttribute('href', '#/sample.request')
+
+  await userEvent.type(screen.getByLabelText('Contraseña actual'), 'Abcdef1!')
+  await userEvent.type(screen.getByLabelText('Contraseña nueva'), 'Ghijkl2?')
+  await userEvent.type(screen.getByLabelText('Repetir contraseña nueva'), 'Ghijkl2?')
+  await userEvent.click(screen.getByRole('button', { name: 'Cambiar contraseña' }))
+
+  // Changed, the account stays inside and lands on its first screen.
+  expect(await screen.findByRole('cell', { name: 'Only' })).toBeInTheDocument()
+  expect(window.location.hash).toBe('#/sample.request')
+  expect(bodyOf(fetchMock, 'POST', '/api/session/password')).toEqual({ current_password: 'Abcdef1!', password: 'Ghijkl2?' })
+})

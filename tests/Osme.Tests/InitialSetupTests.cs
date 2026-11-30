@@ -21,14 +21,16 @@ public class InitialSetupTests
         var setup = SetupOf(access);
         Assert.False(await setup.IsDoneAsync());
 
-        var result = await setup.RunAsync("  Acme S.A.  ", "  María López ", " MLopez ", Password);
+        var result = await setup.RunAsync("  Acme S.A.  ", new PersonName("  María ", " López ", "  Ruiz "), " MLopez ", Password);
 
         Assert.Equal(SetupStatus.Done, result.Status);
         Assert.True(await setup.IsDoneAsync());
         Assert.Equal("1 1 1", await RowsAsync(access));
         Assert.Equal("Acme S.A.", await access.Database.ScalarAsync<string>("SELECT name FROM core.company"));
-        Assert.Equal("mlopez|María López|true|false", await access.Database.ScalarAsync<string>(
-            "SELECT username || '|' || display_name || '|' || is_active || '|' || must_change_password FROM core.user_account"));
+        Assert.Equal("mlopez|María|López|Ruiz|true|false", await access.Database.ScalarAsync<string>("""
+            SELECT concat_ws('|', username, given_name, first_surname, second_surname, is_active::text, must_change_password::text)
+            FROM core.user_account
+            """));
         Assert.Equal(result.UserAccountId, await access.Database.ScalarAsync<Guid>("SELECT id FROM core.user_account"));
     }
 
@@ -37,7 +39,7 @@ public class InitialSetupTests
     {
         await using var access = await AccessDatabase.CreateAsync();
 
-        var result = await SetupOf(access).RunAsync("Acme", "María López", "mlopez", Password);
+        var result = await SetupOf(access).RunAsync("Acme", María, "mlopez", Password);
 
         Assert.Equal(CoreSchema.AdministratorRole, await access.Database.ScalarAsync<string>("""
             SELECT r.origin FROM core.role_user_account ru JOIN core.role r ON r.id = ru.role_id
@@ -52,7 +54,7 @@ public class InitialSetupTests
     {
         await using var access = await AccessDatabase.CreateAsync();
 
-        var result = await SetupOf(access).RunAsync("Acme", "María López", "mlopez", Password);
+        var result = await SetupOf(access).RunAsync("Acme", María, "mlopez", Password);
 
         var id = result.UserAccountId.ToString();
         Assert.Equal($"{id} {id} {id} {id} {id}", await access.Database.ScalarAsync<string>("""
@@ -66,9 +68,9 @@ public class InitialSetupTests
     {
         await using var access = await AccessDatabase.CreateAsync();
         var setup = SetupOf(access);
-        await setup.RunAsync("Acme", "María López", "mlopez", Password);
+        await setup.RunAsync("Acme", María, "mlopez", Password);
 
-        var second = await setup.RunAsync("Other", "Someone Else", "other", Password);
+        var second = await setup.RunAsync("Other", new PersonName("Someone", "Else", null), "other", Password);
 
         Assert.Equal(SetupStatus.AlreadyDone, second.Status);
         Assert.Equal("1 1 1", await RowsAsync(access));
@@ -81,9 +83,9 @@ public class InitialSetupTests
     {
         await using var access = await AccessDatabase.CreateAsync();
         var setup = SetupOf(access);
-        await setup.RunAsync("Acme", "María López", "mlopez", Password);
+        await setup.RunAsync("Acme", María, "mlopez", Password);
 
-        Assert.Equal(SetupStatus.AlreadyDone, (await setup.RunAsync("", "", "", "")).Status);
+        Assert.Equal(SetupStatus.AlreadyDone, (await setup.RunAsync("", Nobody, "", "")).Status);
     }
 
     [Fact]
@@ -92,7 +94,7 @@ public class InitialSetupTests
         await using var access = await AccessDatabase.CreateAsync();
         var setup = SetupOf(access);
 
-        var result = await setup.RunAsync("Acme", "María López", "mlopez", "abcdefg");
+        var result = await setup.RunAsync("Acme", María, "mlopez", "abcdefg");
 
         Assert.Equal(SetupStatus.Invalid, result.Status);
         Assert.Equal(
@@ -102,13 +104,20 @@ public class InitialSetupTests
         Assert.False(await setup.IsDoneAsync());
     }
 
+    private static readonly PersonName María = new("María", "López", null);
+    private static readonly PersonName Nobody = new("", "", null);
+
+    // One character over the limit of each part of a name.
+    private const string LongPart =
+        "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx";
+
     public static TheoryData<string, string, string, string, string> Rejections() => new()
     {
         { "", "María", "mlopez", "company_name", "required" },
         { "   ", "María", "mlopez", "company_name", "required" },
         { new string('x', 201), "María", "mlopez", "company_name", "too_long" },
-        { "Acme", " ", "mlopez", "name", "required" },
-        { "Acme", new string('x', 101), "mlopez", "name", "too_long" },
+        { "Acme", " ", "mlopez", "given_name", "required" },
+        { "Acme", new string('x', 101), "mlopez", "given_name", "too_long" },
         { "Acme", "María", "", "username", "too_short" },
         { "Acme", "María", "ml", "username", "too_short" },
         { "Acme", "María", new string('a', 51), "username", "too_long" },
@@ -121,15 +130,45 @@ public class InitialSetupTests
     [Theory]
     [MemberData(nameof(Rejections))]
     public async Task Names_and_username_outside_the_rules_are_refused_naming_the_field(
-        string company, string name, string username, string field, string code)
+        string company, string givenName, string username, string field, string code)
     {
         await using var access = await AccessDatabase.CreateAsync();
 
-        var result = await SetupOf(access).RunAsync(company, name, username, Password);
+        var result = await SetupOf(access).RunAsync(company, new PersonName(givenName, "López", null), username, Password);
 
         Assert.Equal(SetupStatus.Invalid, result.Status);
         Assert.Equal([(field, code)], result.Errors.Select(e => (e.Field, e.Code)));
         Assert.Equal("0 0 0", await RowsAsync(access));
+    }
+
+    [Theory]
+    [InlineData(" ", null, "first_surname", "required")]
+    [InlineData("", "Ruiz", "first_surname", "required")]
+    [InlineData(LongPart, null, "first_surname", "too_long")]
+    [InlineData("López", LongPart, "second_surname", "too_long")]
+    public async Task Surnames_outside_the_rules_are_refused_naming_the_part(string first, string? second, string field, string code)
+    {
+        await using var access = await AccessDatabase.CreateAsync();
+
+        var result = await SetupOf(access).RunAsync("Acme", new PersonName("María", first, second), "mlopez", Password);
+
+        Assert.Equal(SetupStatus.Invalid, result.Status);
+        Assert.Equal([(field, code)], result.Errors.Select(e => (e.Field, e.Code)));
+        Assert.Equal("0 0 0", await RowsAsync(access));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task The_second_surname_is_optional_and_a_blank_one_is_stored_as_none(string? second)
+    {
+        await using var access = await AccessDatabase.CreateAsync();
+
+        var result = await SetupOf(access).RunAsync("Acme", new PersonName("María", "López", second), "mlopez", Password);
+
+        Assert.Equal(SetupStatus.Done, result.Status);
+        Assert.True(await access.Database.ScalarAsync<bool>("SELECT second_surname IS NULL FROM core.user_account"));
     }
 
     [Fact]
@@ -139,7 +178,8 @@ public class InitialSetupTests
 
         // The limit is measured once trimmed.
         var result = await SetupOf(access).RunAsync(
-            " " + new string('x', 200) + " ", new string('y', 100), "a.b-c_9", Password);
+            " " + new string('x', 200) + " ",
+            new PersonName(" " + new string('y', 100) + " ", new string('y', 100), new string('y', 100)), "a.b-c_9", Password);
 
         Assert.Equal(SetupStatus.Done, result.Status);
     }
@@ -149,10 +189,10 @@ public class InitialSetupTests
     {
         await using var access = await AccessDatabase.CreateAsync();
 
-        var result = await SetupOf(access).RunAsync("", "", "x", "Abcdef1");
+        var result = await SetupOf(access).RunAsync("", Nobody, "x", "Abcdef1");
 
         Assert.Equal(
-            [("company_name", "required"), ("name", "required"), ("username", "too_short"),
+            [("company_name", "required"), ("given_name", "required"), ("first_surname", "required"), ("username", "too_short"),
              ("password", "too_short"), ("password", "missing_symbol")],
             result.Errors.Select(e => (e.Field, e.Code)));
     }
@@ -164,7 +204,7 @@ public class InitialSetupTests
         var setup = SetupOf(access);
 
         var results = await Task.WhenAll(Enumerable.Range(0, 8).Select(i =>
-            Task.Run(() => setup.RunAsync($"Company {i}", $"Person {i}", $"user{i}", Password))));
+            Task.Run(() => setup.RunAsync($"Company {i}", new PersonName($"Person {i}", "Test", null), $"user{i}", Password))));
 
         Assert.Single(results, r => r.Status == SetupStatus.Done);
         Assert.Equal(7, results.Count(r => r.Status == SetupStatus.AlreadyDone));

@@ -20,6 +20,7 @@ public static class DocumentValidator
     public const string InvalidOption = "invalid_option";
     public const string UnknownField = "unknown_field";
     public const string InvalidType = "invalid_type";
+    public const string InvalidFormat = "invalid_format";
 
     // The identifier, and who creates the record and for which company, which come from the session.
     private static readonly HashSet<string> ServerAssigned = [DocumentModelBuilder.Id, "company_id", "created_by", "updated_by"];

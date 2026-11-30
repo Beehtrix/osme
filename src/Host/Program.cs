@@ -10,9 +10,12 @@ using Osme.Host;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Still only its own machine: the server opens to the network when it serves HTTPS (task 8.2 of change 0-2-1).
+// Every interface, one port, and only over an encrypted connection: whoever types http:// does not connect.
+// The certificate is the installation's own; Kestrel asks for it on every connection, so a renewal needs no restart.
 var port = builder.Configuration.GetValue("Osme:Port", 5080);
-builder.WebHost.ConfigureKestrel(kestrel => kestrel.ListenLocalhost(port));
+InstallationCertificate? certificate = null;
+builder.WebHost.ConfigureKestrel(kestrel => kestrel.ListenAnyIP(port, listen =>
+    listen.UseHttps(https => https.ServerCertificateSelector = (_, _) => certificate!.Current)));
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.ConfigureHttpJsonOptions(json =>
@@ -39,6 +42,11 @@ foreach (var document in documents.Values)
     await store.EnsureStructureAsync(document);
 
 var clock = app.Services.GetRequiredService<TimeProvider>();
+
+var dataPath = Path.GetFullPath(builder.Configuration["Osme:DataPath"] ?? "data", builder.Environment.ContentRootPath);
+certificate = new InstallationCertificate(dataPath, clock, app.Logger);
+certificate.Ensure();
+_ = certificate.CheckDailyAsync(app.Lifetime.ApplicationStopping);
 var sessions = new Sessions(dataSource, clock);
 var setup = new InitialSetup(dataSource, clock);
 
@@ -58,9 +66,14 @@ var catalog = new PermissionCatalog(packages);
 var roles = new Roles(dataSource, catalog, clock);
 await roles.SeedAsync(packages.SelectMany(p => p.FactoryRoles), app.Logger);
 
+// Access events go to the log of the server, without passwords nor tokens.
+var accessLog = new AccessLog(app.Logger);
 var access = new AccessApi(
-    setup, sessions, new SignIn(dataSource, sessions, clock), new Accounts(dataSource, sessions, catalog, clock), installationCode);
+    setup, sessions, new SignIn(dataSource, sessions, clock, accessLog),
+    new Accounts(dataSource, sessions, catalog, clock, accessLog), installationCode, accessLog);
 
+// First of all: the headers also go on what the handler below answers after a failure.
+SecurityHeaders.Use(app);
 app.UseExceptionHandler(errors => errors.Run(async context =>
 {
     var failure = context.Features.Get<IExceptionHandlerFeature>()?.Error;
@@ -71,13 +84,33 @@ app.UseExceptionHandler(errors => errors.Run(async context =>
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
+RequestBodies.UseDeclaredLimit(app);
 access.UseGate(app);
+RequestBodies.UseLimitAndTexts(app);
+access.UseLine(app);
 access.MapRoutes(app);
-new RolesApi(roles, catalog).MapRoutes(app);
+new RolesApi(roles, catalog, accessLog).MapRoutes(app);
+new UsersApi(
+    new AccountAdministration(dataSource, sessions, clock, accessLog), new CoreSettings(dataSource, clock), accessLog).MapRoutes(app);
 
 // Needs a session and nothing else: it says what is installed, not what it holds.
 app.MapGet("/api/packages", () =>
-    Api.Ok(packages.Select(p => new { p.Manifest.Name, p.Manifest.Version })));
+    Api.Ok(packages
+        .OrderBy(p => p.Manifest.Name, StringComparer.Ordinal)
+        .Select(p => new { p.Manifest.Name, p.Manifest.Version, p.Manifest.Label, p.HasLogo })));
+
+// The logo of a package, for the header of the interface and for the screens before a session:
+// the gate lets it through without one. Looked up by name among the loaded packages and by a
+// fixed list of files: nothing in the request becomes part of a path.
+app.MapGet("/api/packages/{name}/{logo}", (string name, string logo, HttpContext context) =>
+{
+    if (packages.FirstOrDefault(p => p.Manifest.Name == name)?.LogoPath(logo) is not { } path) return Api.NotFound();
+
+    // An SVG can carry scripts: it is served as an image that may not run anything.
+    context.Response.Headers.ContentSecurityPolicy = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
+    context.Response.Headers.XContentTypeOptions = "nosniff";
+    return Results.File(path, "image/svg+xml");
+});
 
 new DocumentsApi(documents, store, setup).MapRoutes(app);
 

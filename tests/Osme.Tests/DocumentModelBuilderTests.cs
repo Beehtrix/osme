@@ -35,6 +35,76 @@ public class DocumentModelBuilderTests
         public int Count { get; set; }
     }
 
+    [Document("Sample order", PluralLabel = "Sample orders", Description = "What was ordered.", Icon = "shopping-cart")]
+    private sealed class SampleOrder
+    {
+        [Field("State", Options = ["open", "late"], OptionLabels = ["Open", "Late"], OptionTones = ["info", "danger"])]
+        public string? State { get; set; }
+
+        [Field("Kind", Options = ["plain"])]
+        public string? Kind { get; set; }
+    }
+
+    [Document("Bad", Icon = "Shopping Cart")]
+    private sealed class DeclaresABadIcon
+    {
+        [Field("Subject")]
+        public string? Subject { get; set; }
+    }
+
+    [Document("Bad")]
+    private sealed class DeclaresAnUnknownTone
+    {
+        [Field("State", Options = ["open"], OptionTones = ["purple"])]
+        public string? State { get; set; }
+    }
+
+    [Document("Bad")]
+    private sealed class DeclaresTooFewTones
+    {
+        [Field("State", Options = ["open", "late"], OptionTones = ["info"])]
+        public string? State { get; set; }
+    }
+
+    [Document("Bad")]
+    private sealed class DeclaresTonesWithoutOptions
+    {
+        [Field("State", OptionTones = ["info"])]
+        public string? State { get; set; }
+    }
+
+    [Fact]
+    public void Carries_what_a_document_declares_to_be_recognised_at_a_glance()
+    {
+        var document = DocumentModelBuilder.FromType("sample", typeof(SampleOrder));
+
+        Assert.Equal(("Sample orders", "What was ordered.", "shopping-cart"), (document.PluralLabel, document.Description, document.Icon));
+        Assert.Equal([new("open", "Open", "info"), new("late", "Late", "danger")], document.Fields[0].Options);
+        // An option that declares no tone is neutral.
+        Assert.Equal([new("plain", "plain", "neutral")], document.Fields[1].Options);
+    }
+
+    [Fact]
+    public void Without_those_declarations_a_document_has_no_plural_no_description_and_no_icon()
+    {
+        var document = DocumentModelBuilder.FromType("sample", typeof(SampleRequest));
+
+        Assert.Equal((null, null, null), (document.PluralLabel, document.Description, document.Icon));
+        Assert.All(document.Fields[2].Options!, option => Assert.Equal("neutral", option.Tone));
+    }
+
+    [Theory]
+    [InlineData(typeof(DeclaresABadIcon), "icon")]
+    [InlineData(typeof(DeclaresAnUnknownTone), "tone")]
+    [InlineData(typeof(DeclaresTooFewTones), "tone")]
+    [InlineData(typeof(DeclaresTonesWithoutOptions), "tone")]
+    public void Rejects_an_icon_or_a_tone_that_is_not_one(Type type, string about)
+    {
+        var error = Assert.Throws<ArgumentException>(() => DocumentModelBuilder.FromType("sample", type));
+
+        Assert.Contains(about, error.Message);
+    }
+
     [Fact]
     public void Translates_a_declared_class_into_the_description()
     {

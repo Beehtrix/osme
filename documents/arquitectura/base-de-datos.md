@@ -143,7 +143,7 @@ Cada documento declara su alcance (ver [decisión 0008](../decisiones/0008-multi
 
 ## 12. Ejemplo
 
-Lo que el motor crea para el ticket mínimo del change 0-1-1:
+Lo que el motor crea para el ticket mínimo del change 0-1-1, con las llaves foráneas hacia el núcleo que agregó el change 0-2-1:
 
 ```sql
 CREATE SCHEMA IF NOT EXISTS itdesk;
@@ -161,8 +161,15 @@ CREATE TABLE itdesk.ticket (
     version     integer     NOT NULL DEFAULT 1,
     custom      jsonb       NOT NULL DEFAULT '{}',
     CONSTRAINT pk_ticket PRIMARY KEY (id),
-    CONSTRAINT ck_ticket__priority CHECK (priority IN ('low', 'normal', 'high'))
+    CONSTRAINT ck_ticket__priority CHECK (priority IN ('low', 'normal', 'high')),
+    CONSTRAINT fk_ticket__company_id FOREIGN KEY (company_id) REFERENCES core.company (id),
+    CONSTRAINT fk_ticket__created_by FOREIGN KEY (created_by) REFERENCES core.user_account (id),
+    CONSTRAINT fk_ticket__updated_by FOREIGN KEY (updated_by) REFERENCES core.user_account (id)
 );
+
+CREATE INDEX ix_ticket__company_id ON itdesk.ticket (company_id);
+CREATE INDEX ix_ticket__created_by ON itdesk.ticket (created_by);
+CREATE INDEX ix_ticket__updated_by ON itdesk.ticket (updated_by);
 ```
 
-`company_id` y `created_by` quedan sin llave foránea ni obligatoriedad hasta que el change 0-2-1 cree `core.company` y `core.user_account`.
+Desde el change 0-2-1, `company_id`, `created_by` y `updated_by` llevan llave foránea hacia `core.company` y `core.user_account`, cada una con su índice, y el motor los llena en cada alta con la empresa y la cuenta de la sesión. Una tabla creada antes las gana al arrancar. Las tres columnas siguen sin ser obligatorias: los registros que dejó el change 0-1-1 no tienen autor ni empresa y se conservan así.

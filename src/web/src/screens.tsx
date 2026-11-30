@@ -1,28 +1,39 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
+import { ArrowLeft, Plus } from 'lucide-react'
 import { type FormEvent, useRef, useState } from 'react'
 import { api, ApiFailure, type DocumentDescription, type DocumentRecord, type FieldError } from './api'
 import { FieldInput, FieldValue } from './fields'
+import { Loading } from './loading'
 import { describeError, t } from './messages'
 import { listPath, newPath, recordPath } from './paths'
+import { focusField, missingRequired, standing } from './required'
+import { ScreenHeader } from './shell'
+import { DocumentIcon, EmptyState, Notice, ScreenMessage } from './ui'
 import { type Load, useLoad } from './useLoad'
 
 /** Loading and failure look the same on every screen; only the ready state differs. */
-function Loaded<T>({ load, children }: { load: { state: Load<T>; retry: () => void }; children: (data: T) => React.ReactNode }) {
+export function Loaded<T>({ load, children }: { load: { state: Load<T>; retry: () => void }; children: (data: T) => React.ReactNode }) {
   const { state, retry } = load
-  if (state.status === 'loading') return <p role="status">{t('loading')}</p>
+  if (state.status === 'loading') return <Loading />
   if (state.status === 'ready') return children(state.data)
-  if (state.error instanceof ApiFailure && state.error.code === 'not_found') return <p role="alert">{t('notFound')}</p>
+  if (state.error instanceof ApiFailure && state.error.code === 'not_found') return <ScreenMessage tone="warning" role="alert"><p>{t('notFound')}</p></ScreenMessage>
+  if (state.error instanceof ApiFailure && state.error.code === 'forbidden') return <ScreenMessage tone="warning" role="alert"><p>{t('forbidden')}</p></ScreenMessage>
   return (
-    <div role="alert" className="notice">
+    <ScreenMessage tone="danger" role="alert">
       <p>{t('loadFailed')}</p>
       <button type="button" onClick={retry}>
         {t('retry')}
       </button>
-    </div>
+    </ScreenMessage>
   )
 }
 
-export function ListScreen({ documentKey }: { documentKey: string }) {
+interface DocumentScreenProps {
+  documentKey: string
+}
+
+/** The records of a document. Creating and opening lead to other screens: the list never edits. */
+export function ListScreen({ documentKey, canCreate = true }: DocumentScreenProps & { canCreate?: boolean }) {
   const load = useLoad(documentKey, () => Promise.all([api.describe(documentKey), api.list(documentKey)]))
 
   return (
@@ -31,23 +42,29 @@ export function ListScreen({ documentKey }: { documentKey: string }) {
         const columns = document.fields.filter((field) => field.inList)
         return (
           <>
-            <header className="screen-header">
-              <h1>{document.label}</h1>
-              {records.length > 0 && (
+            <ScreenHeader
+              icon={<DocumentIcon name={document.icon} size={22} />}
+              title={document.pluralLabel ?? document.label}
+              lead={document.description ?? undefined}
+            >
+              {canCreate && records.length > 0 && (
                 <a className="button primary" href={newPath(documentKey)}>
+                  <Plus aria-hidden="true" size={17} />
                   {t('create')}
                 </a>
               )}
-            </header>
+            </ScreenHeader>
             {records.length === 0 ? (
-              <div className="notice">
-                <p>{t('empty')}</p>
-                <a className="button primary" href={newPath(documentKey)}>
-                  {t('createFirst')}
-                </a>
-              </div>
+              <EmptyState icon={<DocumentIcon name={document.icon} size={26} />} title={t('empty')}>
+                {canCreate && (
+                  <a className="button primary" href={newPath(documentKey)}>
+                    <Plus aria-hidden="true" size={17} />
+                    {t('createFirst')}
+                  </a>
+                )}
+              </EmptyState>
             ) : (
-              <div className="table-scroll">
+              <div className="panel table-scroll">
                 <table>
                   <thead>
                     <tr>
@@ -85,8 +102,9 @@ export function ListScreen({ documentKey }: { documentKey: string }) {
   )
 }
 
-export function FormScreen({ documentKey }: { documentKey: string }) {
+export function FormScreen({ documentKey, canCreate = true }: DocumentScreenProps & { canCreate?: boolean }) {
   const load = useLoad(documentKey, () => api.describe(documentKey))
+  if (!canCreate) return <ScreenMessage tone="warning" role="alert"><p>{t('forbidden')}</p></ScreenMessage>
   return <Loaded load={load}>{(document) => <CreateForm document={document} />}</Loaded>
 }
 
@@ -105,6 +123,13 @@ function CreateForm({ document }: { document: DocumentDescription }) {
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (sending.current) return
+    const missing = missingRequired(fields.filter((field) => field.required).map((field) => field.name), values)
+    if (missing.length > 0) {
+      setErrors(missing)
+      setProblem(t('saveRejected'))
+      focusField(form.current, missing[0]!.field)
+      return
+    }
     sending.current = true
     setSaving(true)
     setErrors([])
@@ -126,54 +151,56 @@ function CreateForm({ document }: { document: DocumentDescription }) {
   const orphans = errors.filter((error) => fields.every((field) => field.name !== error.field))
 
   return (
-    <form ref={form} onSubmit={submit} noValidate className="form">
-      <h1>{t('newTitle', { label: document.label })}</h1>
-      {problem && (
-        <div role="alert" className="form-problem">
-          <p>{problem}</p>
-          {orphans.map((error) => (
-            <p key={error.field}>{describeError(error)}</p>
-          ))}
+    <>
+      <ScreenHeader icon={<DocumentIcon name={document.icon} size={22} />} title={t('newTitle', { label: document.label })} />
+      <form ref={form} onSubmit={submit} noValidate className="form boxed">
+        {problem && (
+          <Notice tone="danger" role="alert" className="form-problem">
+            <p>{problem}</p>
+            {orphans.map((error) => (
+              <p key={error.field}>{describeError(error)}</p>
+            ))}
+          </Notice>
+        )}
+        {fields.map((field) => {
+          const error = standing(errors, values[field.name] ?? '').find((e) => e.field === field.name)
+          return (
+            <FieldInput
+              key={field.name}
+              field={field}
+              value={values[field.name] ?? ''}
+              error={error && describeError(error, field)}
+              onChange={(value) => setValues((current) => ({ ...current, [field.name]: value }))}
+            />
+          )
+        })}
+        <div className="form-actions">
+          <button type="submit" className="primary" disabled={saving}>
+            {t(saving ? 'saving' : 'save')}
+          </button>
+          <a className="button" href={listPath(document.key)}>
+            {t('cancel')}
+          </a>
         </div>
-      )}
-      {fields.map((field) => {
-        const error = errors.find((e) => e.field === field.name)
-        return (
-          <FieldInput
-            key={field.name}
-            field={field}
-            value={values[field.name] ?? ''}
-            error={error && describeError(error, field)}
-            onChange={(value) => setValues((current) => ({ ...current, [field.name]: value }))}
-          />
-        )
-      })}
-      <div className="form-actions">
-        <button type="submit" className="primary" disabled={saving}>
-          {t(saving ? 'saving' : 'save')}
-        </button>
-        <a className="button" href={listPath(document.key)}>
-          {t('cancel')}
-        </a>
-      </div>
-    </form>
+      </form>
+    </>
   )
 }
 
-export function RecordScreen({ documentKey, id }: { documentKey: string; id: string }) {
+export function RecordScreen({ documentKey, id }: DocumentScreenProps & { id: string }) {
   const load = useLoad(`${documentKey}/${id}`, () => Promise.all([api.describe(documentKey), api.get(documentKey, id)]))
 
   return (
     <Loaded load={load}>
       {([document, record]: [DocumentDescription, DocumentRecord]) => (
         <>
-          <header className="screen-header">
-            <h1>{document.label}</h1>
+          <ScreenHeader icon={<DocumentIcon name={document.icon} size={22} />} title={document.label}>
             <a className="button" href={listPath(documentKey)}>
+              <ArrowLeft aria-hidden="true" size={17} />
               {t('backToList')}
             </a>
-          </header>
-          <dl className="record">
+          </ScreenHeader>
+          <dl className="record panel">
             {document.fields.map((field) => (
               <div key={field.name}>
                 <dt>{field.label}</dt>

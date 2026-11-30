@@ -19,7 +19,8 @@ test('a text field is a labelled text box that can be filled from the keyboard',
   expect(input).toHaveAttribute('type', 'text')
   expect(input).toHaveAttribute('maxlength', '50')
   expect(input).toBeRequired()
-  expect(screen.getByText(/obligatorio/)).toBeInTheDocument()
+  expect(screen.getByText('*')).toHaveAttribute('aria-hidden', 'true')
+  expect(screen.queryByText(/obligatorio/)).not.toBeInTheDocument()
   expect(onChange).toHaveBeenCalledWith('a')
 })
 
@@ -77,4 +78,27 @@ test('an option value is shown with its label, and a missing value as a dash', (
 
   expect(screen.getByText('Second kind')).toBeInTheDocument()
   expect(screen.getByText('—')).toBeInTheDocument()
+})
+
+test('an option with a declared meaning is shown as a tag of its tone, with its word; one without stays plain text', () => {
+  const state = {
+    ...kind,
+    options: [
+      { value: 'one', label: 'First kind', tone: 'danger' as const },
+      { value: 'two', label: 'Second kind', tone: 'neutral' as const },
+    ],
+  }
+  const first = render(<FieldValue field={state} value="one" />)
+
+  const tag = screen.getByText('First kind')
+  expect(tag).toHaveClass('tag', 'danger')
+  // The colour never says it alone: a mark goes before the word, and it is not read out.
+  expect(tag.querySelector('.dot')).toHaveAttribute('aria-hidden', 'true')
+  first.unmount()
+
+  render(<FieldValue field={state} value="two" />)
+  expect(screen.getByText('Second kind')).not.toHaveClass('tag')
+
+  render(<FieldValue field={kind} value="one" />)
+  expect(document.querySelector('.tag')).toBeNull()
 })

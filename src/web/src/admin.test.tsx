@@ -1,0 +1,562 @@
+// SPDX-License-Identifier: LGPL-3.0-or-later
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { expect, test } from 'vitest'
+import App from './App'
+import type { PermissionCatalog, Role, UserAccount } from './api'
+import { frame, ok, readTheReview, rejected, serve } from './test-helpers'
+
+const user = (over: Partial<UserAccount> = {}): UserAccount => ({
+  id: 'u1', username: 'rsoto', name: 'Rosa Soto', isActive: true, mustChangePassword: false, isLocked: false,
+  roles: [{ id: 'r-tech', name: 'Technician' }],
+  ...over,
+})
+
+const me = user({ id: 'me', username: 'admin', name: 'Ana Admin', roles: [{ id: 'r-admin', name: 'core.administrator' }] })
+const assignable = [
+  { id: 'r-admin', name: 'core.administrator' },
+  { id: 'r-tech', name: 'Technician' },
+  { id: 'r-req', name: 'Requester' },
+]
+
+const catalog: PermissionCatalog = {
+  core: ['core.users', 'core.roles', 'core.access_settings'],
+  packages: [
+    { name: 'sample', label: 'Sample module', documents: [{ key: 'sample.request', label: 'Request', read: 'sample.request.read', create: 'sample.request.create' }] },
+  ],
+}
+
+const role = (over: Partial<Role> = {}): Role => ({ id: 'r-own', name: 'Desk', isActive: true, isSystem: false, origin: null, permissions: [], ...over })
+const admin = role({ id: 'r-admin', name: 'core.administrator', isSystem: true })
+const technician = role({
+  id: 'r-tech', name: 'Technician', origin: 'sample',
+  permissions: [{ key: 'sample.request.read', scope: 'all' }, { key: 'sample.request.create', scope: 'all' }],
+})
+
+function open(hash: string, routes: Record<string, unknown>) {
+  const fetchMock = serve({ ...frame(), ...routes })
+  window.location.hash = hash
+  render(<App />)
+  return fetchMock
+}
+
+const sent = (fetchMock: ReturnType<typeof serve>, method: string, url: string) =>
+  fetchMock.mock.calls.filter(([u, init]) => u === url && init?.method === method).map(([, init]) => JSON.parse(init!.body as string))
+
+// ---- Users ----
+
+test('the users list shows each account with its roles and its state, and only leads elsewhere', async () => {
+  open('#/users', {
+    'GET /api/users': ok([
+      me,
+      user(),
+      user({ id: 'u2', username: 'jdiaz', name: 'Juan Díaz', isLocked: true, roles: [] }),
+      user({ id: 'u3', username: 'mlopez', name: 'Mar López', mustChangePassword: true }),
+      user({ id: 'u4', username: 'old', name: 'Old One', isActive: false }),
+    ]),
+  })
+
+  const rows = (await screen.findAllByRole('row')).slice(1).map((row) => within(row).getAllByRole('cell').slice(0, 4).map((cell) => cell.textContent))
+
+  expect(rows).toEqual([
+    ['admin', 'Ana Admin', 'Administrador', 'Activa'],
+    ['rsoto', 'Rosa Soto', 'Technician', 'Activa'],
+    ['jdiaz', 'Juan Díaz', 'Sin roles', 'Bloqueada'],
+    ['mlopez', 'Mar López', 'Technician', 'Temporal'],
+    ['old', 'Old One', 'Technician', 'Inactiva'],
+  ])
+  expect(screen.getByRole('link', { name: 'rsoto' })).toHaveAttribute('href', '#/users/u1')
+  expect(screen.getByRole('link', { name: 'Nuevo usuario' })).toHaveAttribute('href', '#/users/new')
+  expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+})
+
+// ---- The actions of each row ----
+
+const rowOf = (username: string) => screen.getByRole('link', { name: username }).closest('tr')!
+const menuOf = async (name: string) => {
+  await userEvent.click(screen.getByRole('button', { name: `Más acciones de ${name}` }))
+  return within(document.querySelector('.menu')!)
+}
+const locked = user({ id: 'u2', username: 'jdiaz', name: 'Juan Díaz', isLocked: true })
+const inactive = user({ id: 'u4', username: 'old', name: 'Old One', isActive: false })
+
+test('each row offers to edit and a menu with what fits its state; the own account offers nothing', async () => {
+  open('#/users', { 'GET /api/users': ok([me, user(), locked, inactive]) })
+  await screen.findAllByRole('row')
+
+  expect(screen.getAllByRole('columnheader').map((th) => th.textContent)).toEqual(['Usuario', 'Nombre', 'Roles', 'Estado', 'Acciones'])
+  expect(within(rowOf('admin')).getByText('Tu cuenta')).toBeInTheDocument()
+  expect(within(rowOf('admin')).queryByRole('button')).not.toBeInTheDocument()
+  expect(within(rowOf('admin')).queryByRole('link', { name: /Editar/ })).not.toBeInTheDocument()
+  expect(within(rowOf('rsoto')).getByRole('link', { name: 'Editar a Rosa Soto' })).toHaveAttribute('href', '#/users/u1')
+  expect(document.querySelector('.menu')).toBeNull()
+
+  const items = (menu: ReturnType<typeof within>) => [...menu.getAllByRole('link'), ...menu.getAllByRole('button')].map((item) => item.textContent)
+  expect(items(await menuOf('Rosa Soto'))).toEqual(['Poner contraseña temporal', 'Desactivar cuenta'])
+  await userEvent.keyboard('{Escape}')
+  expect(document.querySelector('.menu')).toBeNull()
+  expect(screen.getByRole('button', { name: 'Más acciones de Rosa Soto' })).toHaveFocus()
+
+  expect(items(await menuOf('Juan Díaz'))).toEqual(['Poner contraseña temporal', 'Desbloquear', 'Desactivar cuenta'])
+  await userEvent.click(document.body)
+  expect(document.querySelector('.menu')).toBeNull()
+
+  expect(items(await menuOf('Old One'))).toEqual(['Poner contraseña temporal', 'Reactivar cuenta'])
+})
+
+test('unlocking from the list takes one click and the row shows it', async () => {
+  const fetchMock = open('#/users', { 'GET /api/users': ok([me, locked]), 'PATCH /api/users/u2': ok({ ...locked, isLocked: false }) })
+  await screen.findAllByRole('row')
+  expect(within(rowOf('jdiaz')).getByText('Bloqueada')).toBeInTheDocument()
+
+  await userEvent.click((await menuOf('Juan Díaz')).getByRole('button', { name: 'Desbloquear' }))
+
+  expect(await screen.findByRole('status')).toHaveTextContent('Hecho.')
+  expect(within(rowOf('jdiaz')).getByText('Activa')).toBeInTheDocument()
+  expect(sent(fetchMock, 'PATCH', '/api/users/u2')).toEqual([{ unlock: true }])
+  expect(document.querySelector('.menu')).toBeNull()
+})
+
+test('deactivating from the list asks in the same row, and cancelling sends nothing', async () => {
+  const fetchMock = open('#/users', { 'GET /api/users': ok([me, user()]), 'PATCH /api/users/u1': ok(user({ isActive: false })) })
+  await screen.findAllByRole('row')
+
+  await userEvent.click((await menuOf('Rosa Soto')).getByRole('button', { name: 'Desactivar cuenta' }))
+  const asking = within(rowOf('rsoto')).getByRole('group', { name: '¿Desactivar la cuenta de Rosa Soto?' })
+  expect(asking).toHaveTextContent('¿Desactivar?')
+  await userEvent.click(within(asking).getByRole('button', { name: 'Cancelar' }))
+  expect(sent(fetchMock, 'PATCH', '/api/users/u1')).toEqual([])
+  expect(within(rowOf('rsoto')).getByRole('link', { name: 'Editar a Rosa Soto' })).toBeInTheDocument()
+
+  await userEvent.click((await menuOf('Rosa Soto')).getByRole('button', { name: 'Desactivar cuenta' }))
+  await userEvent.click(within(rowOf('rsoto')).getByRole('button', { name: 'Sí, desactivar' }))
+
+  expect(await within(rowOf('rsoto')).findByText('Inactiva')).toBeInTheDocument()
+  expect(sent(fetchMock, 'PATCH', '/api/users/u1')).toEqual([{ is_active: false }])
+})
+
+test('reactivating from the list takes one click', async () => {
+  const fetchMock = open('#/users', { 'GET /api/users': ok([me, inactive]), 'PATCH /api/users/u4': ok({ ...inactive, isActive: true }) })
+  await screen.findAllByRole('row')
+
+  await userEvent.click((await menuOf('Old One')).getByRole('button', { name: 'Reactivar cuenta' }))
+
+  expect(await within(rowOf('old')).findByText('Activa')).toBeInTheDocument()
+  expect(sent(fetchMock, 'PATCH', '/api/users/u4')).toEqual([{ is_active: true }])
+})
+
+test('an action the server refuses is said over the list and the row stays as it was', async () => {
+  open('#/users', { 'GET /api/users': ok([me, user()]), 'PATCH /api/users/u1': rejected('last_administrator') })
+  await screen.findAllByRole('row')
+
+  await userEvent.click((await menuOf('Rosa Soto')).getByRole('button', { name: 'Desactivar cuenta' }))
+  await userEvent.click(within(rowOf('rsoto')).getByRole('button', { name: 'Sí, desactivar' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Es la última cuenta de administrador activa')
+  expect(within(rowOf('rsoto')).getByText('Activa')).toBeInTheDocument()
+})
+
+test('the temporary password of the menu leads to the account with its form open; the list asks for no password', async () => {
+  open('#/users', { 'GET /api/users': ok([me, user()]), 'GET /api/users/roles': ok(assignable) })
+  await screen.findAllByRole('row')
+
+  const link = (await menuOf('Rosa Soto')).getByRole('link', { name: 'Poner contraseña temporal' })
+  expect(link).toHaveAttribute('href', '#/users/u1/password')
+  expect(screen.queryByLabelText('Contraseña temporal')).not.toBeInTheDocument()
+  await userEvent.click(link)
+
+  expect(await screen.findByRole('heading', { name: 'Rosa Soto' })).toBeInTheDocument()
+  expect(screen.getByLabelText('Contraseña temporal')).toBeInTheDocument()
+})
+
+test('a new account is asked in four steps and created only when the review is confirmed', async () => {
+  const fetchMock = open('#/users/new', {
+    'GET /api/users/roles': ok(assignable),
+    'POST /api/users': ok(user({ mustChangePassword: true })),
+  })
+
+  await userEvent.type(await screen.findByLabelText('Nombre'), 'Rosa')
+  await userEvent.type(screen.getByLabelText('Apellido paterno'), 'Soto')
+  await userEvent.type(screen.getByLabelText('Apellido materno (opcional)'), 'Díaz')
+  await userEvent.type(screen.getByLabelText('Usuario'), 'rsoto')
+  expect(screen.getByText('Paso 1 de 4')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Technician' }))
+  expect(screen.getByText(/Puede quedar sin roles/)).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+
+  await userEvent.type(screen.getByLabelText('Contraseña temporal'), 'Tempor4l')
+  expect(screen.getByText('Un número').closest('li')).toHaveClass('kept')
+  expect(screen.getByText('Un símbolo').closest('li')).not.toHaveClass('kept')
+  await userEvent.type(screen.getByLabelText('Contraseña temporal'), '!')
+  expect(screen.getByText('Un símbolo').closest('li')).toHaveClass('kept')
+  await userEvent.click(screen.getByRole('button', { name: 'Anterior' }))
+  expect(screen.getByRole('checkbox', { name: 'Technician' })).toBeChecked()
+  await userEvent.click(screen.getByRole('button', { name: 'Anterior' }))
+  expect(screen.getByLabelText('Nombre')).toHaveValue('Rosa')
+  expect(screen.getByLabelText('Apellido paterno')).toHaveValue('Soto')
+  expect(screen.getByLabelText('Apellido materno (opcional)')).toHaveValue('Díaz')
+  expect(screen.getByLabelText('Usuario')).toHaveValue('rsoto')
+  await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+  expect(screen.getByRole('checkbox', { name: 'Technician' })).toBeChecked()
+  await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+  expect(screen.getByLabelText('Contraseña temporal')).toHaveValue('Tempor4l!')
+  await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+
+  expect(within(screen.getByRole('list', { name: 'Pasos' })).getAllByRole('listitem')[3]).toHaveAttribute('aria-current', 'step')
+  expect(screen.getByText('Tempor4l!')).toBeInTheDocument()
+  expect(screen.getByText('Rosa Soto Díaz')).toBeInTheDocument()
+  expect(sent(fetchMock, 'POST', '/api/users')).toEqual([])
+  readTheReview()
+  await userEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
+
+  expect(await screen.findByRole('status')).toHaveTextContent('Díctale a Rosa Soto su usuario, rsoto')
+  expect(sent(fetchMock, 'POST', '/api/users')).toEqual([{ given_name: 'Rosa', first_surname: 'Soto', second_surname: 'Díaz', username: 'rsoto', password: 'Tempor4l!', roles: ['r-tech'] }])
+  expect(screen.getByRole('link', { name: 'Volver a la lista' })).toHaveAttribute('href', '#/users')
+})
+
+test('the review of a new account takes the cursor, and a double click on the step before does not create it', async () => {
+  const fetchMock = open('#/users/new', { 'GET /api/users/roles': ok(assignable), 'POST /api/users': ok(user({ mustChangePassword: true })) })
+  const created = () => fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')
+
+  await userEvent.type(await screen.findByLabelText('Nombre'), 'Rosa')
+  await userEvent.type(screen.getByLabelText('Apellido paterno'), 'Soto')
+  await userEvent.type(screen.getByLabelText('Usuario'), 'rsoto')
+  await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+  await userEvent.type(screen.getByLabelText('Contraseña temporal'), 'Tempor4l!')
+
+  await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'Revisa antes de crear' })).toHaveFocus())
+  await userEvent.click(screen.getByRole('button', { name: 'Anterior' }))
+
+  // The second click of a double click lands on the button that creates: it does nothing yet.
+  await userEvent.dblClick(screen.getByRole('button', { name: 'Siguiente' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
+  expect(created()).toHaveLength(0)
+
+  readTheReview()
+  await userEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
+  await waitFor(() => expect(created()).toHaveLength(1))
+})
+
+test('leaving the new account halfway goes back to the list and creates nothing', async () => {
+  const fetchMock = open('#/users/new', {
+    'GET /api/users/roles': ok(assignable),
+    'GET /api/users': ok([me]),
+    'POST /api/users': ok(user()),
+  })
+
+  await userEvent.type(await screen.findByLabelText('Nombre'), 'Rosa')
+  await userEvent.type(screen.getByLabelText('Apellido paterno'), 'Soto')
+  await userEvent.type(screen.getByLabelText('Usuario'), 'rsoto')
+  await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Technician' }))
+  await userEvent.click(screen.getByRole('link', { name: 'Cancelar' }))
+
+  expect(await screen.findByRole('link', { name: 'Nuevo usuario' })).toBeInTheDocument()
+  expect(screen.queryByText(/Paso \d de 4/)).not.toBeInTheDocument()
+  expect(sent(fetchMock, 'POST', '/api/users')).toEqual([])
+})
+
+test('a rejected new account goes back to the step of what was rejected, with what was typed', async () => {
+  open('#/users/new', {
+    'GET /api/users/roles': ok(assignable),
+    'POST /api/users': rejected('validation', [
+      { field: 'first_surname', code: 'too_long', maxLength: 100 },
+      { field: 'username', code: 'taken' },
+      { field: 'password', code: 'missing_symbol' },
+    ]),
+  })
+
+  await userEvent.type(await screen.findByLabelText('Nombre'), 'Rosa')
+  await userEvent.type(screen.getByLabelText('Apellido paterno'), 'Soto')
+  await userEvent.type(screen.getByLabelText('Usuario'), 'rsoto')
+  await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+  await userEvent.type(screen.getByLabelText('Contraseña temporal'), 'Tempor4l')
+  await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+  readTheReview()
+  await userEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Hay datos por corregir.')
+  const username = screen.getByLabelText('Usuario')
+  expect(username).toHaveValue('rsoto')
+  expect(username).toBeInvalid()
+  expect(username).toHaveAccessibleDescription(/Ya existe; elige otro\./)
+  expect(screen.getByLabelText('Apellido paterno')).toHaveAccessibleDescription('Máximo 100 caracteres.')
+  expect(screen.getByLabelText('Nombre')).toHaveValue('Rosa')
+})
+
+test('a new account does not leave a step with something required empty, and the roles step asks for nothing', async () => {
+  const fetchMock = open('#/users/new', { 'GET /api/users/roles': ok(assignable) })
+  const forward = () => userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+
+  await userEvent.type(await screen.findByLabelText('Nombre'), 'Rosa')
+  expect(screen.getByLabelText('Usuario')).toBeRequired()
+  expect(screen.getByLabelText('Apellido materno (opcional)')).not.toBeRequired()
+  await forward()
+
+  expect(screen.getByText('Paso 1 de 4')).toBeInTheDocument()
+  expect(screen.getByLabelText('Apellido paterno')).toHaveAccessibleDescription('Este dato es obligatorio.')
+  expect(screen.getByLabelText('Apellido paterno')).toHaveFocus()
+  expect(screen.getByLabelText('Usuario')).toBeInvalid()
+  expect(screen.getByLabelText('Nombre')).not.toBeInvalid()
+  expect(screen.getByRole('alert')).toHaveTextContent('Hay datos por corregir.')
+
+  await userEvent.type(screen.getByLabelText('Apellido paterno'), 'Soto')
+  await userEvent.type(screen.getByLabelText('Usuario'), 'rsoto')
+  await forward()
+  expect(screen.getByText('Paso 2 de 4')).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+  await forward()
+  expect(screen.getByText('Paso 3 de 4')).toBeInTheDocument()
+  await forward()
+  expect(screen.getByText('Paso 3 de 4')).toBeInTheDocument()
+  expect(screen.getByLabelText('Contraseña temporal')).toHaveAccessibleDescription(/Este dato es obligatorio\./)
+  expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(0)
+})
+
+test('a role without a name and a temporary password left empty are not sent', async () => {
+  const roles = open('#/roles/new', { 'GET /api/roles': ok([admin]), 'GET /api/permissions': ok(catalog) })
+  expect(await screen.findByLabelText('Nombre')).toBeRequired()
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+  expect(screen.getByLabelText('Nombre')).toHaveAccessibleDescription('Este dato es obligatorio.')
+  expect(screen.getByLabelText('Nombre')).toHaveFocus()
+  expect(roles.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(0)
+})
+
+test('the roles of an account are changed from its own screen', async () => {
+  const fetchMock = open('#/users/u1', {
+    'GET /api/users': ok([me, user()]),
+    'GET /api/users/roles': ok(assignable),
+    'PATCH /api/users/u1': ok(user({ roles: [{ id: 'r-req', name: 'Requester' }] })),
+  })
+
+  expect(await screen.findByRole('heading', { name: 'Rosa Soto' })).toBeInTheDocument()
+  expect(screen.getByRole('checkbox', { name: 'Technician' })).toBeChecked()
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Technician' }))
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Requester' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar roles' }))
+
+  expect(await screen.findByRole('status')).toHaveTextContent('Hecho.')
+  expect(sent(fetchMock, 'PATCH', '/api/users/u1')).toEqual([{ roles: ['r-req'] }])
+  expect(screen.getByRole('checkbox', { name: 'Requester' })).toBeChecked()
+})
+
+test('deactivating an account asks first, and cancelling sends nothing', async () => {
+  const fetchMock = open('#/users/u1', {
+    'GET /api/users': ok([me, user()]),
+    'GET /api/users/roles': ok(assignable),
+    'PATCH /api/users/u1': ok(user({ isActive: false })),
+  })
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Desactivar cuenta' }))
+  expect(screen.getByRole('group', { name: '¿Desactivar la cuenta de Rosa Soto?' })).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+  expect(sent(fetchMock, 'PATCH', '/api/users/u1')).toEqual([])
+
+  await userEvent.click(screen.getByRole('button', { name: 'Desactivar cuenta' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Sí, desactivar' }))
+
+  expect(await screen.findByRole('button', { name: 'Reactivar cuenta' })).toBeInTheDocument()
+  expect(sent(fetchMock, 'PATCH', '/api/users/u1')).toEqual([{ is_active: false }])
+  expect(screen.getByText('Inactiva')).toBeInTheDocument()
+})
+
+test('a locked account is unlocked, and a temporary password is set in sight with its rules', async () => {
+  let answer: unknown = ok(user({ isLocked: false }))
+  const fetchMock = open('#/users/u1', {
+    'GET /api/users': ok([me, user({ isLocked: true })]),
+    'GET /api/users/roles': ok(assignable),
+    'PATCH /api/users/u1': () => answer,
+  })
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Desbloquear' }))
+  await screen.findByRole('status')
+  expect(screen.queryByRole('button', { name: 'Desbloquear' })).not.toBeInTheDocument()
+
+  answer = rejected('validation', [{ field: 'password', code: 'missing_digit' }])
+  await userEvent.click(screen.getByRole('button', { name: 'Poner contraseña temporal' }))
+  const password = screen.getByLabelText('Contraseña temporal')
+  expect(password).toHaveAttribute('type', 'text')
+  await userEvent.type(password, 'Temporal!')
+  await userEvent.click(screen.getByRole('button', { name: 'Poner contraseña temporal' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Hay datos por corregir.')
+  expect(screen.getByText('Un número').closest('li')).toHaveClass('broken')
+
+  answer = ok(user({ mustChangePassword: true }))
+  await userEvent.type(screen.getByLabelText('Contraseña temporal'), '9')
+  await userEvent.click(screen.getByRole('button', { name: 'Poner contraseña temporal' }))
+
+  expect(await screen.findByText('Temporal')).toBeInTheDocument()
+  expect(sent(fetchMock, 'PATCH', '/api/users/u1')).toEqual([{ unlock: true }, { password: 'Temporal!' }, { password: 'Temporal!9' }])
+})
+
+test('the own account offers no action', async () => {
+  open('#/users/me', { 'GET /api/users': ok([me, user()]), 'GET /api/users/roles': ok(assignable) })
+
+  expect(await screen.findByText(/Es tu propia cuenta/)).toBeInTheDocument()
+  expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /Desactivar|temporal|Guardar/ })).not.toBeInTheDocument()
+})
+
+test('the last administrator cannot be deactivated, and the screen says why', async () => {
+  open('#/users/u1', {
+    'GET /api/users': ok([me, user()]),
+    'GET /api/users/roles': ok(assignable),
+    'PATCH /api/users/u1': rejected('last_administrator'),
+  })
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Desactivar cuenta' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Sí, desactivar' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Es la última cuenta de administrador activa')
+})
+
+// ---- Roles ----
+
+test('the roles list shows origin, state and what each one grants', async () => {
+  open('#/roles', { 'GET /api/roles': ok([admin, technician, role({ isActive: false })]), 'GET /api/permissions': ok(catalog) })
+
+  const rows = (await screen.findAllByRole('row')).slice(1).map((row) => within(row).getAllByRole('cell').map((cell) => cell.textContent))
+
+  expect(rows).toEqual([
+    ['Administrador', 'Del sistema', 'Activo', 'Todo'],
+    ['Technician', 'De fábrica', 'Activo', 'Request (Ver: Todos, Dar de alta)'],
+    ['Desk', 'Propio', 'Inactivo', 'Nada'],
+  ])
+  expect(screen.getByRole('link', { name: 'Nuevo rol' })).toHaveAttribute('href', '#/roles/new')
+})
+
+test('the permissions are drawn from the catalog, and marking create marks seeing the own ones', async () => {
+  const fetchMock = open('#/roles/new', {
+    'GET /api/roles': ok([admin]),
+    'GET /api/permissions': ok(catalog),
+    'POST /api/roles': ok(role({ permissions: [{ key: 'sample.request.read', scope: 'own' }, { key: 'sample.request.create', scope: 'all' }] })),
+  })
+
+  await userEvent.type(await screen.findByLabelText('Nombre'), 'Desk')
+  const see = within(screen.getByRole('group', { name: 'Request: Ver' }))
+  expect(see.getByRole('radio', { name: 'No' })).toBeChecked()
+  await userEvent.click(screen.getByRole('checkbox', { name: /Request: Dar de alta/ }))
+
+  expect(see.getByRole('radio', { name: 'Solo los propios' })).toBeChecked()
+  expect(screen.getByRole('checkbox', { name: /^Usuarios/ })).toHaveAccessibleName(/puede nombrar administradores/)
+  expect(screen.getByRole('checkbox', { name: 'Roles' })).toBeInTheDocument()
+  expect(screen.getByRole('checkbox', { name: 'Ajustes de acceso' })).toBeInTheDocument()
+
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+
+  // Once created, the screen is the one of the new role.
+  await waitFor(() => expect(window.location.hash).toBe('#/roles/r-own'))
+  expect(sent(fetchMock, 'POST', '/api/roles')).toEqual([
+    { name: 'Desk', permissions: [{ key: 'sample.request.read', scope: 'own' }, { key: 'sample.request.create', scope: 'all' }] },
+  ])
+})
+
+test('a document added to the catalog shows up in the editor without touching the interface', async () => {
+  const wider: PermissionCatalog = {
+    ...catalog,
+    packages: [
+      ...catalog.packages,
+      { name: 'stock', label: 'Stock', documents: [{ key: 'stock.item', label: 'Item', read: 'stock.item.read', create: 'stock.item.create' }] },
+    ],
+  }
+  open('#/roles/new', { 'GET /api/roles': ok([admin]), 'GET /api/permissions': ok(wider) })
+
+  expect(await screen.findByRole('group', { name: 'Item: Ver' })).toBeInTheDocument()
+  expect(screen.getByRole('region', { name: 'Stock' })).toContainElement(screen.getByRole('checkbox', { name: /Item: Dar de alta/ }))
+  expect(screen.getByRole('group', { name: 'Request: Ver' })).toBeInTheDocument()
+})
+
+test('taking seeing away takes creating away', async () => {
+  const fetchMock = open('#/roles/r-tech', {
+    'GET /api/roles': ok([admin, technician]),
+    'GET /api/permissions': ok(catalog),
+    'PATCH /api/roles/r-tech': ok({ ...technician, permissions: [] }),
+  })
+
+  const see = within(await screen.findByRole('group', { name: 'Request: Ver' }))
+  expect(see.getByRole('radio', { name: 'Todos' })).toBeChecked()
+  await userEvent.click(see.getByRole('radio', { name: 'No' }))
+
+  expect(screen.getByRole('checkbox', { name: /Request: Dar de alta/ })).not.toBeChecked()
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+  await screen.findByRole('status')
+  expect(sent(fetchMock, 'PATCH', '/api/roles/r-tech')).toEqual([{ name: 'Technician', permissions: [] }])
+})
+
+test('a rejected role says what is wrong on its field', async () => {
+  open('#/roles/new', {
+    'GET /api/roles': ok([admin]),
+    'GET /api/permissions': ok(catalog),
+    'POST /api/roles': rejected('validation', [{ field: 'name', code: 'taken' }]),
+  })
+
+  await userEvent.type(await screen.findByLabelText('Nombre'), 'Desk')
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Hay datos por corregir.')
+  expect(screen.getByLabelText('Nombre')).toHaveAccessibleDescription('Ya existe; elige otro.')
+})
+
+test('the administrator role shows read-only', async () => {
+  open('#/roles/r-admin', { 'GET /api/roles': ok([admin]), 'GET /api/permissions': ok(catalog) })
+
+  expect(await screen.findByText(/concede todo y no se puede editar/)).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Administrador' })).toBeInTheDocument()
+  expect(screen.queryByRole('textbox', { name: 'Nombre' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /Guardar|Desactivar/ })).not.toBeInTheDocument()
+})
+
+test('a role is deactivated after confirming, and can be reactivated', async () => {
+  const fetchMock = open('#/roles/r-tech', {
+    'GET /api/roles': ok([admin, technician]),
+    'GET /api/permissions': ok(catalog),
+    'PATCH /api/roles/r-tech': ok({ ...technician, isActive: false }),
+  })
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Desactivar rol' }))
+  expect(sent(fetchMock, 'PATCH', '/api/roles/r-tech')).toEqual([])
+  await userEvent.click(screen.getByRole('button', { name: 'Sí, desactivar' }))
+
+  expect(await screen.findByRole('button', { name: 'Reactivar rol' })).toBeInTheDocument()
+  expect(sent(fetchMock, 'PATCH', '/api/roles/r-tech')).toEqual([{ is_active: false }])
+})
+
+// ---- Access settings ----
+
+test('the access setting is shown as it is, changed and saved', async () => {
+  const fetchMock = open('#/access-settings', {
+    'GET /api/settings/access': ok({ allowMultipleSessions: true }),
+    'PATCH /api/settings/access': ok({ allowMultipleSessions: false }),
+  })
+
+  const allow = await screen.findByRole('checkbox', { name: /Permitir varias sesiones a la vez/ })
+  expect(allow).toBeChecked()
+  expect(allow).toHaveAccessibleName(/aplica en la siguiente entrada/)
+  await userEvent.click(allow)
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+
+  expect(await screen.findByRole('status')).toHaveTextContent('Ajuste guardado.')
+  expect(allow).not.toBeChecked()
+  expect(sent(fetchMock, 'PATCH', '/api/settings/access')).toEqual([{ allow_multiple_sessions: false }])
+})
+
+test('a setting that could not be saved says so', async () => {
+  open('#/access-settings', {
+    'GET /api/settings/access': ok({ allowMultipleSessions: true }),
+    'PATCH /api/settings/access': () => {
+      throw new TypeError('Failed to fetch')
+    },
+  })
+
+  await userEvent.click(await screen.findByRole('checkbox', { name: /Permitir varias sesiones/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo guardar.')
+})

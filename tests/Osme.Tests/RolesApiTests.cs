@@ -51,6 +51,11 @@ public class RolesApiTests
         return browser;
     }
 
+    /// <summary>The documents the server offers to the account.</summary>
+    private static async Task<string[]> OfferedAsync(HttpClient browser) =>
+        [.. (await ApiTests.Send(browser, HttpMethod.Get, "/api/meta")).Body.GetProperty("data").EnumerateArray()
+            .Select(d => d.GetProperty("key").GetString()!).Order(StringComparer.Ordinal)];
+
     private static async Task<string[]> SessionPermissionsAsync(HttpClient browser) =>
         PermissionsOf((await ApiTests.Send(browser, HttpMethod.Get, "/api/session")).Body.GetProperty("data"));
 
@@ -150,6 +155,10 @@ public class RolesApiTests
         // Sees the documents of both packages and the users screen; is offered no creating.
         var account = await AccountAsync(database, app, "mlopez", "Front desk");
         Assert.Equal(["core.users:all", "gamma.job.read:own", "itdesk.ticket.read:all"], await SessionPermissionsAsync(account));
+        Assert.Equal(["gamma.job", "itdesk.ticket"], await OfferedAsync(account));
+        foreach (var url in new[] { "/api/docs/itdesk.ticket", "/api/docs/gamma.job", "/api/users" })
+            Assert.Equal(HttpStatusCode.OK, (await ApiTests.Send(account, HttpMethod.Get, url)).Status);
+        Assert.Equal(HttpStatusCode.Forbidden, (await ApiTests.Send(account, HttpMethod.Post, "/api/docs/gamma.job", new { title = "No" })).Status);
     }
 
     [Fact]
@@ -318,6 +327,10 @@ public class RolesApiTests
             var browser = withoutGamma.Browser();
             Assert.Equal(HttpStatusCode.OK, (await OsmeApp.SignInAsync(browser, "mlopez")).Status);
             Assert.Empty(await SessionPermissionsAsync(browser));
+            // Asked as that account: no document of the package is offered, and its own answers as one that does not exist.
+            Assert.Empty(await OfferedAsync(browser));
+            Assert.Equal(HttpStatusCode.NotFound, (await ApiTests.Send(browser, HttpMethod.Get, "/api/docs/gamma.job")).Status);
+            Assert.Equal(HttpStatusCode.NotFound, (await ApiTests.Send(browser, HttpMethod.Get, "/api/meta/gamma.job")).Status);
             Assert.Empty(PermissionsOf(await RoleAsync(await withoutGamma.AdministratorAsync(), "Worker")));
         }
 

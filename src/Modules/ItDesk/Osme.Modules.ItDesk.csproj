@@ -6,5 +6,10 @@
   <ItemGroup>
     <ProjectReference Include="../../Core/Osme.Core.csproj" Private="false" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The logos of the module, served by the host for the header of the interface. They live in brand/. -->
+    <None Include="$(RepoRoot)brand/itdesk/osme-it-desk-logo.svg" Link="logo.svg" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(RepoRoot)brand/itdesk/osme-it-desk-logo-dark.svg" Link="logo-dark.svg" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
   <Import Project="$(RepoRoot)build/Package.targets" />
 </Project>

@@ -179,4 +179,44 @@ public class SessionsTests
 
         Assert.Equal(1L, await access.SessionCountAsync());
     }
+
+    [Fact]
+    public async Task Sessions_closed_inside_a_transaction_end_with_it_or_stay_if_it_is_undone()
+    {
+        await using var access = await AccessDatabase.CreateAsync();
+        var account = await access.AddAccountAsync("mlopez");
+        await access.Sessions.CreateAsync(account);
+
+        await using var connection = await access.Database.DataSource.OpenConnectionAsync();
+        await using (var undone = await connection.BeginTransactionAsync())
+        {
+            await access.Sessions.CloseAllAsync(connection, undone, account);
+            await undone.RollbackAsync();
+        }
+        Assert.Equal(1L, await access.SessionCountAsync());
+
+        await using (var done = await connection.BeginTransactionAsync())
+        {
+            await access.Sessions.CloseAllAsync(connection, done, account);
+            await done.CommitAsync();
+        }
+        Assert.Equal(0L, await access.SessionCountAsync());
+    }
+
+    [Fact]
+    public async Task When_the_installation_allows_one_session_sign_ins_at_the_same_time_leave_only_one()
+    {
+        await using var access = await AccessDatabase.CreateAsync();
+        var account = await access.AddAccountAsync("mlopez");
+        await new CoreSettings(access.Database.DataSource, access.Clock)
+            .SetAsync(CoreSettings.AllowMultipleSessions, false, updatedBy: account);
+
+        var tokens = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => access.Sessions.CreateAsync(account)));
+
+        Assert.Equal(1L, await access.SessionCountAsync());
+        var alive = 0;
+        foreach (var token in tokens)
+            if (await access.Sessions.ResolveAsync(token) is not null) alive++;
+        Assert.Equal(1, alive);
+    }
 }

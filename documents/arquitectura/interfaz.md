@@ -1,0 +1,164 @@
+# OSME — guía de interfaz
+
+Fecha: 2026-11-29 · Estado: **decidido** lo marcado **[D]**; lo marcado **[P]** es propuesta del agente sin autorizar · Relacionado: [arquitectura](arquitectura.md), [decisión 0024](../decisiones/0024-lenguaje-visual.md), [decisión 0025](../decisiones/0025-esquinas-redondeadas.md), [decisión 0026](../decisiones/0026-aprovechar-el-ancho.md), [decisión 0027](../decisiones/0027-entrada-con-logo-de-modulo.md), [decisión 0030](../decisiones/0030-alta-inicial-por-pasos.md), [decisión 0031](../decisiones/0031-mitad-petroleo-de-las-pantallas-sin-sesion.md), [decisión 0032](../decisiones/0032-sistema-de-componentes.md)
+
+Esta guía vale para el núcleo, los módulos oficiales, las localizaciones y las extensiones. Casi ninguna pantalla se escribe a mano: las dibuja la interfaz a partir de la declaración de cada documento, y es la interfaz quien aplica esta guía. Una pantalla propia del núcleo (entrada, usuarios, roles) la sigue igual.
+
+La interfaz se arma con un **sistema de componentes** ([decisión 0032](../decisiones/0032-sistema-de-componentes.md), David De Leon, 2026-11-29), que reemplazó al lenguaje "Institucional" de la decisión 0024 en color, forma y estructura. Los valores exactos de color y los detalles que el agente eligió al construir están marcados **[P]** hasta que un desarrollador los autorice.
+
+## 1. Principios **[D]**
+
+- **Lo importante se ve de un vistazo.** Cada pieza dice qué es, en qué estado está y qué hay que hacer.
+- **Moderna y robusta.** Densidad media, jerarquía clara, una acción principal por pantalla.
+- **La marca identifica; el estado informa.** Petróleo y turquesa son la marca. Verde, ámbar, rojo y azul significan siempre lo mismo y no se usan para adornar.
+- **El color nunca va solo.** Todo estado lleva su palabra y una marca o un icono.
+- **Registros y edición no comparten pantalla.** La lista lleva a otra pantalla para crear o editar; nunca se edita junto a la lista.
+- **Las altas con varias decisiones van por pasos**, con una revisión antes de crear.
+- **El módulo no diseña.** Un módulo declara sus documentos y lo que significan (nombre, plural, para qué sirven, icono, tono de cada opción); la navegación, los colores y los componentes son los mismos para todos.
+- **Nada de terceros.** La interfaz no pide tipografías, iconos ni scripts a otro servidor: todo viaja con la aplicación.
+
+## 2. Color
+
+**Marca y neutros.** Los valores de marca son **[D]**; los neutros nuevos, **[P]**.
+
+| Uso | Valor |
+|---|---|
+| Petróleo (marca): botón principal, opción actual, cuadro del icono de pantalla, enlaces | `#074D63` |
+| Petróleo oscuro: barra superior, títulos | `#04323f` |
+| Turquesa (marca): contorno de foco, iniciales de la cuenta, pasos hechos | `#1DA6A5` |
+| Turquesa oscuro: rótulos pequeños sobre claro | `#0b6463` |
+| Tinte turquesa: cuadro del icono de la lista vacía | `#e3f4f4` |
+| Texto | `#10262e` |
+| Texto secundario | `#33505a` |
+| Texto de apoyo y rótulos | `#5b727b` |
+| Borde de campo | `#7d939c` |
+| Línea de tarjeta | `#dfe6e9` |
+| Línea entre renglones | `#e6ecee` |
+| Fondo de página y encabezado de tabla | `#f3f6f7` |
+| Superficie | `#ffffff` |
+| Texto secundario sobre petróleo | `#d3e6eb` |
+
+**Estado.** Los cuatro significados son **[D]**; los valores, **[P]**.
+
+| Significado | Para qué | Color | Tinte | Línea |
+|---|---|---|---|---|
+| Bien | Resuelto, activo, guardado | `#17794a` | `#e5f5ec` | `#a9dcc0` |
+| Atención | En espera, por vencer, temporal, no encontrado | `#8a5a00` | `#fff3d1` | `#f1cf78` |
+| Urgente | Vencido, error, bloqueado, acción que quita acceso | `#b42318` | `#fde9e7` | `#f3b4ad` |
+| Información | Nuevo, aviso, ayuda | `#1b5aa8` | `#e6f0fb` | `#a9c8ee` |
+
+- Un estado se pinta con su color sobre su tinte, con su línea de borde. Lo que no tiene significado va en neutro.
+- El texto blanco va sobre petróleo, nunca sobre turquesa: no alcanza el contraste mínimo. Sobre turquesa el texto es petróleo oscuro.
+- Los colores de estado no distinguen categorías (módulos, tipos, equipos): solo dicen estado.
+- Solo tema claro. La interfaz no sigue el tema oscuro del sistema operativo.
+
+## 3. Tipografía **[D]**
+
+- **Public Sans**, pesos 400 a 800, incluida en el repositorio y servida por el propio servidor, con las fuentes del sistema como respaldo. Su licencia (SIL Open Font License 1.1) se conserva junto a los archivos.
+- Tamaños: texto 14 px; ayudas y avisos 13 a 13,5 px; rótulos en mayúsculas 11 a 12 px con peso 700; título de pantalla 24 px en peso 800; título de tarjeta 14 a 15 px en peso 700.
+- Las cifras de fechas y cantidades usan números tabulares.
+
+## 4. Forma e iconos **[D]**
+
+- **Tres radios**: 6 px en etiquetas, 8 px en controles (campos, botones, opciones de la barra lateral) y 12 px en tarjetas. Sin píldoras: una etiqueta es un rectángulo.
+- **Dos sombras**: una mínima en tarjetas y botones, y una mayor en lo que flota sobre la página (menús, paneles de las pantallas sin sesión). Sin degradados.
+- Solo se redondea lo que flota. La barra superior y la barra lateral van de borde a borde y siguen rectas.
+- Bordes de 1 px; 2 px solo en un campo con error.
+- Controles de formulario y botones de pantalla de al menos 44 px de alto. La barra superior y la barra lateral usan 36 y 40 px.
+- **Movimiento** (pedido por David De Leon el 2026-11-29): nada salta. Lo que llega a la pantalla aparece subiendo un poco (la pantalla, cada parte suya cuando llegan sus datos, los avisos, el paso siguiente de un alta); los menús caen desde donde cuelgan; la barra lateral se desliza hacia la izquierda al ocultarse y la pantalla ocupa su lugar; botones, opciones, renglones y campos cambian de color sin golpe. Todo dura menos de un cuarto de segundo. **Quien pidió menos movimiento a su sistema recibe la versión suave, no una pantalla inmóvil** (David De Leon, 2026-11-29): nada viaja, sube ni se desliza; lo que llega aparece con un fundido, la barra lateral está o no está, y la barra de carga no viaja sino que llena su riel y late. Los cambios de color siguen siendo suaves. Duraciones y curvas, **[P]**.
+- **Iconos: Lucide** (licencia ISC), empaquetado con la interfaz. De un solo trazo, de 14 a 22 px según dónde van, y siempre ocultos para lectores de pantalla: el texto de al lado dice lo mismo.
+- **El hexágono del logo**, dibujado en líneas detrás de la mitad petróleo de las tres pantallas sin sesión ([decisión 0031](../decisiones/0031-mitad-petroleo-de-las-pantallas-sin-sesion.md)), es el único adorno de la interfaz.
+
+## 5. Estructura de una pantalla con sesión **[D]**
+
+```
++--------------------------------------------------------------------+
+| [=] logo  Módulo  [ Buscar opción ]            Empresa | (AD) Cuenta v |
++----------------------+---------------------------------------------+
+| MÓDULO             v | Módulo › Opción                             |
+|  [i] Opción actual   | [icono] Título de pantalla   [ Acción principal ] |
+|  [i] Otra opción     |         Para qué sirve                      |
+| ACCESO             v |                                             |
+|  [i] Usuarios        | Contenido: tarjeta con tabla, formulario    |
+|  [i] Roles           | o detalle                                   |
+|  [i] Ajustes         |                                             |
++----------------------+---------------------------------------------+
+```
+
+- **Barra superior.** Petróleo oscuro, a todo lo ancho. De izquierda a derecha: el botón que oculta y muestra la barra lateral, el logo (el del módulo donde se está, o el de OSME), el nombre del módulo actual, el buscador de opciones, el nombre de la empresa y la cuenta. No hay botón para cambiar de módulo mientras solo exista uno.
+- **Buscador de opciones.** Filtra las opciones de la barra lateral por nombre mientras se escribe, sin distinguir mayúsculas ni acentos. Mientras hay algo escrito, la barra lateral se muestra aunque esté oculta **[P]**.
+- **Cuenta.** Las iniciales y el nombre abren un menú con el nombre completo, el usuario, "Cambiar contraseña" y "Salir". Se cierra con Escape y al hacer clic fuera **[P]**.
+- **Barra lateral.** Clara, de 244 px **[P]**. Las opciones se agrupan por módulo; cada grupo lleva el nombre del módulo como rótulo y se pliega y despliega. Cada opción lleva su icono: el que declara el documento, o el de la pantalla del núcleo. La opción actual va rellena en petróleo con texto blanco; es lo único relleno de la barra. Solo aparecen las opciones que la cuenta puede ver; un grupo sin opciones visibles no aparece.
+- **Migas de pan.** Sobre el título, en texto de apoyo: módulo y opción; al crear, también "Nuevo". No repiten la empresa, que ya está en la barra superior.
+- **Encabezado de pantalla.** Igual en todas: un cuadro petróleo con el icono, el título, una línea que dice para qué sirve (cuando el documento la declara) y, a la derecha, las acciones con la principal al final. En la lista de un documento el título es su nombre en plural.
+- **Contenido.** Usa todo el ancho disponible, sin ancho máximo ([decisión 0026](../decisiones/0026-aprovechar-el-ancho.md)).
+- **Formularios y detalle.** En dos columnas a partir de 720 px de área de contenido, nunca más de dos. En un formulario comparten renglón los campos cortos; textos largos, listas de opciones, avisos, pasos y botones ocupan el ancho completo. En el detalle van dos datos por renglón y un texto largo ocupa el renglón completo.
+
+**Lo que declara un módulo de un documento** para que se reconozca, todo opcional: su nombre en plural, una línea que dice para qué sirve, su icono (por nombre en el juego de iconos) y, de cada campo de opciones, el tono de cada opción: neutro, información, bien, atención o urgente. Sin plural se usa el nombre; sin línea no hay línea; sin icono, o con un nombre que el juego no tiene, va el icono genérico; una opción sin tono se muestra como texto.
+
+Las pantallas sin sesión (entrada, alta inicial, cambio de contraseña obligatorio) no llevan barra lateral ni encabezado: van en dos mitades de 42 % y 58 %, sin franja entre ellas ([decisión 0027](../decisiones/0027-entrada-con-logo-de-modulo.md), DataDave-Dev, 2026-11-28, y [decisión 0031](../decisiones/0031-mitad-petroleo-de-las-pantallas-sin-sesion.md), que quitó la franja turquesa de 4 px y cambió la proporción de 45 % y 55 %).
+
+- **Mitad petróleo, a la izquierda.** De fondo, el hexágono del logo dibujado en líneas. Arriba el logo del módulo, a 280 px (TI interno, fijo por ahora; el de OSME si el módulo no trae logo). Al centro el rótulo "Empresa" y el nombre de la empresa en 32 px, cuando ya existe. Abajo, sobre una línea, "OSME · LGPL-3.0-or-later". Solo la entrada agrega, bajo la empresa, una línea turquesa corta y el texto de bienvenida.
+- **Mitad clara, a la derecha.** El formulario centrado en vertical y, abajo, la nota de conexión cifrada (o Salir, en el cambio obligatorio de contraseña). En la entrada el formulario va dentro de un panel de 460 px con el rótulo del módulo, el título, una línea petróleo de 2 px bajo él, el botón a todo el ancho del panel y un control para mostrar la contraseña dentro de su campo. Entre la contraseña y el botón va la casilla "Recordar mi usuario", desmarcada la primera vez: al entrar con ella marcada, ese navegador recuerda el usuario (nunca la contraseña) y la entrada abre con él puesto y el cursor en la contraseña (change `0-2-4`, David De Leon, 2026-11-28). El cambio de contraseña no lleva panel. Los paneles de estas pantallas flotan sobre la página, con la sombra de lo que flota.
+- **El alta inicial va por pasos** ([decisión 0030](../decisiones/0030-alta-inicial-por-pasos.md)). La mitad petróleo lleva, en lugar de la empresa, el rótulo "Primer arranque", el título "Pon en marcha tu instalación" y la lista de los cuatro pasos (Empresa, Tu cuenta, Acceso, Revisar), con el actual marcado y los ya hechos con una palomita y lo que se escribió. La mitad clara dice "Paso n de 4" con una barra de avance, el título del paso y el formulario en un panel con Anterior y Siguiente al pie; "Crear empresa y entrar" solo está en la revisión.
+- **En pantalla angosta** la mitad petróleo pasa arriba como una franja con el logo y el nombre de la empresa, y nada más; no se muestra el hexágono ni, en el alta inicial, la lista de pasos.
+- **Forma y piezas: las del sistema** ([decisión 0032](../decisiones/0032-sistema-de-componentes.md)). Estas pantallas conservan su composición y el tamaño de sus títulos (28 px en la entrada, 36 px en el alta inicial), y toman del sistema los radios, la sombra, los campos, los botones, los avisos y los iconos.
+
+## 6. Componentes
+
+Los construidos son **[D]** en su forma general y **[P]** en el detalle que lista la decisión 0032. Los cinco últimos están descritos y **no construidos**: llegan con la función que los necesite.
+
+| Componente | Cómo es |
+|---|---|
+| Botón principal | Fondo y borde petróleo, texto blanco, peso 700, con su icono delante cuando crea algo. Uno por pantalla |
+| Botón secundario | Fondo blanco, borde gris, texto petróleo, peso 600 |
+| Botón de peligro | Fondo blanco, borde y texto rojos, peso 700; al pasar el cursor, tinte rojo |
+| Campo | Borde `#7d939c`, fondo blanco, 44 px de alto, etiqueta encima en peso 600; el error va debajo en rojo y marca el campo con borde de 2 px |
+| Tarjeta | Fondo blanco, línea `#dfe6e9`, esquina de 12 px, sombra mínima. Su título, cuando lo lleva, va arriba sobre una línea |
+| Formulario | En una tarjeta, con sus botones en una franja gris al pie |
+| Tabla | En una tarjeta. Encabezado claro con rótulos pequeños en mayúsculas; renglones de 52 px separados por una línea; el primer dato, en peso 600, es el enlace al registro |
+| Etiqueta de estado | Rectángulo de 6 px de esquina con el color de su significado, su tinte y su línea, y delante un punto o un icono. Sin significado, neutra |
+| Aviso | Renglón con el icono y el color de su significado: verde para lo hecho, ámbar para lo que no se encuentra o no se puede, rojo para lo que falló o hay que corregir, azul para lo que solo se informa |
+| Lista vacía | Tarjeta alta con el icono del documento en un cuadro turquesa claro, lo que falta y el botón para crear el primero |
+| Encabezado de pantalla | Cuadro petróleo con icono, título, línea de propósito y acciones (sección 5) |
+| Menú | Tarjeta que flota, con la sombra mayor; una acción por renglón de 44 px |
+| Iniciales | Círculo turquesa con las dos primeras letras del nombre, en petróleo oscuro |
+| Reglas de un campo | Lista fija bajo el campo; se marcan al cumplirse y, al guardar, las que el servidor rechaza quedan en rojo |
+| Acción con efecto | Renglón con el nombre y una línea que explica qué pasa, y el botón al lado |
+| Pasos | Indicador de flechas que encajan una en la siguiente: la punta de cada paso entra en la muesca del que sigue (David De Leon, 2026-11-29). El paso actual va relleno en petróleo, los ya hechos en tinte turquesa con su número relleno, y los que faltan en gris. Anterior y Siguiente; revisión antes de crear |
+| Indicador *(no construido)* | Tarjeta con un rótulo, una cifra grande en peso 800, una línea que la explica y un icono; toma el color de atención o urgente solo cuando lo que cuenta lo pide |
+| Actividad *(no construido)* | Línea de tiempo: un círculo con icono por movimiento, quién, qué y cuándo; un comentario va en su propio recuadro |
+| Medidor de tiempo *(no construido)* | Cifra y barra que se llena; en rojo cuando se pasa del plazo |
+| Vistas y filtros *(no construido)* | Pestañas con conteo sobre la tabla, y una barra con búsqueda y filtros |
+| Paginación *(no construido)* | Pie de tabla con "Mostrando n a m de total" y Anterior / Siguiente |
+
+## 7. Marca **[D]**
+
+- Los logos viven en `brand/` y forman parte de la interfaz. No se deforman ni se recolorean.
+- Sobre fondo petróleo se usa una variante con las letras en blanco, que conserva el color de acento.
+
+## 8. Lo que queda para después **[D]**
+
+| Qué | Dónde |
+|---|---|
+| Barra superior, barra lateral, menú de cuenta y tablas en pantalla de celular | change `0-4-1` |
+| Indicadores, actividad, medidor de tiempo, vistas, filtros y paginación | con la función que los necesite; su forma está en la sección 6 |
+| Tema oscuro | sin fecha; se diseña antes de construirlo |
+| Textos en dos idiomas | change `0-4-1` |
+
+## 9. Lo que se decidió después de la maqueta **[D]**
+
+La maqueta dejó ocho puntos sin decidir. DataDave-Dev respondió siete el 2026-11-27, con opciones a la vista.
+
+- **Logo del encabezado: el del módulo donde se está.** En las pantallas del núcleo (usuarios, roles, ajustes) y cuando el módulo no trae logo, va el de OSME. **Descartado: siempre el de OSME**, que era lo recomendado.
+- **Bajo el nombre de la empresa va el nombre visible del módulo actual;** en pantallas del núcleo, nada. *Desde la [decisión 0032](../decisiones/0032-sistema-de-componentes.md) el módulo va junto al logo y la empresa a la derecha de la barra superior.* **Descartado: dejar solo la empresa**, que era lo recomendado.
+- **La barra lateral mide 260 px y un botón del encabezado la oculta y la muestra.** *Desde la decisión 0032 mide 244 px (propuesta por autorizar).* **Descartado: siempre visible** y **240 px.**
+- **La interfaz recuerda en ese navegador qué grupos quedaron plegados y si la barra está oculta.** No se guarda en el servidor ni viaja a otros equipos. **Descartado: no recordarlo** y **guardarlo con la cuenta.**
+- **Cada paquete trae su logo y el servidor lo sirve.** Dos SVG con nombre fijo en la carpeta del paquete, `logo.svg` (fondo claro) y `logo-dark.svg` (fondo oscuro), entregados por `GET /api/packages/{nombre}/logo` y `/logo-dark`, sin pedir sesión desde la [decisión 0027](../decisiones/0027-entrada-con-logo-de-modulo.md) (antes, solo con sesión), como imagen y con una política de contenido que impide scripts. Sin archivo responde no encontrado y la interfaz usa el logo de OSME. Los logos de OSME van compilados con la interfaz. **Descartado: logos de módulos compilados en la interfaz por nombre**, que dejaría sin logo a las extensiones.
+- **Las listas van planas en el change `0-2-1`.** Agrupar y filtrar se diseña para todos los documentos en un change propio. **Descartado: agrupar solo usuarios y roles** y **todo como en la maqueta.**
+- **Solo entran los textos que vienen de las specs;** las frases de ayuda que redactó quien dibujó la maqueta no. **Descartado: elegirlas una por una** y **usarlas todas.**
+- **Las variantes de los logos para fondo oscuro se generan de los SVG de `brand/`**, cambiando el petróleo por blanco y conservando el color de acento, y se guardan junto a los originales. **Descartado: esperar archivos de quien hizo los logos.**
+
+## 10. Referencia visual **[D]**
+
+La maqueta vive en un lienzo privado y sus doce pantallas **no se exportan al repositorio** (DataDave-Dev, 2026-11-28; decisión 27 del `design.md` del change `0-2-1`). La referencia son esta guía y las pantallas construidas. El sistema de componentes se aprobó sobre una hoja y tres pantallas dibujadas en ese mismo lienzo (2026-11-29), que tampoco se exportan. Las preguntas abiertas de esta guía son las propuestas por autorizar de la [decisión 0032](../decisiones/0032-sistema-de-componentes.md), marcadas **[P]** abajo.

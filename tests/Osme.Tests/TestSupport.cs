@@ -114,6 +114,15 @@ public sealed class OsmeApp(string connectionString, string packagesPath) : WebA
     // The server in memory has no connection, so no caller address: this header gives the request one.
     private const string RemoteAddressHeader = "X-Test-Remote-Address";
 
+    // Where this server keeps its certificate; gone with the server.
+    private readonly string _dataPath = Path.Combine(Path.GetTempPath(), "osme-data-" + Guid.NewGuid().ToString("N"));
+
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+        if (disposing && Directory.Exists(_dataPath)) Directory.Delete(_dataPath, recursive: true);
+    }
+
     /// <summary>Everything the server wrote to its log.</summary>
     public CapturingLogger Log { get; } = new();
 
@@ -124,6 +133,7 @@ public sealed class OsmeApp(string connectionString, string packagesPath) : WebA
     {
         builder.UseSetting("OSME_DB", connectionString);
         builder.UseSetting("Osme:PackagesPath", packagesPath);
+        builder.UseSetting("Osme:DataPath", _dataPath);
         builder.ConfigureLogging(logging => logging.AddProvider(Log));
         builder.ConfigureServices(services =>
         {
@@ -150,7 +160,7 @@ public sealed class OsmeApp(string connectionString, string packagesPath) : WebA
         var client = Browser();
         var setup = await ApiTests.Send(client, HttpMethod.Post, "/api/setup", new
         {
-            company_name = "Acme", name = AdministratorName, username = AdministratorUsername, password = Password,
+            company_name = "Acme", given_name = "Ana", first_surname = "Admin", username = AdministratorUsername, password = Password,
         });
         if (setup.Status == System.Net.HttpStatusCode.Created) return client;
 

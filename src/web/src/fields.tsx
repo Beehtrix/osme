@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 import type { FieldDescription } from './api'
+import { FieldLabel } from './forms'
 import { t } from './messages'
+import { Tag } from './ui'
 
 interface InputProps {
   field: FieldDescription
@@ -56,10 +58,9 @@ export function FieldInput(props: InputProps) {
 
   return (
     <div className="field">
-      <label htmlFor={inputId(field)}>
+      <FieldLabel htmlFor={inputId(field)} required={field.required}>
         {field.label}
-        {field.required && <span className="field-required"> ({t('required')})</span>}
-      </label>
+      </FieldLabel>
       <Input {...props} />
       {error && (
         <p className="field-error" id={errorId(field)}>
@@ -76,6 +77,11 @@ const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeS
 export function FieldValue({ field, value }: { field: FieldDescription; value: string | null }) {
   if (value === null || value === '') return <span className="empty-value">—</span>
   if (field.type === 'datetime') return <time dateTime={value}>{dateTime.format(new Date(value))}</time>
-  if (field.type === 'option') return <>{field.options?.find((option) => option.value === value)?.label ?? value}</>
+  if (field.type === 'option') {
+    const option = field.options?.find((candidate) => candidate.value === value)
+    // An option says its meaning with colour only when the module declared one.
+    if (option?.tone && option.tone !== 'neutral') return <Tag tone={option.tone}>{option.label}</Tag>
+    return <>{option?.label ?? value}</>
+  }
   return <>{value}</>
 }

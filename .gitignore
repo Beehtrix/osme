@@ -10,3 +10,9 @@ artifacts/
 src/Host/wwwroot/
 test-results/
 playwright-report/
+
+# The data folder of a server run from the source tree: its certificate and private key.
+src/Host/data/
+
+# Raster originals of the logos, kept only locally; the vectorized SVGs are what gets committed.
+brand/source/

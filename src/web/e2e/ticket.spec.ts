@@ -1,11 +1,20 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
+import { administrator, signIn, test } from './support.ts'
+
+// The administrator is the one access.spec.ts leaves after the initial setup.
+test.beforeEach(async ({ page }) => {
+  await signIn(page, administrator.username, administrator.password)
+  // Once inside, the application takes itself to its first screen: wait for that before going anywhere.
+  await expect(page).toHaveURL(/#\/itdesk\.ticket$/)
+})
 
 test('a ticket raised in the browser shows up on top of the list', async ({ page }) => {
   const title = `No imprime la impresora ${Date.now()}`
 
-  await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Ticket' })).toBeVisible()
+  await page.goto('/#/itdesk.ticket')
+  // The list goes by the plural the module declares.
+  await expect(page.getByRole('heading', { name: 'Tickets', exact: true })).toBeVisible()
   await page.locator('a[href="#/itdesk.ticket/new"]').first().click()
 
   await page.getByLabel('Título').fill(title)

@@ -39,7 +39,10 @@ public static partial class DocumentModelBuilder
         }
         fields.Add(CreatedAtField);
 
-        return new DocumentDescription(package, name, document.Label, fields);
+        if (document.Icon is not null && !IconName().IsMatch(document.Icon))
+            throw new ArgumentException($"{type.FullName}: icon '{document.Icon}' is not a lowercase kebab-case name (max 63 characters).");
+
+        return new DocumentDescription(package, name, document.Label, fields, document.PluralLabel, document.Description, document.Icon);
     }
 
     public static string ToSnakeCase(string pascalCase) =>
@@ -63,6 +66,8 @@ public static partial class DocumentModelBuilder
             throw new ArgumentException($"{where}: options must be lowercase snake_case values.");
         if (options is not null && field.OptionLabels is { } given && given.Length != options.Length)
             throw new ArgumentException($"{where}: there must be one option label per option.");
+        if (field.OptionTones is { } tones && (options is null || tones.Length != options.Length || !tones.All(FieldOption.Tones.Contains)))
+            throw new ArgumentException($"{where}: there must be one option tone per option, each one of {string.Join(", ", FieldOption.Tones)}.");
         if (field.Default is not null && options is not null && !options.Contains(field.Default))
             throw new ArgumentException($"{where}: default '{field.Default}' is not one of its options.");
 
@@ -73,7 +78,7 @@ public static partial class DocumentModelBuilder
         return new FieldDescription(
             name, field.Label, fieldType, field.Required,
             MaxLength: field.MaxLength > 0 ? field.MaxLength : null,
-            Options: options?.Select((value, i) => new FieldOption(value, field.OptionLabels?[i] ?? value)).ToList(),
+            Options: options?.Select((value, i) => new FieldOption(value, field.OptionLabels?[i] ?? value, field.OptionTones?[i] ?? FieldOption.Neutral)).ToList(),
             Default: field.Default,
             InList: fieldType != FieldType.LongText);
     }
@@ -86,6 +91,9 @@ public static partial class DocumentModelBuilder
 
     [GeneratedRegex("^[a-z][a-z0-9_]{0,62}$")]
     private static partial Regex Identifier();
+
+    [GeneratedRegex("^[a-z][a-z0-9-]{0,62}$")]
+    private static partial Regex IconName();
 
     [GeneratedRegex("(?<=[a-z0-9])(?=[A-Z])")]
     private static partial Regex WordStart();
