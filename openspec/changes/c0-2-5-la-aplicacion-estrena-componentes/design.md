@@ -86,6 +86,16 @@ El de las tablas se coloca contra la ventana para no cortarse dentro de una tabl
 
 - **Descartado: generalizar el de las tablas**: mezclaba dos formas de colocarse por ahorrar veinte líneas.
 
+### 8. Lo que dice una pantalla sin nada más que mostrar va centrado
+
+Decidió David De Leon (DataDave-Dev), 2026-11-30, sobre una captura del aviso "No se pudo hablar con el servidor" como banda a todo lo ancho.
+
+- Cuando una pantalla no tiene nada más que mostrar (no cargó, no existe, no hay permiso, el servidor no responde al arrancar, la cuenta no tiene roles o no hay documentos), el mensaje va centrado en el área de contenido, en vertical y horizontal: icono con el color de su significado, el mensaje y, si hay, el botón debajo. Sin banda de color. Pieza nueva `ScreenMessage` en `ui.tsx`, con la forma del estado vacío.
+- Los avisos sobre un formulario ("No se pudo guardar", "Hay datos por corregir") siguen como banda arriba del formulario.
+- **Descartado:** centrar solo el aviso del servidor; centrar todos los avisos; una tarjeta blanca centrada; conservar la banda rosa, angosta y centrada.
+- La cuenta sin roles y la instalación sin documentos no se nombraron en la pregunta; el agente las incluyó por ser pantallas del mismo tipo y David De Leon lo confirmó el mismo día.
+- Prueba primero: cuatro pruebas existentes (`screens.test.tsx`, `shell.test.tsx`, `access.test.tsx`) pasaron a exigir la pieza centrada; fallaron 4 de 116 antes y pasan 116 de 116 después. **No se vio en pantalla.**
+
 ## Risks / Trade-offs
 
 - **La prioridad Normal sale en ámbar**, y ámbar significa "atención". Casi todos los tickets son normales, así que la lista puede pedir atención de más. → Propuesta 5 de la decisión 0032: revisar qué tono declara TI interno.
