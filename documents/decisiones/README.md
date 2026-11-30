@@ -38,3 +38,4 @@ Una decisión por archivo: qué se decidió, por qué y qué se descartó. Los n
 | 0032 | [Sistema de componentes: colores de estado, iconos y piezas reutilizables](0032-sistema-de-componentes.md) |
 | 0033 | [Campos obligatorios: asterisco y freno antes de avanzar](0033-campos-obligatorios.md) |
 | 0034 | [TI interno: lo que entra tras comparar contra el catálogo de un IT Desk](0034-alcance-de-ti-interno-tras-el-catalogo.md) |
+| 0035 | [Apertura a contribuidores: cara pública del repositorio y reglas para aportar](0035-apertura-a-contribuidores.md) |

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Pregunta o idea / Question or idea
+    url: https://github.com/DataDave-Dev/osme/discussions
+    about: Las preguntas y las ideas van en Discusiones. / Questions and ideas go in Discussions.
+  - name: Vulnerabilidad / Vulnerability
+    url: https://github.com/DataDave-Dev/osme/security/advisories/new
+    about: Se reporta en privado, no en un issue. / Report it privately, not in an issue.
