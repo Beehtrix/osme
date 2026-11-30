@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import App from './App'
 import { account, frame, ok, readTheReview, record, rejected, request, serve, signedOut, systemAccount } from './test-helpers'
 
@@ -284,7 +284,7 @@ test('entering with the box ticked remembers the username, and only the username
   expect(await screen.findByRole('cell', { name: 'Only' })).toBeInTheDocument()
 
   expect(window.localStorage.getItem(REMEMBERED)).toBe('admin')
-  expect(JSON.stringify({ ...window.localStorage })).not.toContain('Abcdef1!')
+  expect(JSON.stringify([{ ...window.localStorage }, { ...window.sessionStorage }, document.cookie])).not.toContain('Abcdef1!')
   first.unmount()
 
   serve({ [SESSION]: ok(signedOut) })
@@ -307,10 +307,22 @@ test('a refused sign-in remembers nothing, and does not forget what was remember
   expect(window.localStorage.getItem(REMEMBERED)).toBeNull()
   first.unmount()
 
+  // With one already remembered the box comes ticked: the one typed is not kept, the one there stays.
   window.localStorage.setItem(REMEMBERED, 'admin')
+  const second = render(<App />)
+  await screen.findByLabelText('Usuario')
+  expect(remember()).toBeChecked()
+  await enter('admn', 'nope')
+  await screen.findByRole('alert')
+
+  expect(window.localStorage.getItem(REMEMBERED)).toBe('admin')
+  second.unmount()
+
+  // Nor does a refused one with the box unticked forget it.
   render(<App />)
   await screen.findByLabelText('Usuario')
   await userEvent.click(remember())
+  expect(remember()).not.toBeChecked()
   await enter('admn', 'nope')
   await screen.findByRole('alert')
 
@@ -330,6 +342,66 @@ test('entering with the box unticked forgets the username that was remembered', 
   expect(await screen.findByRole('cell', { name: 'Only' })).toBeInTheDocument()
 
   expect(window.localStorage.getItem(REMEMBERED)).toBeNull()
+})
+
+test('what is remembered is the username the server knows, not what was typed', async () => {
+  serve({ ...frame(), [SESSION]: ok(signedOut), 'POST /api/session': ok(account()), ...screens })
+  render(<App />)
+  await screen.findByLabelText('Usuario')
+  await userEvent.click(remember())
+  await enter(' ADMIN ')
+  expect(await screen.findByRole('cell', { name: 'Only' })).toBeInTheDocument()
+
+  expect(window.localStorage.getItem(REMEMBERED)).toBe('admin')
+})
+
+test.each(['   ', 'ab', 'a b', 'Admin', '<img src=x>', 'a'.repeat(51)])(
+  'something kept that is not a username (%j) counts as nothing remembered',
+  async (kept) => {
+    window.localStorage.setItem(REMEMBERED, kept)
+    serve({ [SESSION]: ok(signedOut) })
+    render(<App />)
+
+    expect(await screen.findByLabelText('Usuario')).toHaveValue('')
+    expect(remember()).not.toBeChecked()
+    expect(document.body).toHaveFocus()
+  },
+)
+
+test.each(['a.b-c_9', 'abc', 'a'.repeat(50)])('a username of any allowed shape (%j) is remembered', async (kept) => {
+  window.localStorage.setItem(REMEMBERED, kept)
+  serve({ [SESSION]: ok(signedOut) })
+  render(<App />)
+
+  expect(await screen.findByLabelText('Usuario')).toHaveValue(kept)
+  expect(remember()).toBeChecked()
+})
+
+test('while the sign-in travels the box cannot be changed', async () => {
+  serve({ [SESSION]: ok(signedOut), 'POST /api/session': () => new Promise(() => {}) })
+  render(<App />)
+  await screen.findByLabelText('Usuario')
+  expect(remember()).toBeEnabled()
+  await enter('admin')
+
+  expect(remember()).toBeDisabled()
+})
+
+test('without storage in the browser the entrance works and remembers nothing', async () => {
+  const blocked = () => {
+    throw new DOMException('denied', 'SecurityError')
+  }
+  vi.spyOn(Storage.prototype, 'getItem').mockImplementation(blocked)
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(blocked)
+  vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(blocked)
+  serve({ ...frame(), [SESSION]: ok(signedOut), 'POST /api/session': ok(account()), ...screens })
+  render(<App />)
+
+  expect(await screen.findByLabelText('Usuario')).toHaveValue('')
+  expect(remember()).not.toBeChecked()
+  await userEvent.click(remember())
+  await enter('admin')
+  expect(await screen.findByRole('cell', { name: 'Only' })).toBeInTheDocument()
 })
 
 // ---- Initial setup ----

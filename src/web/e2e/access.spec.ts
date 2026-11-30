@@ -120,6 +120,51 @@ test('from an empty installation to a requester who only sees their own tickets'
   await expect(page.locator('a[href="#/itdesk.ticket/new"]')).toHaveCount(0)
 })
 
+test('the entrance remembers the username only when asked, and never the password', async ({ page }) => {
+  const username = page.getByLabel('Usuario', { exact: true })
+  const password = page.getByLabel('Contraseña', { exact: true })
+  const remember = page.getByRole('checkbox', { name: 'Recordar mi usuario' })
+  const enter = page.getByRole('button', { name: 'Entrar' })
+  const sections = page.getByRole('navigation', { name: 'Secciones' })
+  const account = `${administrator.givenName} ${administrator.firstSurname}`
+  // As text: these files are checked without the types of the browser.
+  const remembered = () => page.evaluate<string | null>("localStorage.getItem('osme.username')")
+  const kept = () => page.evaluate<string>('JSON.stringify([{ ...localStorage }, { ...sessionStorage }, document.cookie])')
+
+  // The first time nothing is remembered.
+  await page.goto('/')
+  await expect(username).toHaveValue('')
+  await expect(remember).not.toBeChecked()
+
+  // Entering with the box ticked keeps the username as the server knows it, and only the username.
+  // A refused sign-in is left to the tests of components: the server lets ten sign-ins a minute
+  // through from one address, and these files together are close to that.
+  await username.fill(administrator.username.toUpperCase())
+  await password.fill(administrator.password)
+  await remember.check()
+  await enter.click()
+  await expect(sections).toBeVisible()
+  expect(await remembered()).toBe(administrator.username)
+  expect(await kept()).not.toContain(administrator.password)
+
+  // Leaving does not forget it: the entrance comes back with it, and the cursor in the password.
+  await signOut(page, account)
+  await expect(username).toHaveValue(administrator.username)
+  await expect(remember).toBeChecked()
+  await expect(password).toHaveValue('')
+  await expect(password).toBeFocused()
+
+  // Entering with the box unticked forgets it.
+  await remember.uncheck()
+  await password.fill(administrator.password)
+  await enter.click()
+  await expect(sections).toBeVisible()
+  await signOut(page, account)
+  await expect(username).toHaveValue('')
+  await expect(remember).not.toBeChecked()
+  expect(await remembered()).toBeNull()
+})
+
 test('the application asks nothing of any server but its own', async ({ page, baseURL }) => {
   const asked: string[] = []
   page.on('request', (request) => asked.push(request.url()))
