@@ -39,7 +39,7 @@ Este change modifica requisitos de `primer-arranque` y `sesion-y-cuentas`, que n
 
 ## Preguntas abiertas
 
-Ninguna. Las decisiones de comportamiento y las de nombres, forma de la contraseña y códigos están en `design.md`, decisiones 1 a 48.
+Ninguna. Las decisiones de comportamiento y las de nombres, forma de la contraseña y códigos están en `design.md`, decisiones 1 a 49.
 
 ## Capabilities
 

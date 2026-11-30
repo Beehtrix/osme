@@ -193,6 +193,10 @@ Un tercer agente, distinto y sin contexto, leyó el 2026-11-30 solo los arreglos
 
 David De Leon (DataDave-Dev), 2026-11-30. El change se firma y pasa a pull request sin la comprobación desde otro equipo o celular (tarea 7.2): hoy no hay con qué hacerla. No se da por cumplida: el criterio 6 de `documents/proceso/calidad.md` queda **sin comprobar en esa parte**, la tarea queda sin marcar y se lleva a los pendientes del backlog 0.1 para hacerla en cuanto haya un segundo equipo. Lo que sí respalda ese recorrido: la prueba de navegador lo hace completo en la máquina del servidor, y `FirstStartTests` lo hace con peticiones que vienen de otra dirección de la red.
 
+### 49. Dos escenarios conservan el título que tenían en el 0-2-1
+
+David De Leon (DataDave-Dev), 2026-11-30, respondiendo una pregunta con opciones; eligió lo recomendado. `openspec archive` no deja que un requisito modificado pierda escenarios por nombre. Por eso "Entrar antes del alta inicial con otro usuario" vuelve a llamarse **"Intentar entrar antes del alta inicial"** y "Única persona administradora" pasa a **"Último administrador"**; su contenido es el de este change. **Descartado:** archivar sin tocar specs y editarlas a mano; no archivar.
+
 Además, al preparar la 7.3 se vio algo que no es de este change: una base creada por el estado de `main` (un 0-2-1 a medias, sin `given_name`) hace fallar el arranque en la estructura. Es el límite ya conocido de que no hay migraciones entre ramas; el estado final del 0-2-1 (commit `7dd2092`) sí se actualiza bien, que es lo que comprueba la 7.3.
 
 ## Risks / Trade-offs
@@ -215,4 +219,4 @@ Vuelta atrás: una versión anterior del servidor sobre una base ya migrada ver�
 
 ## Open Questions
 
-Ninguna. Las diez que había se respondieron el 2026-11-30 y quedaron como decisiones 13 a 22; lo que apareció después, como 24 a 48.
+Ninguna. Las diez que había se respondieron el 2026-11-30 y quedaron como decisiones 13 a 22; lo que apareció después, como 24 a 49.

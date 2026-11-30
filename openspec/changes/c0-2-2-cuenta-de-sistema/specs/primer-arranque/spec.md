@@ -47,7 +47,7 @@ El sistema NO SHALL tener ninguna contraseña de fábrica. Mientras no exista em
 - **WHEN** se inicia sesión con la cuenta de sistema y su contraseña en una instalación sin empresa
 - **THEN** la entrada se acepta
 
-#### Scenario: Entrar antes del alta inicial con otro usuario
+#### Scenario: Intentar entrar antes del alta inicial
 - **WHEN** se intenta iniciar sesión con cualquier otro usuario en una instalación sin empresa
 - **THEN** la entrada se rechaza igual que una contraseña equivocada
 

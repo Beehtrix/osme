@@ -155,7 +155,7 @@ El sistema SHALL permitir desactivar o quitar el rol de administrador a cualquie
 - **THEN** el cambio se rechaza
 - **AND** su cuenta sigue activa
 
-#### Scenario: Única persona administradora
+#### Scenario: Último administrador
 - **WHEN** alguien con la vista Usuarios desactiva o le quita el rol de administrador a la única cuenta de persona que es administradora
 - **THEN** el cambio se acepta
 - **AND** la cuenta de sistema sigue activa y como administrador

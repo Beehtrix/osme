@@ -39,7 +39,7 @@ Ordenadas por dependencia real: lo pendiente de autorizar → tabla y creación 
   - 2026-11-30: `UsersApiTests.Nobody_changes_the_system_account_from_the_users_screen_not_even_itself` (cuatro operaciones, tres cuentas que lo intentan) pasa.
 - [x] 4.3 El freno de cinco fallos aplica a `system`. Cierra: prueba contra Postgres real con reloj inyectado de "Cinco fallos sobre la cuenta de sistema".
   - 2026-11-30: `SystemAccountTests.Five_failures_lock_system_for_fifteen_minutes_like_any_other_account` pasa.
-- [x] 4.4 Retirar la regla del último administrador y su rechazo `last_administrator`. Cierra: prueba de integración de "Única persona administradora"; las de cuenta propia siguen pasando.
+- [x] 4.4 Retirar la regla del último administrador y su rechazo `last_administrator`. Cierra: prueba de integración de "Último administrador"; las de cuenta propia siguen pasando.
   - 2026-11-30: `UsersApiTests.The_only_person_who_is_administrator_can_be_deactivated_or_lose_the_role_and_system_stays` pasa; `Nobody_changes_their_own_account…` sigue pasando; `last_administrator` ya no existe en `src/` ni `tests/`.
 
 ## 5. Restablecimiento desde el servidor
