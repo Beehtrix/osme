@@ -1,6 +1,6 @@
 # 0035 — Apertura a contribuidores: cara pública del repositorio y reglas para aportar
 
-Fecha: 2026-11-30 · Estado: decidido · Decidió: DataDave-Dev · Relacionado: [0011](0011-comunidad-e-idiomas.md), [0010](0010-licencia-lgpl.md), [guía para contribuir](../../CONTRIBUTING.md)
+Fecha: 2026-11-30 · Estado: decidido · Decidió: DataDave-Dev · Relacionado: [0011](0011-comunidad-e-idiomas.md), [0010](0010-licencia-lgpl.md), [0036](0036-servidor-de-discord.md), [guía para contribuir](../../CONTRIBUTING.md)
 
 ## Decisión
 
