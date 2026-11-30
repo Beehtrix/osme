@@ -38,12 +38,27 @@ Regla completa en [proceso/openspec.md](../../proceso/openspec.md). Cada change 
 | 0-2-3 | `c0-2-3-alta-inicial-por-pasos` | El alta inicial se llena en cuatro pasos con revisión y estrena un estilo propio ([decisión 0030](../../decisiones/0030-alta-inicial-por-pasos.md)) | Construido el 2026-11-28; falta la prueba de navegador, la comprobación en equipo real, las revisiones independientes y la firma |
 | 0-2-4 | `c0-2-4-la-entrada-recuerda-el-usuario` | La entrada ofrece recordar el usuario en ese navegador; la contraseña nunca se guarda | Construido el 2026-11-28; falta la comprobación en equipo real, las revisiones independientes y la firma |
 | 0-2-5 | `c0-2-5-la-aplicacion-estrena-componentes` | Sistema de componentes: colores de estado, iconos, estructura nueva y piezas reutilizables en toda la interfaz; el módulo declara plural, propósito, icono y tonos ([decisión 0032](../../decisiones/0032-sistema-de-componentes.md)) | Interfaz construida el 2026-11-29; faltan las pruebas del servidor, la prueba de navegador, la comprobación en equipo real, las revisiones independientes y la firma |
+| 0-2-6 | `c0-2-6-campos-obligatorios` | Los campos obligatorios llevan asterisco rojo y un obligatorio vacío no deja avanzar ni guardar, en todo el sistema ([decisión 0033](../../decisiones/0033-campos-obligatorios.md)) | Interfaz construida el 2026-11-30; faltan la prueba de navegador, la comprobación en equipo real, la guía de interfaz, las revisiones independientes y la firma |
 | 0-3-1 | `c0-3-1-el-ticket-se-atiende` | Asignar, cambiar estado, comentar, adjuntar, cerrar; bitácora de cambios | Propuesta con historias |
 | 0-3-2 | `c0-3-2-…` (nombre por definir) | Mecanismo de catálogos configurables ([decisión 0022](../../decisiones/0022-catalogos-configurables.md)): campo de referencia, desactivar, valores de fábrica; la prioridad del ticket pasa a catálogo | Decidido el 2026-11-28; change sin crear |
 | 0-4-1 | `c0-4-1-dos-idiomas-y-celular` | Todo en español e inglés; interfaz adaptable a celular | Propuesta con historias |
 | 0-5-1 | `c0-5-1-se-instala-con-doble-clic` | Instalador de Windows; paquetes instalables desde archivo | Propuesta con historias |
 
 Los changes 0-2-1 a 0-5-1 se detallan (design, specs, tasks) al acercarse su sprint, con lo aprendido en los anteriores.
+
+## Pendientes llevados de las revisiones
+
+Los decidió llevar aquí David De Leon (DataDave-Dev) el 2026-11-30, al cerrar el change `0-2-1` (su decisión 30). No impiden cerrarlo.
+
+- **El límite de entrada cuenta por la dirección de la conexión.** Detrás de un proxy inverso o un NAT todos comparten dirección, y uno solo con 10 intentos por minuto deja a los demás fuera. Hoy el servidor se sirve directo. **Se decide en el `0-5-1`**, que es donde podría aparecer un proxy.
+- **El hash de la contraseña se calcula con la conexión y la transacción ya tomadas.** Quien espera turno retiene una conexión a la base; el tope de 24 peticiones en curso (decisión 31 del `0-2-1`) acota el daño. Sacar el cálculo de la transacción cambia el flujo de entrada, de cambio de contraseña y de alta de cuenta, y pide su propia revisión. Sin change asignado.
+
+- **Con muchas direcciones se pueden mantener llenos los 24 lugares de la entrada.** Unas 1 100 direcciones o prefijos IPv6 públicos, mandando sin parar, dejan a todos sin entrar ni cambiar contraseña; no toca datos ni sesiones abiertas. Decidido como límite conocido el 2026-11-30 (decisión 32 del `0-2-1`). **Se decide cuando el servidor se exponga fuera de la red local**, junto con lo del proxy.
+- **Los rechazos por demasiados intentos (429) no dejan nada en el registro del servidor.** Un ataque así sería invisible para quien administra. Registrarlos pide decidir cada cuánto se escribe, para no llenar el registro justo durante el ataque (decisión 32 del `0-2-1`). Sin change asignado.
+
+- **Los cuerpos a medias de peticiones sin sesión ocupan memoria sin tope.** 300 conexiones con casi 1 MB cada una suben el servidor de 89 MB a unos 570 MB, y pueden aguantar cerca de una hora. Decidido como límite conocido el 2026-11-30 (decisión 32 del `0-2-1`); las salidas que se vieron: un tope de cuerpo chico para peticiones sin sesión, o un máximo de conexiones. **Se decide con los otros límites de exposición.**
+- **Un cuerpo cortado o lento se escribe en el registro como error no controlado, con traza.** Alguien sin sesión puede llenar el registro (decisión 32 del `0-2-1`). Sin change asignado.
+- **La prueba `Sign_ins_whose_body_never_arrives_take_no_place_from_the_ones_that_do` espera medio segundo fijo** a que las peticiones lentas estén dentro; en una máquina muy lenta pasaría sin probar nada. Nunca falla en falso (decisión 32 del `0-2-1`). Sin change asignado.
 
 ## Estimación
 

@@ -45,6 +45,10 @@ El sistema NO SHALL permitir a quien no tiene la vista Roles crear, consultar ni
 - **THEN** el rol se guarda
 - **AND** una cuenta con ese rol ve los documentos de ambos paquetes y la pantalla de usuarios
 
+#### Scenario: Nombre con salto de línea o carácter de control
+- **WHEN** alguien crea o renombra un rol con un nombre que trae un salto de línea, un separador de línea o cualquier carácter de control
+- **THEN** se rechaza como formato inválido señalando el nombre
+
 #### Scenario: Editar un rol en uso
 - **WHEN** alguien con la vista Roles le quita a un rol el permiso de ver un documento
 - **THEN** en su siguiente petición, las cuentas que solo lo veían por ese rol reciben la misma respuesta que para un documento que no existe

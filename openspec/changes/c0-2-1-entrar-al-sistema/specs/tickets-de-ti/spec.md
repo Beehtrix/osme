@@ -47,3 +47,16 @@ Todo ticket SHALL registrar la cuenta que lo levantó, asignada por el servidor 
 #### Scenario: Levantar un ticket a nombre de otro
 - **WHEN** se da de alta un ticket por la API enviando a otra cuenta como quien lo levanta
 - **THEN** el ticket queda a nombre de la cuenta de la sesión
+
+### Requirement: La descripción de un ticket tiene un máximo
+
+La descripción de un ticket SHALL admitir hasta 10 000 caracteres.
+
+#### Scenario: Descripción en el máximo
+- **WHEN** alguien levanta un ticket con una descripción de 10 000 caracteres
+- **THEN** el ticket se guarda
+
+#### Scenario: Descripción sobre el máximo
+- **WHEN** alguien levanta un ticket con una descripción de 10 001 caracteres
+- **THEN** se rechaza señalando la descripción y su máximo
+- **AND** no se guarda nada

@@ -439,7 +439,7 @@ Decidió DataDave-Dev el 2026-11-28, al ver la lista en el navegador.
 - **Lo que no necesita escribir nada actúa en la lista:** desbloquear y reactivar con un clic; desactivar pide confirmación en el mismo renglón. **Lo que necesita un formulario lleva a la pantalla de la cuenta:** editar, y contraseña temporal, que abre la cuenta con ese formulario ya abierto (`#/users/<id>/password`). Así se mantiene que la lista no mezcla registros con formularios (decisión 17). **Descartado: que todos los botones solo lleven a la cuenta.**
 - **El renglón de la cuenta propia no ofrece botones:** dice "Tu cuenta". **Descartado: dejarle solo "Editar"** (lo recomendado por el agente).
 
-Propuestas del agente, pendientes de autorizar: el menú se cierra con Escape, al hacer clic fuera y al desplazar la página; un rechazo del servidor (por ejemplo, última cuenta de administrador) se dice sobre la lista; la confirmación en el renglón dice "¿Desactivar?".
+Propuestas del agente, autorizadas el 2026-11-30 (decisión 29): el menú se cierra con Escape, al hacer clic fuera y al desplazar la página; un rechazo del servidor (por ejemplo, última cuenta de administrador) se dice sobre la lista; la confirmación en el renglón dice "¿Desactivar?".
 
 ### 24. Las pantallas sin sesión llevan el logo del módulo, la empresa y la licencia
 
@@ -451,7 +451,7 @@ Decidió DataDave-Dev el 2026-11-28, al ver la entrada en el navegador y elegir 
 - **Reemplaza de la decisión 13** la forma del estado sin sesión: `{ "state": "signed_out", "company": { "name": "Acme" } }`, también en la respuesta de salir.
 - **La interfaz pide el logo de `itdesk` por nombre** y, si la imagen no carga, muestra el de OSME, que va compilado.
 
-Propuestas del agente, pendientes de autorizar: las cuatro que lista la decisión 0027 (empresa en el cambio de contraseña, un solo texto para el control de la contraseña, texto alternativo del logo y candado junto a "Conexión cifrada").
+Propuestas del agente, autorizadas el 2026-11-30 (decisión 29): las cuatro que lista la decisión 0027 (empresa en el cambio de contraseña, un solo texto para el control de la contraseña, texto alternativo del logo y candado junto a "Conexión cifrada").
 
 ### 25. La pantalla de carga, redibujada
 
@@ -462,7 +462,7 @@ Decidió DataDave-Dev el 2026-11-28, al ver en el navegador la pantalla de carga
 - **Dentro de la aplicación, la misma barra** centrada en el área de contenido, con el riel en la línea de renglón y el tramo en petróleo, y "Cargando…" debajo.
 - La espera de 300 ms de la decisión 22 no cambia.
 
-Propuestas del agente, pendientes de autorizar: el tramo mide el 40 % de la barra y da una vuelta cada 1.4 s; con movimiento reducido queda quieto a media barra (lo que la decisión 22 ya dejaba propuesto); una prueba comprueba que la hoja de estilos trae las reglas de la carga, para que no vuelvan a faltar.
+Propuestas del agente, autorizadas el 2026-11-30 (decisión 29): el tramo mide el 40 % de la barra y da una vuelta cada 1.4 s; con movimiento reducido queda quieto a media barra (lo que la decisión 22 ya dejaba propuesto); una prueba comprueba que la hoja de estilos trae las reglas de la carga, para que no vuelvan a faltar.
 
 ### 26. La prueba de navegador vacía la base de desarrollo
 
@@ -475,7 +475,7 @@ Decidió DataDave-Dev el 2026-11-28, al llegar a la tarea 10.1, respondiendo pre
 
 Consecuencias, escritas por el agente: `pnpm e2e` ya no reutiliza un servidor que esté corriendo, porque su base no estaría vacía, así que exige el puerto 5080 libre; las pruebas de navegador corren una tras otra y en orden, porque la primera hace el alta inicial y las demás entran con el administrador que deja.
 
-Propuestas del agente, pendientes de autorizar: la herramienta se niega si el host de `OSME_DB` no es `localhost`, `127.0.0.1` o `::1`, o si la base se llama `postgres`; y lee `OSME_DB` solo del entorno, igual que el servidor. La revisión de código señaló que el nombre del host frena pero no prueba que la base sea de esta máquina (un puerto reenviado también responde como `localhost`); falta decidir si se exige además una señal explícita, y cuál.
+Propuestas del agente, autorizadas el 2026-11-30 (decisión 29): la herramienta se niega si el host de `OSME_DB` no es `localhost`, `127.0.0.1` o `::1`, o si la base se llama `postgres`; y lee `OSME_DB` solo del entorno, igual que el servidor. La revisión de código señaló que el nombre del host frena pero no prueba que la base sea de esta máquina (un puerto reenviado también responde como `localhost`); falta decidir si se exige además una señal explícita, y cuál.
 
 ### 27. Icono de la pestaña y maqueta
 
@@ -488,11 +488,109 @@ Decidió DataDave-Dev el 2026-11-28, respondiendo preguntas con opciones.
 
 El 2026-11-28 un agente sin el contexto de quien construyó hizo la revisión de seguridad y otro la de código ([proceso de calidad](../../../documents/proceso/calidad.md)). Ninguna dejó hallazgos críticos ni altos. Los informes y lo que falta decidir están en `tasks.md`, sección 11.
 
-DataDave-Dev no decidió hallazgo por hallazgo: dijo que se siguiera, y el agente aplicó lo que había recomendado. **Estas tres correcciones quedan pendientes de su firma:**
+DataDave-Dev no decidió hallazgo por hallazgo: dijo que se siguiera, y el agente aplicó lo que había recomendado. **Firmadas una por una por David De Leon (DataDave-Dev) el 2026-11-30 (decisión 29):**
 
 - **Las sesiones se cierran en la misma transacción que quita el acceso** (desactivar, contraseña temporal, cambio de contraseña propia), y **la sesión de una entrada nace con la fila de la cuenta todavía bloqueada**. Antes iban después del `COMMIT`: un corte en ese hueco dejaba la cuenta cambiada con sus sesiones vivas, contra "Al desactivarla, el sistema SHALL terminar todas sus sesiones". De paso, con el ajuste de una sola sesión, dos entradas a la vez ya no dejan dos sesiones.
 - **Los intentos de entrada sobre un mismo usuario van uno tras otro, exista la cuenta o no**, con un candado asesor por nombre de usuario. Antes solo hacían fila los de una cuenta real, y esa diferencia se podía medir: incumplía la decisión 9 ("responden igual, y tardan lo mismo").
 - **Dos pruebas que faltaban**: abandonar a la mitad el alta de una cuenta, y que quien pide por `http://` no recibe datos.
+
+### 29. Decisiones de cierre
+
+Las tomó David De Leon (DataDave-Dev) el 2026-11-30, respondiendo preguntas con opciones, para cerrar el change en orden antes que los siguientes.
+
+**Criterios de calidad (valen para todos los changes; se llevan a `documents/proceso/calidad.md`):**
+
+- **Lint limpio es cero errores y cero advertencias.** Las siete `only-export-components` se corrigen moviendo funciones y constantes a archivos propios. **Descartado:** admitirlas como conocidas; apagar la regla.
+- **Un escenario parcial también impide cerrar.** Se completan los 17 de este change (y los 3 del `0-2-3`). **Descartado:** dejarlos listados y aceptados; completar solo los de seguridad.
+
+**Decisión 28:** firmadas, una por una, las tres correcciones: sesiones cerradas en la misma transacción, intentos de entrada en fila exista o no la cuenta, y las dos pruebas que faltaban.
+
+**Propuestas del agente, autorizadas como están construidas** (marcadas una por una): los puntos 2 a 8 y 10 de "Open Questions"; las tres del pie de la decisión 23; las cuatro de la decisión 24 (las de la 0027); las tres de la decisión 25.
+
+**Decisión 26:** autorizado lo construido y, además, la herramienta que vacía la base exige la variable `OSME_E2E_RESET=1`, que pone `pnpm e2e`; sin ella no borra nada. **Descartado:** dejarla solo con el freno por nombre de host; una base aparte para e2e; que el valor fuera el nombre de la base.
+
+**Hallazgos de las revisiones: se corrigen todos antes de cerrar.** Ninguno queda aceptado como deuda.
+
+| Hallazgo | Qué se hace | Valor decidido |
+|---|---|---|
+| Entrada sin límite (medio) | Tope por dirección de red y tope de hashes a la vez | 10 intentos por minuto por dirección (el siguiente recibe 429); 4 hashes a la vez. **Descartado:** solo el tope de 4; 5 por minuto y 2 a la vez |
+| Cuerpos de 30 MB y descripción sin máximo (medio) | Tope al cuerpo de toda petición de la API y máximo a la descripción del ticket | 1 MB (responde 413) y 10 000 caracteres. **Descartado:** 256 KB y 5 000; 5 MB y 50 000 |
+| Cabeceras de seguridad (bajo) | `Content-Security-Policy`, `nosniff` y `Referrer-Policy` en la interfaz; `no-store` en la API | **Autorizado por David De Leon (DataDave-Dev) el 2026-11-30, como está construido:** `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; `X-Content-Type-Options: nosniff`; `Referrer-Policy: no-referrer`; `Cache-Control: no-store` en `/api`. **Descartado:** permitir imágenes `data:`; `Referrer-Policy: same-origin` |
+| Saltos de línea en el nombre de un rol (bajo) | Se rechaza con `invalid_format` | — |
+| Carácter nulo responde 500 (bajo) | Se rechaza con `invalid_format` | — |
+| Contraseña sin tope al entrar y al dar la actual (bajo) | Más de 128 caracteres se rechaza sin calcular el hash, con la misma respuesta que una entrada equivocada y contando como intento fallido | 128, el mismo de `PasswordRules`. **Descartado:** no contar el fallo; tope de 1 024 |
+| Doble clic que salta la revisión, alta de cuenta y alta inicial (bajo; medio M3 del `0-2-3`) | Al llegar a la revisión el cursor va al título y el botón que crea no responde durante medio segundo | 500 ms. **Descartado:** casilla "Revisé los datos"; solo el foco al título |
+| Dirección con `%` mal codificado (bajo) | La interfaz no se queda en blanco | — |
+| Contraseña sigue marcada inválida tras corregirla (bajo) | Se corrige en `forms.tsx` | — |
+| Prueba del temporizador del certificado (bajo) | La prueba ejercita el temporizador | — |
+| La prueba de navegador no asigna el rol a la medida (bajo) | Lo asigna | — |
+| Prueba que solo comprueba Cancelar (bajo) | Comprueba el cambio de contraseña | — |
+
+Los informativos y las notas de las dos revisiones no piden decisión (`calidad.md` la pide para medios y bajos) y siguen listados en `tasks.md`, 11.8 y 11.9.
+
+### 30. Decisiones sobre la segunda ronda de revisiones
+
+El 2026-11-30 dos agentes sin el contexto de quien construyó revisaron lo corregido por la decisión 29, uno la seguridad y otro el código. Ninguno dejó hallazgos críticos ni altos. Los informes están resumidos en `tasks.md`, tarea 12.13. Cada medio y bajo lo decidió David De Leon (DataDave-Dev) ese mismo día, respondiendo preguntas con opciones.
+
+**Autorizado el contenido de las cabeceras** (pendiente de la decisión 29): la política de contenido, `nosniff`, `Referrer-Policy: no-referrer` y `no-store`, como están en la tabla de la decisión 29.
+
+| Hallazgo | Qué se decidió | Descartado |
+|---|---|---|
+| El tope por dirección se evade con muchas direcciones IPv6, y la espera de turno de hash no tiene máximo (medio, seguridad) | Las direcciones IPv6 cuentan por su prefijo /64. Con 20 en espera de turno, la entrada y el cambio de contraseña propia responden 429 sin abrir conexión | /64 y máximo 50; solo /64; llevarlo al backlog |
+| El 429 de la entrada no tiene texto propio (medio, código) | "Demasiados intentos. Espera un minuto y vuelve a intentarlo.", en la entrada y en el cambio de contraseña | Un texto que no diga cuánto esperar; dejar el texto genérico |
+| Una contraseña de más de 128 caracteres deja medir qué usuarios existen (bajo, seguridad) | Los rechazos que no cambian nada (usuario inexistente, cuenta desactivada o en espera) terminan con un commit equivalente al de un intento que sí escribió. Se mantiene "sin calcular el hash" | Calcular el hash de relleno sobre los primeros 128 caracteres; aceptar el riesgo |
+| Detrás de un proxy o un NAT uno solo deja a todos en 429 (bajo, seguridad) | Límite conocido, sin cambio de código; se decide en el `0-5-1`. Anotado en el backlog 0.1 | Aceptar el riesgo sin backlog |
+| Quien espera turno de hash retiene conexión, transacción y candado (bajo, código) | Prueba de cancelación ahora; sacar el hash de la transacción va al backlog 0.1 | Sacarlo ya; solo la prueba, aceptando lo demás |
+| Los comportamientos de la decisión 29 no tenían escenario (bajo, código) | Se agregan a las specs del change (17 escenarios) con su fila en `trazabilidad.md` | No agregarlos |
+| La prueba que entra por la dirección de red revienta sin red (parte de un medio, código) | Falla diciendo por qué: necesita una interfaz de red activa | Saltarse con una dependencia nueva; usar la dirección local |
+| Grupo que completa lo ya ordenado en la 29, sin valores nuevos | Se corrigen todos: el rechazo del carácter nulo ya no se salta con una marca de orden de bytes; el nombre de rol rechaza todo carácter de control y U+2028/U+2029; la pausa de la revisión usa un reloj que solo avanza y, mientras no se sabe que la revisión llegó, cuenta como demasiado pronto; en el alta de cuenta el foco va a un título de la revisión; la limpieza del contador por dirección corre como mucho una vez por minuto; tres pruebas frágiles; la prueba de navegador falla si la política bloquea algo | Corregir solo los dos de seguridad; decidir uno por uno |
+
+Lo que escribió el agente al corregir, y lo que David De Leon (DataDave-Dev) respondió el 2026-11-30:
+
+- **El alta de cuenta muestra en el paso de revisión el título "Revisa antes de crear"**, el mismo texto del alta inicial, para que el foco tenga un título al que ir. **Autorizado como está.** **Descartado:** otro texto; sin título visible, con el párrafo "Paso 4 de 4: Revisar".
+- **La corrección que iguala los tiempos del rechazo no lleva prueba que mida tiempos**: las pruebas confirman que la respuesta y el conteo de fallos no cambiaron. **Se deja anotado así.** **Descartado:** una prueba que cronometre; una que compruebe el commit por las estadísticas de PostgreSQL. *Reemplazado por la decisión 31: la corrección no funcionaba y ahora lleva prueba.*
+- **La redacción de los 20 escenarios agregados a las specs** (17, y 3 más tras la decisión 31). Los valores salen de las decisiones 29 a 31; las frases son del agente. **Autorizados por David De Leon (DataDave-Dev) el 2026-11-30, después de leerlos**, con un ajuste: la regla del rechazo dice lo que se comprueba, "una entrada rechazada SHALL esperar a quedar guardada exista la cuenta o no", y no promete tiempos idénticos. La política de contenido se describe con palabras y su texto literal queda en la decisión 29. El nombre de un rol rechaza todo carácter de control, tabulador incluido. **Descartado:** dejar la frase sobre el tiempo de respuesta; poner la política literal en la spec; quitar el escenario de la marca de orden de bytes; permitir el tabulador.
+
+Los informativos y las notas de las dos revisiones no piden decisión y siguen listados en `tasks.md`, tarea 12.13.
+
+### 31. Decisiones sobre la revisión de lo corregido en la 30
+
+El 2026-11-30 un tercer agente, sin el contexto de quien construyó, revisó lo corregido por la decisión 30. Sin hallazgos críticos ni altos. Encontró que una corrección no funcionaba y que dos quedaban a medias. Cada punto lo decidió David De Leon (DataDave-Dev) ese mismo día, respondiendo preguntas con opciones. Donde chocan, **esta decisión reemplaza a la 30**.
+
+| Hallazgo | Qué se decidió | Descartado |
+|---|---|---|
+| La igualación de tiempos del rechazo no funcionaba: el commit que escribió el agente no esperaba al disco, medido contra PostgreSQL (medio) | El rechazo sin cuenta, y el de cuenta desactivada o en espera, toma un bloqueo compartido de la fila de la empresa (`FOR KEY SHARE`), que sí hace esperar al commit sin modificar nada. Con una prueba que comprueba, sin cronometrar, que nada del rechazo queda sin volcar al disco. **Reemplaza** "se deja anotado sin prueba" de la 30 | La función `pg_logical_emit_message`, sin comprobar que un usuario sin privilegios pueda llamarla; quitar la corrección y aceptar el riesgo |
+| El máximo de 20 en espera solo contaba a quien esperaba el turno de hash, no a quien ya tenía conexión y esperaba en otro lado (medio) | Se cuenta en la puerta: la entrada y el cambio de contraseña propia admiten 24 en curso a la vez (4 calculando y 20 en espera); la siguiente recibe 429 antes de abrir conexión. **Reemplaza** la cuenta dentro del hasher de la 30 | Dejarlo como estaba y llevarlo al backlog |
+| Contar IPv6 por /64 deja a una máquina bloquear la entrada de toda su red local (medio) | Por /64 solo las direcciones públicas. Las de red local (de enlace local y privadas) cuentan una por una, como las IPv4. En la red local se puede rotar direcciones para evadir el tope de 10; el tope de 24 en curso acota ese daño. **Reemplaza** "/64 para toda IPv6" de la 30 | /64 en todas, documentado; dirección completa siempre |
+| Cinco bajos sin valores | Se corrigen los cinco: quien recibe 429 por la espera llena no gasta un intento; la prueba de la limpieza del contador ahora distingue limpiar de no limpiar; todas las pruebas de navegador fallan si la política de contenido bloquea algo; prueba del texto de "demasiados intentos" en el cambio de contraseña; el caso de la prueba de la marca de orden de bytes que no probaba nada se cambió por uno que sí | Corregir solo el primero; llevarlos al backlog |
+
+Por esta decisión las specs ganaron tres escenarios más (20 agregados en total el 2026-11-30) y cambió la redacción de dos.
+
+### 32. El hallazgo alto de la tercera revisión, y lo que vino con él
+
+El 2026-11-30 un cuarto agente, sin el contexto de quien construyó, revisó lo corregido por la decisión 31. Encontró **un hallazgo alto**, reproducido: el lugar en la fila de 24 se tomaba antes de leer el cuerpo, así que una sola máquina sin sesión, con 24 entradas de cuerpo a cuentagotas, dejaba a todos sin poder entrar ni cambiar su contraseña. Un alto impide cerrar ([calidad](../../../documents/proceso/calidad.md)): se corrigió. **El lugar, y el intento de la dirección, se toman cuando el cuerpo ya llegó completo.** Antes de leer nada solo se rechaza a la dirección que ya no tiene intentos.
+
+Lo demás lo decidió David De Leon (DataDave-Dev) ese mismo día, respondiendo preguntas con opciones:
+
+| Punto | Qué se decidió | Descartado |
+|---|---|---|
+| Tope de cuerpo propio para entrar y cambiar contraseña | Sin tope aparte: siguen con el general de 1 MB | 4 KB en esas dos rutas |
+| Con unas 1 100 direcciones o prefijos IPv6 públicos se pueden mantener llenos los 24 lugares (medio; cálculo, sin ejecutar) | Límite conocido, sin cambio de código; al backlog 0.1, para cuando el servidor se exponga fuera de la red local | Contar también por bloque /48; aceptar el riesgo sin backlog |
+| Cuatro bajos sin valores | Se corrigen: el comentario dice que sin empresa el rechazo no espera (por la API no ocurre); la prueba de la espera al disco cubre también cuenta desactivada y en espera, y dice que depende de que nada más escriba en el servidor de base; el lugar se devuelve antes de escribir un rechazo; el comentario del tope dice qué cubre y qué no | Corregir solo dos; llevarlos al backlog |
+| Los rechazos 429 no dejan nada en el registro | Al backlog 0.1: hacerlo bien pide decidir cada cuánto se escribe | Una línea por minuto; no registrar |
+
+Las specs ganaron un escenario ("Peticiones que no terminan de llegar") y la regla "una petición SHALL ocupar su lugar solo cuando ha llegado completa"; la redacción es del agente. **Autorizados como están por David De Leon (DataDave-Dev) el 2026-11-30.** **Descartado:** quitar el escenario; otra frase.
+
+**Verificación.** Un quinto agente, sin el contexto de quien construyó, verificó esta corrección ese mismo día: reprodujo el hallazgo con el código anterior y ya no ocurre con el corregido, en memoria y con el servidor real; **el alto queda cerrado, sin críticos ni altos nuevos.** Lo que dejó, decidido por David De Leon (DataDave-Dev) respondiendo preguntas con opciones:
+
+| Punto | Qué se decidió | Descartado |
+|---|---|---|
+| 300 conexiones sin sesión con casi 1 MB de cuerpo a medias suben la memoria del servidor de 89 MB a unos 570 MB (medio; no lo introduce este change, pero la fila ya no lo acota) | Límite conocido, sin cambio de código; al backlog 0.1 | Tope de 16 KB para peticiones sin sesión; máximo de conexiones en el servidor |
+| Si contar el intento lanzara un error, el lugar no se devolvería (bajo; no se pudo provocar) | Se corrige: el conteo va dentro del bloque que devuelve el lugar. Sin otra ronda de revisión | Llevarlo al backlog |
+| Un cuerpo cortado o lento se registra como error no controlado, con traza (bajo; ya pasaba) | Al backlog 0.1 | Corregirlo ahora |
+| La prueba del hallazgo alto depende de una espera fija de medio segundo: nunca falla en falso, pero podría pasar sin probar en una máquina muy lenta (bajo) | Al backlog 0.1 | Corregirla ahora |
+
+Las notas de esa verificación no piden decisión: una petición rechazada cuenta un instante en la fila; el 429 no dice cuánto esperar con `Retry-After`; y quien conoce un usuario puede dejarlo fuera con cinco fallos cada quince minutos, que sale de la decisión 9.
 
 ## Risks / Trade-offs
 
@@ -521,7 +619,7 @@ Vuelta atrás: el código anterior ignora el esquema `core` y las llaves foráne
 
 Las ocho que había al empezar se resolvieron el 2026-11-27 (decisiones 1, 2, 3, 4, 5, 6 y 12), y siete de las ocho que nacieron con el lenguaje visual también (decisión 19). La que quedaba se resolvió el 2026-11-28 (decisión 27): las doce pantallas de la maqueta no se exportan al repositorio. No queda ninguna pregunta abierta de las del principio.
 
-Al construir la interfaz (sección 9, 2026-11-27) el agente escribió lo siguiente sin que un desarrollador lo decidiera. Está hecho y probado, pero **queda pendiente de autorizar**; cada punto se puede retirar o cambiar:
+Al construir la interfaz (sección 9, 2026-11-27) el agente escribió lo siguiente sin que un desarrollador lo decidiera. Está hecho y probado. **Los puntos 2 a 8 y 10 los autorizó David De Leon (DataDave-Dev) el 2026-11-30, como están (decisión 29):**
 
 2. **Ruta `GET /api/users/roles`.** Entrega id y nombre de los roles activos a quien tiene la vista Usuarios, para poder asignarlos sin tener la vista Roles. No entrega permisos. Alternativa: exigir también la vista Roles para asignar.
 3. **`company.name` en el estado de sesión**, para el encabezado y las migas de pan.

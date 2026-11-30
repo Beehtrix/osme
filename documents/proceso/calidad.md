@@ -22,13 +22,15 @@ Un change no se cierra, ni pasa a pull request como terminado, si falta alguno.
 |---|---|---|
 | 1 | **Compila sin advertencias** | `dotnet build` y `pnpm --dir src/web build` terminan sin advertencias ni errores |
 | 2 | **Todas las pruebas pasan** | `dotnet test`, `pnpm --dir src/web test` y `pnpm --dir src/web e2e`, con el número de casos anotado |
-| 3 | **Lint limpio** | `pnpm --dir src/web lint` |
-| 4 | **Trazabilidad de spec a prueba** | Cada escenario de las specs del change nombra la prueba que lo cubre. Un escenario sin prueba impide cerrar |
+| 3 | **Lint limpio** | `pnpm --dir src/web lint` termina con cero errores y cero advertencias |
+| 4 | **Trazabilidad de spec a prueba** | Cada escenario de las specs del change nombra la prueba que lo cubre. Un escenario sin prueba impide cerrar, y uno cubierto a medias (parcial) también |
 | 5 | **Sin pendientes de autorizar** | "Open Questions" del `design.md` vacía, y nada escrito por un agente sin decisión de un desarrollador. Cada punto se autoriza, se cambia o se retira |
 | 6 | **Comprobación manual en equipo real** | Lo que la persona ve se recorre a mano en un navegador real, y en celular cuando aplique, anotado con fecha y con quién lo hizo |
 | 7 | **Reglas de arquitectura verificadas** | La lista de la sección 3, punto por punto |
 | 8 | **Revisión de seguridad** | Informe del agente independiente, según la sección 4 |
 | 9 | **Revisión de código** | Informe del agente independiente; lo que señale se corrige o se decide |
+
+Los criterios 3 y 4 quedaron precisados por David De Leon (DataDave-Dev) el 2026-11-30, al cerrar el change `0-2-1` (su decisión 29): lint limpio no admite advertencias conocidas, y un escenario parcial no se acepta como deuda.
 
 La evidencia se anota en el `tasks.md` del change, con fecha. Una prueba que falla por el entorno y no por el código también cuenta como falla hasta que vuelva a pasar.
 

@@ -313,3 +313,79 @@ El sistema NO SHALL entregar la sesión por una conexión sin cifrar.
 #### Scenario: Reinicio del servidor
 - **WHEN** el servidor se reinicia
 - **THEN** un navegador que ya había aceptado la conexión cifrada no vuelve a ver la advertencia
+
+### Requirement: La entrada tiene un tope de intentos por dirección y de trabajo a la vez
+
+El sistema SHALL aceptar como máximo 10 intentos de entrada por minuto desde una misma dirección de red, acierten o no, y SHALL rechazar los siguientes sin leer usuario ni contraseña hasta que el más antiguo cumpla un minuto. Un intento rechazado por este tope NO SHALL contar.
+
+Las direcciones IPv6 públicas SHALL contarse por su prefijo /64. Las de red local (de enlace local y privadas) SHALL contarse una por una, igual que las IPv4, para que una máquina no deje fuera a las demás de su red. Una dirección IPv4 escrita dentro de una IPv6 SHALL contarse con la IPv4.
+
+El sistema SHALL calcular como máximo 4 comprobaciones de contraseña a la vez y SHALL admitir como máximo 24 peticiones de entrada o de cambio de contraseña propia en curso a la vez (las 4 que calculan y 20 en espera); la siguiente SHALL rechazarse sin esperar, y ese rechazo NO SHALL contar como intento de su dirección. Una petición SHALL ocupar su lugar solo cuando ha llegado completa.
+
+Una entrada rechazada SHALL esperar a quedar guardada exista la cuenta o no.
+
+Una contraseña de más de 128 caracteres SHALL rechazarse sin calcular nada, con la misma respuesta que una contraseña equivocada, y SHALL contar como intento fallido.
+
+#### Scenario: Undécimo intento en un minuto
+- **WHEN** desde una dirección se intenta entrar 11 veces en un minuto, la última con el usuario y la contraseña correctos
+- **THEN** el undécimo intento se rechaza por demasiados intentos
+- **AND** desde otra dirección se puede entrar
+
+#### Scenario: Pasado el minuto
+- **WHEN** pasa un minuto desde el primero de esos intentos
+- **THEN** desde esa dirección se puede entrar otra vez
+
+#### Scenario: Muchas direcciones IPv6 públicas de una misma red
+- **WHEN** los intentos llegan desde direcciones IPv6 públicas distintas del mismo prefijo /64
+- **THEN** cuentan como una sola dirección
+- **AND** una dirección de otro /64 no se ve afectada
+
+#### Scenario: Vecinos de una red local por IPv6
+- **WHEN** una máquina agota sus intentos desde una dirección IPv6 de red local
+- **THEN** otra máquina de la misma red, con otra dirección, puede entrar
+
+#### Scenario: Espera llena
+- **WHEN** hay 24 entradas en curso, 4 calculando y 20 esperando
+- **THEN** otra entrada y un cambio de contraseña propia se rechazan de inmediato por demasiados intentos
+- **AND** lo que no comprueba contraseñas sigue respondiendo
+- **AND** la dirección rechazada conserva sus 10 intentos del minuto
+
+#### Scenario: Peticiones que no terminan de llegar
+- **WHEN** llegan 24 entradas cuyo cuerpo no termina de llegar
+- **THEN** no ocupan lugar: otra entrada y un cambio de contraseña propia se atienden como siempre
+
+#### Scenario: El rechazo termina igual exista la cuenta o no
+- **WHEN** se rechaza una entrada de un usuario que no existe, con una contraseña cualquiera o una de más de 128 caracteres
+- **THEN** la respuesta espera a que el rechazo quede guardado, igual que el de una cuenta que existe
+
+#### Scenario: Contraseña de más de 128 caracteres al entrar
+- **WHEN** alguien intenta entrar con una contraseña de más de 128 caracteres
+- **THEN** recibe la misma respuesta que con una contraseña equivocada
+- **AND** el intento cuenta para el freno de la cuenta
+
+#### Scenario: Contraseña actual de más de 128 caracteres
+- **WHEN** alguien con sesión da como contraseña actual una de más de 128 caracteres
+- **THEN** se rechaza como contraseña actual incorrecta y cuenta como intento fallido
+
+#### Scenario: La pantalla de entrada dice que hay que esperar
+- **WHEN** la entrada se rechaza por demasiados intentos
+- **THEN** la pantalla dice que hubo demasiados intentos y que hay que esperar un minuto
+- **AND** conserva el usuario escrito y deja intentar de nuevo
+
+#### Scenario: El cambio de contraseña dice que hay que esperar
+- **WHEN** el cambio de contraseña propia se rechaza por demasiados intentos
+- **THEN** la pantalla dice lo mismo y conserva lo escrito
+
+### Requirement: Las respuestas dicen al navegador qué puede cargar y qué no guardar
+
+El sistema SHALL servir la interfaz con una política de contenido que solo permita cargar archivos de la propia instalación y hacer peticiones a ella, sin código en línea y sin poder mostrarse dentro de otra página; SHALL indicar que el tipo de cada archivo no se adivine, y que no se diga a otros sitios de dónde viene un enlace.
+
+Ninguna respuesta de la API SHALL poder guardarse en el navegador.
+
+#### Scenario: La interfaz lleva sus cabeceras
+- **WHEN** un navegador pide la interfaz o cualquiera de sus archivos, exista o no
+- **THEN** la respuesta lleva la política de contenido, `nosniff` y `Referrer-Policy: no-referrer`
+
+#### Scenario: La API no se guarda
+- **WHEN** se pide cualquier ruta de la API, con sesión o sin ella, exista o no
+- **THEN** la respuesta lleva `Cache-Control: no-store`
