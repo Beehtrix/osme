@@ -3,10 +3,20 @@ using Npgsql;
 
 // Leaves the database OSME_DB names empty, by dropping it and creating it again: the browser tests
 // start from an installation that has no company yet. Everything in that database is lost, so it
-// refuses any host that is not this machine's own name. That is a brake, not a proof: a forwarded
-// port also answers as localhost.
+// only runs when OSME_E2E_RESET is 1 and refuses any host that is not this machine's own name.
+// That is a brake, not a proof: a forwarded port also answers as localhost.
 
 const string name = "OSME_DB";
+const string signal = "OSME_E2E_RESET";
+
+// Asked for by name before anything else is looked at: `pnpm e2e` sets it, and nobody empties a
+// database by running this by mistake.
+if (Environment.GetEnvironmentVariable(signal) != "1")
+{
+    Console.Error.WriteLine(
+        $"Refused: the {signal} environment variable is not set to 1. Without it nothing is emptied; `pnpm e2e` sets it.");
+    return 1;
+}
 
 // Only from the environment, exactly where the server reads it: emptying a database the server
 // would then not find helps no one.

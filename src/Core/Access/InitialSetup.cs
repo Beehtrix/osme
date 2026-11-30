@@ -63,7 +63,7 @@ public sealed class InitialSetup(NpgsqlDataSource dataSource, TimeProvider clock
         if (errors.Count > 0) return new SetupResult(SetupStatus.Invalid, Guid.Empty, errors);
 
         // The slow part stays outside the lock.
-        var hash = PasswordHasher.Hash(password);
+        var hash = await PasswordHasher.HashAsync(password, cancel);
         var now = clock.GetUtcNow();
         var accountId = Guid.CreateVersion7(now);
 

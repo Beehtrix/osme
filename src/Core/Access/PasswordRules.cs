@@ -9,6 +9,17 @@ public static class PasswordRules
     public const int MinLength = 8;
     public const int MaxLength = 128;
 
+    /// <summary>Over the maximum, counted the way <see cref="Check"/> counts: no account has such a password.</summary>
+    public static bool IsTooLong(string password)
+    {
+        // A text this short in UTF-16 cannot be too long in characters; a huge one is not walked whole.
+        if (password.Length <= MaxLength) return false;
+        var length = 0;
+        foreach (var _ in password.EnumerateRunes())
+            if (++length > MaxLength) return true;
+        return false;
+    }
+
     /// <summary>Every rule the password breaks, in a fixed order. Empty when it is acceptable.</summary>
     public static IReadOnlyList<string> Check(string password)
     {

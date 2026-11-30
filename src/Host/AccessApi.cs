@@ -128,6 +128,18 @@ public sealed class AccessApi(
         // These three work without a session and look at it themselves.
         if (isState || isSignIn || isSetup)
         {
+            if (isSignIn)
+            {
+                // Too many sign-ins from one address: refused before reading who or with what.
+                var address = CountedAs(context.Connection.RemoteIpAddress);
+                if (!signIn.HasAttemptsLeft(address))
+                {
+                    await TooManyAttempts(context);
+                    return;
+                }
+                // Its place in the line, and its attempt, are taken once its body is here.
+                context.Items[LineKey] = () => signIn.TryCountAttempt(address);
+            }
             await next(context);
             return;
         }
@@ -148,8 +160,54 @@ public sealed class AccessApi(
         }
 
         context.Items[CallerKey] = caller;
+        if (isPasswordChange) context.Items[LineKey] = () => true;
         await next(context);
     });
+
+    /// <summary>
+    /// How many sign-ins and changes of the own password may be under way at once: the ones
+    /// computing and the ones waiting. Creating an account, a temporary password and the initial
+    /// setup compute a password too and are not counted here: they ask for a session that may
+    /// do it, or happen once.
+    /// </summary>
+    public const int MaxCheckingPasswords = PasswordHasher.MaxAtOnce + PasswordHasher.MaxWaiting;
+
+    private const string LineKey = "osme.line";
+    private int _checkingPasswords;
+
+    /// <summary>
+    /// The line of the requests the gate marked: each holds a connection to the database from its
+    /// first step to its last, wherever it waits, so only so many go on at once (change 0-2-1,
+    /// decisions 31 and 32). It goes behind the reading of the body: a place is taken by a request
+    /// that is whole, never by one still arriving, which could keep it for as long as it liked.
+    /// The line is asked before the attempt is counted: whoever is turned away because of others
+    /// does not spend one.
+    /// </summary>
+    public void UseLine(WebApplication app) => app.Use(async (context, next) =>
+    {
+        if (context.Items[LineKey] is not Func<bool> mayGoOn)
+        {
+            await next(context);
+            return;
+        }
+
+        var hasPlace = Interlocked.Increment(ref _checkingPasswords) <= MaxCheckingPasswords;
+        try
+        {
+            // Inside: whatever fails from here on, the place is given back.
+            hasPlace = hasPlace && mayGoOn();
+            if (hasPlace) await next(context);
+        }
+        finally
+        {
+            Interlocked.Decrement(ref _checkingPasswords);
+        }
+        // Said with its place already given back: a refusal holds nothing while it is written.
+        if (!hasPlace) await TooManyAttempts(context);
+    });
+
+    private static Task TooManyAttempts(HttpContext context) =>
+        Api.Fail(StatusCodes.Status429TooManyRequests, "too_many_attempts").ExecuteAsync(context);
 
     public void MapRoutes(WebApplication app)
     {
@@ -294,6 +352,26 @@ public sealed class AccessApi(
         && IPAddress.IsLoopback(address)
         && !context.Request.Headers.ContainsKey("X-Forwarded-For")
         && !context.Request.Headers.ContainsKey("Forwarded");
+
+    /// <summary>
+    /// What the attempts of an address are counted under. A machine gives itself as many IPv6
+    /// addresses as it likes within its network, so the public ones count by their /64. Those of
+    /// a local network count one by one, like an IPv4 one and the IPv4 one inside an IPv6 one:
+    /// there every machine shares the /64, and one of them must not shut the rest out
+    /// (change 0-2-1, decision 31).
+    /// </summary>
+    private static string? CountedAs(IPAddress? address)
+    {
+        if (address is null) return null;
+        if (address.IsIPv4MappedToIPv6) address = address.MapToIPv4();
+        if (address.AddressFamily != System.Net.Sockets.AddressFamily.InterNetworkV6) return address.ToString();
+        if (address.IsIPv6LinkLocal || address.IsIPv6UniqueLocal || address.IsIPv6SiteLocal || IPAddress.IsLoopback(address))
+            return new IPAddress(address.GetAddressBytes()).ToString(); // without the interface it came through
+
+        var bytes = address.GetAddressBytes();
+        bytes.AsSpan(8).Clear();
+        return new IPAddress(bytes) + "/64";
+    }
 
     private static bool HasOwnOrigin(HttpRequest request) =>
         request.Headers.Origin is { Count: 1 } origin

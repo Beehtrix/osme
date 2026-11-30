@@ -15,5 +15,7 @@
     <!-- Built before the tests, never referenced: the tests load them from artifacts/ like the Host does. -->
     <ProjectReference Include="../../src/Modules/ItDesk/Osme.Modules.ItDesk.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../TestPackages/*/*.csproj" ReferenceOutputAssembly="false" />
+    <!-- Built before the tests too: one of them runs the tool as `pnpm e2e` does. -->
+    <ProjectReference Include="../Osme.E2E.Reset/Osme.E2E.Reset.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
 </Project>

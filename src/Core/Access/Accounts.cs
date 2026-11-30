@@ -123,7 +123,7 @@ public sealed class Accounts(
             bool isRight;
             if (lockedUntil > now)
             {
-                PasswordHasher.VerifyAgainstNothing(currentPassword);
+                await PasswordHasher.VerifyAgainstNothingAsync(currentPassword, cancel);
                 isRight = false;
             }
             else
@@ -147,7 +147,7 @@ public sealed class Accounts(
                     WHERE id = $1
                     """, connection, transaction);
                 update.Parameters.AddWithValue(accountId);
-                update.Parameters.AddWithValue(PasswordHasher.Hash(password));
+                update.Parameters.AddWithValue(await PasswordHasher.HashAsync(password, cancel));
                 update.Parameters.AddWithValue(now);
                 await update.ExecuteNonQueryAsync(cancel);
 

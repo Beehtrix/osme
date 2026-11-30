@@ -165,6 +165,8 @@ public sealed class Roles(NpgsqlDataSource dataSource, PermissionCatalog catalog
     {
         if (name.Length == 0) errors.Add(new FieldError("name", DocumentValidator.Required));
         else if (name.Length > NameMaxLength) errors.Add(new FieldError("name", DocumentValidator.TooLong, MaxLength: NameMaxLength));
+        // A name is one line: it is written to the log of the server and shown in lists.
+        else if (name.Any(c => char.IsControl(c) || c is '\u2028' or '\u2029')) errors.Add(new FieldError("name", DocumentValidator.InvalidFormat));
         else if (await IsNameTakenAsync(connection, transaction, name, self, cancel)) errors.Add(new FieldError("name", "taken"));
     }
 

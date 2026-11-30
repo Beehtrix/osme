@@ -13,11 +13,12 @@ namespace Osme.Modules.ItDesk;
 public sealed class Ticket
 {
     public const int TitleMaxLength = 200;
+    public const int DescriptionMaxLength = 10_000;
 
     [Field("Título", Required = true, MaxLength = TitleMaxLength)]
     public string Title { get; set; } = "";
 
-    [Field("Descripción", LongText = true)]
+    [Field("Descripción", LongText = true, MaxLength = DescriptionMaxLength)]
     public string? Description { get; set; }
 
     [Field("Prioridad", Required = true, Options = ["low", "normal", "high"],

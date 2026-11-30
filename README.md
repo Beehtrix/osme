@@ -53,7 +53,7 @@ pnpm --dir src/web test              # componentes de la interfaz
 pnpm --dir src/web e2e               # navegador contra el servidor real; VACÍA la base de OSME_DB
 ```
 
-**`e2e` borra todo lo que haya en la base que nombra `OSME_DB`**: las pruebas de navegador parten de una instalación sin empresa, así que antes de levantar el servidor borran esa base y la crean de nuevo (`tests/Osme.E2E.Reset`, que solo acepta un PostgreSQL de esta máquina). Necesita `OSME_DB` exportada y el puerto 5080 libre: si ya hay un servidor corriendo, hay que detenerlo antes.
+**`e2e` borra todo lo que haya en la base que nombra `OSME_DB`**: las pruebas de navegador parten de una instalación sin empresa, así que antes de levantar el servidor borran esa base y la crean de nuevo (`tests/Osme.E2E.Reset`, que solo acepta un PostgreSQL de esta máquina y no borra nada sin la variable `OSME_E2E_RESET=1`; `pnpm e2e` la pone por su cuenta). Necesita `OSME_DB` exportada y el puerto 5080 libre: si ya hay un servidor corriendo, hay que detenerlo antes.
 
 La primera vez, `pnpm --dir src/web exec playwright install chromium` descarga el navegador de las pruebas; para usar uno ya instalado, `PLAYWRIGHT_CHROMIUM=/usr/bin/chromium`.
 

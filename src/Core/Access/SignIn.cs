@@ -12,6 +12,65 @@ public sealed class SignIn(NpgsqlDataSource dataSource, Sessions sessions, TimeP
     public const int MaxFailedAttempts = 5;
     public static readonly TimeSpan LockTime = TimeSpan.FromMinutes(15);
 
+    /// <summary>How many sign-ins one network address may try in <see cref="AttemptsWindow"/>, right or wrong.</summary>
+    public const int MaxAttemptsPerAddress = 10;
+    public static readonly TimeSpan AttemptsWindow = TimeSpan.FromMinutes(1);
+
+    // ponytail: kept in memory, per server. With several servers behind one name each counts its
+    // own; a shared count belongs in the database when that day comes.
+    private const int AddressesBeforeSweep = 10_000;
+    private readonly Dictionary<string, Queue<DateTimeOffset>> _attempts = [];
+    private DateTimeOffset _sweptAt = DateTimeOffset.MinValue;
+
+    /// <summary>How many addresses are being remembered: for the tests of the sweep.</summary>
+    internal int CountedAddresses
+    {
+        get
+        {
+            lock (_attempts) return _attempts.Count;
+        }
+    }
+
+    /// <summary>Whether an address still has an attempt in this minute, without counting one.</summary>
+    public bool HasAttemptsLeft(string? from)
+    {
+        var now = clock.GetUtcNow();
+        lock (_attempts)
+        {
+            return !_attempts.TryGetValue(from ?? "", out var recent)
+                || recent.Count(at => at > now - AttemptsWindow) < MaxAttemptsPerAddress;
+        }
+    }
+
+    /// <summary>
+    /// Counts an attempt from an address and says whether it may go on. The eleventh within a
+    /// minute may not, and is not counted: once the oldest is a minute old there is room again.
+    /// Asked once the attempt has arrived whole; <see cref="HasAttemptsLeft"/> is what refuses,
+    /// before anything is read, the ones of an address that has none left.
+    /// </summary>
+    public bool TryCountAttempt(string? from)
+    {
+        var now = clock.GetUtcNow();
+        var address = from ?? "";
+        lock (_attempts)
+        {
+            // Addresses that stopped trying are forgotten, so the list cannot grow without end.
+            // At most once per window: with that many addresses all still trying, a sweep removes nothing.
+            if (_attempts.Count >= AddressesBeforeSweep && _sweptAt <= now - AttemptsWindow)
+            {
+                _sweptAt = now;
+                foreach (var idle in _attempts.Where(a => a.Value.All(at => at <= now - AttemptsWindow)).Select(a => a.Key).ToList())
+                    _attempts.Remove(idle);
+            }
+
+            if (!_attempts.TryGetValue(address, out var recent)) _attempts[address] = recent = new Queue<DateTimeOffset>();
+            while (recent.TryPeek(out var oldest) && oldest <= now - AttemptsWindow) recent.Dequeue();
+            if (recent.Count >= MaxAttemptsPerAddress) return false;
+            recent.Enqueue(now);
+            return true;
+        }
+    }
+
     /// <summary>First key of the advisory lock that puts the attempts on one username in line ("OSMU").</summary>
     public const int UsernameLock = 0x4F534D55;
 
@@ -56,26 +115,24 @@ public sealed class SignIn(NpgsqlDataSource dataSource, Sessions sessions, TimeP
             {
                 find.Parameters.AddWithValue(username);
                 await using var reader = await find.ExecuteReaderAsync(cancel);
-                if (!await reader.ReadAsync(cancel))
-                {
-                    PasswordHasher.VerifyAgainstNothing(password);
-                    // Not the text that was typed: it may be a password in the wrong field.
-                    log?.Warn("sign-in failed for unknown user from {Address}", address);
-                    return null;
-                }
-                id = reader.GetGuid(0);
-                hash = reader.GetString(1);
-                isActive = reader.GetBoolean(2);
-                mustChangePassword = reader.GetBoolean(3);
-                failedAttempts = reader.GetInt32(4);
-                lockedUntil = reader.IsDBNull(5) ? null : reader.GetFieldValue<DateTimeOffset>(5);
+                var exists = await reader.ReadAsync(cancel);
+                id = exists ? reader.GetGuid(0) : Guid.Empty;
+                hash = exists ? reader.GetString(1) : "";
+                isActive = exists && reader.GetBoolean(2);
+                mustChangePassword = exists && reader.GetBoolean(3);
+                failedAttempts = exists ? reader.GetInt32(4) : 0;
+                lockedUntil = exists && !reader.IsDBNull(5) ? reader.GetFieldValue<DateTimeOffset>(5) : null;
             }
 
-            // Attempts on a deactivated or waiting account are refused without counting or extending the wait.
+            // An unknown user, and a deactivated or waiting account, are refused without counting
+            // or extending the wait.
             if (!isActive || lockedUntil > now)
             {
-                PasswordHasher.VerifyAgainstNothing(password);
-                log?.Warn("sign-in failed for {Username} from {Address}", username, address);
+                await PasswordHasher.VerifyAgainstNothingAsync(password, cancel);
+                await CommitAsWrittenAsync(connection, transaction, cancel);
+                // For an unknown user, not the text that was typed: it may be a password in the wrong field.
+                if (id == Guid.Empty) log?.Warn("sign-in failed for unknown user from {Address}", address);
+                else log?.Warn("sign-in failed for {Username} from {Address}", username, address);
                 return null;
             }
 
@@ -102,6 +159,23 @@ public sealed class SignIn(NpgsqlDataSource dataSource, Sessions sessions, TimeP
     }
 
     /// <summary>
+    /// Ends an attempt that changed nothing the way one that counted a failure ends: as a
+    /// transaction that wrote, whose commit waits for the disk. A password too long to hash is
+    /// refused at once, and without this the wait for the disk alone told a real account from
+    /// none (change 0-2-1, decision 31). What is left apart is the write of one row, not the wait.
+    /// </summary>
+    private static async Task CommitAsWrittenAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, CancellationToken cancel)
+    {
+        // A shared lock on the row of the company is written to the log of the database, which
+        // is what makes a commit wait; it changes nothing and many hold it at once. Asking for the
+        // number of the transaction is not enough: measured, that commit does not wait. Without a
+        // company there is no row and nothing waits; the server lets nobody sign in before there is one.
+        await using (var mark = new NpgsqlCommand("SELECT 1 FROM core.company LIMIT 1 FOR KEY SHARE", connection, transaction))
+            await mark.ExecuteScalarAsync(cancel);
+        await transaction.CommitAsync(cancel);
+    }
+
+    /// <summary>
     /// Checks a password against an account that is not waiting and keeps its count of failures:
     /// the fifth in a row starts the wait, a right one starts the count again. The caller holds
     /// the row locked and commits. Says too whether this failure started the wait.
@@ -110,7 +184,7 @@ public sealed class SignIn(NpgsqlDataSource dataSource, Sessions sessions, TimeP
         NpgsqlConnection connection, NpgsqlTransaction transaction, Guid id, string hash,
         int failedAttempts, DateTimeOffset? lockedUntil, string password, DateTimeOffset now, CancellationToken cancel)
     {
-        var isRight = PasswordHasher.Verify(password, hash);
+        var isRight = await PasswordHasher.VerifyAsync(password, hash, cancel);
 
         // Once a wait is over the count starts from zero.
         var failures = isRight ? 0 : (lockedUntil is null ? failedAttempts : 0) + 1;

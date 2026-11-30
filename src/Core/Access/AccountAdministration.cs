@@ -84,7 +84,7 @@ public sealed class AccountAdministration(NpgsqlDataSource dataSource, Sessions 
                      created_at, created_by, updated_at, updated_by)
                 VALUES ($1, $2, $3, $4, $5, $6, true, $7, $8, $7, $8)
                 """, cancel, id, username, name.GivenName, name.FirstSurname, (object?)name.SecondSurname ?? DBNull.Value,
-                PasswordHasher.Hash(password), now, by.Id);
+                await PasswordHasher.HashAsync(password, cancel), now, by.Id);
         }
         catch (PostgresException taken) when (taken.SqlState == UniqueViolation)
         {
@@ -171,7 +171,7 @@ public sealed class AccountAdministration(NpgsqlDataSource dataSource, Sessions 
                 locked_until = CASE WHEN $4 THEN NULL ELSE locked_until END,
                 updated_at = $5, updated_by = $6, version = version + 1
             WHERE id = $1
-            """, cancel, id, staysActive, password is null ? DBNull.Value : PasswordHasher.Hash(password), clearsLock, now, by.Id);
+            """, cancel, id, staysActive, password is null ? DBNull.Value : await PasswordHasher.HashAsync(password, cancel), clearsLock, now, by.Id);
 
         // Whoever is deactivated or gets a new password is out on their next request: their
         // sessions end in this same transaction, so the change never stands without it.

@@ -10,7 +10,57 @@ public sealed class TestClock : TimeProvider
 
     public override DateTimeOffset GetUtcNow() => Now;
 
-    public void Advance(TimeSpan time) => Now += time;
+    private readonly List<ManualTimer> _timers = [];
+
+    /// <summary>Moves the clock and fires, before returning, every timer made with it that came due.</summary>
+    public void Advance(TimeSpan time)
+    {
+        Now += time;
+        List<ManualTimer> due;
+        lock (_timers) due = [.. _timers.Where(t => t.Due <= Now)];
+        foreach (var timer in due) timer.Fire(Now);
+    }
+
+    // Nothing here waits for real time: a timer only fires when the test moves the clock.
+    public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+    {
+        var timer = new ManualTimer(this, callback, state);
+        timer.Change(dueTime, period);
+        lock (_timers) _timers.Add(timer);
+        return timer;
+    }
+
+    private sealed class ManualTimer(TestClock clock, TimerCallback callback, object? state) : ITimer
+    {
+        private TimeSpan _period;
+
+        public DateTimeOffset? Due { get; private set; }
+
+        public bool Change(TimeSpan dueTime, TimeSpan period)
+        {
+            Due = dueTime == Timeout.InfiniteTimeSpan ? null : clock.Now + dueTime;
+            _period = period;
+            return true;
+        }
+
+        /// <summary>Once, however many periods went by, like a timer whose ticks pile up.</summary>
+        public void Fire(DateTimeOffset now)
+        {
+            Due = _period == Timeout.InfiniteTimeSpan ? null : now + _period;
+            callback(state);
+        }
+
+        public void Dispose()
+        {
+            lock (clock._timers) clock._timers.Remove(this);
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            Dispose();
+            return ValueTask.CompletedTask;
+        }
+    }
 }
 
 /// <summary>An empty database with the tables of the core and what the access tests keep reaching for.</summary>

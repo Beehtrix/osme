@@ -72,6 +72,8 @@ var access = new AccessApi(
     setup, sessions, new SignIn(dataSource, sessions, clock, accessLog),
     new Accounts(dataSource, sessions, catalog, clock, accessLog), installationCode, accessLog);
 
+// First of all: the headers also go on what the handler below answers after a failure.
+SecurityHeaders.Use(app);
 app.UseExceptionHandler(errors => errors.Run(async context =>
 {
     var failure = context.Features.Get<IExceptionHandlerFeature>()?.Error;
@@ -82,7 +84,10 @@ app.UseExceptionHandler(errors => errors.Run(async context =>
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
+RequestBodies.UseDeclaredLimit(app);
 access.UseGate(app);
+RequestBodies.UseLimitAndTexts(app);
+access.UseLine(app);
 access.MapRoutes(app);
 new RolesApi(roles, catalog, accessLog).MapRoutes(app);
 new UsersApi(

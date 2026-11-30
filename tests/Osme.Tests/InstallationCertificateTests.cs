@@ -100,18 +100,58 @@ public sealed class InstallationCertificateTests : IDisposable
         Assert.Equal(renewed.Thumbprint, Start().Current.Thumbprint);
     }
 
+    /// <summary>
+    /// Runs the daily check while the clock moves, then stops it and waits for it to end: a tick
+    /// that had come due is attended before the stop is seen, so nothing here waits for real time.
+    /// </summary>
+    private async Task CheckWhileAsync(InstallationCertificate certificate, TimeSpan time)
+    {
+        using var stopping = new CancellationTokenSource();
+        var checking = certificate.CheckDailyAsync(stopping.Token);
+        _clock.Advance(time);
+        await stopping.CancelAsync();
+        await checking.WaitAsync(TimeSpan.FromSeconds(30));
+    }
+
     [Fact]
-    public void The_daily_check_swaps_the_certificate_without_restarting()
+    public async Task The_daily_check_swaps_the_certificate_without_restarting()
     {
         var certificate = Start();
         var first = certificate.Current.Thumbprint;
 
-        _clock.Advance(TimeSpan.FromDays(300));
-        certificate.Ensure();
+        // A day goes by with the certificate far from its end: the check runs and keeps it.
+        await CheckWhileAsync(certificate, TimeSpan.FromDays(1));
         Assert.Equal(first, certificate.Current.Thumbprint);
 
-        _clock.Advance(TimeSpan.FromDays(420)); // 720 of 730: ten days left
-        certificate.Ensure();
+        _clock.Advance(TimeSpan.FromDays(719)); // 720 of 730: ten days left, and nobody has looked
+
+        // The check does not look when it starts, nor before a whole day has gone by.
+        await CheckWhileAsync(certificate, TimeSpan.FromHours(24) - TimeSpan.FromSeconds(1));
+        Assert.Equal(first, certificate.Current.Thumbprint);
+
+        await CheckWhileAsync(certificate, TimeSpan.FromHours(24));
+
+        Assert.NotEqual(first, certificate.Current.Thumbprint);
+        Assert.Equal(certificate.Current.Thumbprint, Start().Current.Thumbprint);
+    }
+
+    [Fact]
+    public async Task A_check_that_fails_leaves_the_certificate_in_use_and_the_next_day_tries_again()
+    {
+        var certificate = Start();
+        var first = certificate.Current.Thumbprint;
+        _clock.Advance(TimeSpan.FromDays(720));
+
+        // The data folder cannot be written: a file stands where the new certificate is written aside.
+        Directory.CreateDirectory(FilePath + ".new");
+        File.WriteAllText(Path.Combine(FilePath + ".new", "in the way"), "");
+        await CheckWhileAsync(certificate, TimeSpan.FromHours(24));
+
+        Assert.Equal(first, certificate.Current.Thumbprint);
+        Assert.Contains(_log.Entries, e => e.Level == Microsoft.Extensions.Logging.LogLevel.Error && e.Message.Contains("could not be renewed"));
+
+        Directory.Delete(FilePath + ".new", recursive: true);
+        await CheckWhileAsync(certificate, TimeSpan.FromHours(24));
 
         Assert.NotEqual(first, certificate.Current.Thumbprint);
     }

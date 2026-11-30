@@ -323,6 +323,8 @@ public class UsersApiTests
         var refused = await ApiTests.Send(server.App.Browser(), new HttpMethod(method), url, method == "GET" ? null : new { name = "x" });
 
         Assert.Equal((HttpStatusCode.Unauthorized, "unauthenticated"), (refused.Status, CodeOf(refused)));
+        // The refusal and nothing else: no data comes back.
+        Assert.Equal("""{"ok":false,"data":null,"error":{"code":"unauthenticated","fields":null}}""", refused.Body.GetRawText());
     }
 
     [Theory]
@@ -480,8 +482,9 @@ public class UsersApiTests
 
         Assert.False(unlocked.Body.GetProperty("data").GetProperty("isLocked").GetBoolean());
         Assert.Equal(HttpStatusCode.OK, (await OsmeApp.SignInAsync(server.App.Browser(), "mlopez", Fresh)).Status);
-        // The count starts from zero: four more failures do not lock.
-        for (var i = 0; i < 4; i++) await OsmeApp.SignInAsync(server.App.Browser(), "mlopez", "Wrong000!");
+        // The count starts from zero: four more failures do not lock. From another machine, so
+        // this address stays under its ten sign-ins a minute.
+        for (var i = 0; i < 4; i++) await OsmeApp.SignInAsync(server.App.Browser(from: OsmeApp.OtherMachine), "mlopez", "Wrong000!");
         Assert.Equal(HttpStatusCode.OK, (await OsmeApp.SignInAsync(server.App.Browser(), "mlopez", Fresh)).Status);
     }
 
