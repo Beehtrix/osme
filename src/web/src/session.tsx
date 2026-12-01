@@ -39,4 +39,10 @@ export function useAccount(): SignedIn {
 
 export const can = (account: SignedIn, permission: string) => account.permissions.some((p) => p.key === permission)
 
-export const VIEW = { users: 'core.users', roles: 'core.roles', settings: 'core.access_settings' } as const
+export const VIEW = {
+  users: 'core.users',
+  roles: 'core.roles',
+  settings: 'core.access_settings',
+  changeLog: 'core.change_log',
+  changeLogExport: 'core.change_log_export',
+} as const

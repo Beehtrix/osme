@@ -7,11 +7,14 @@ import { describeError, type MessageKey, named, t } from './messages'
 import { NEW_ROLE_PATH, rolePath, ROLES_PATH } from './paths'
 import { holdBack, standingProblem } from './required'
 import { Loaded } from './screens'
+import { VIEW } from './session'
 import { ScreenHeader } from './shell'
 import { Notice, ScreenMessage, Tag } from './ui'
 import { useLoad } from './useLoad'
 
-const USERS_VIEW = 'core.users'
+const USERS_VIEW = VIEW.users
+const CHANGE_LOG_VIEW = VIEW.changeLog
+const EXPORT = VIEW.changeLogExport
 
 const originOf = (role: Role): MessageKey => (role.isSystem ? 'origin.system' : role.origin ? 'origin.factory' : 'origin.own')
 
@@ -112,20 +115,25 @@ function RoleForm({ initial, catalog }: { initial: Role | null; catalog: Permiss
   const scopeOf = (key: string) => granted.find((permission) => permission.key === key)?.scope
   const without = (keys: string[]) => granted.filter((permission) => !keys.includes(permission.key))
 
-  function setSee(read: string, create: string, see: See) {
-    // Without seeing there is no creating: taking the first away takes the second.
-    if (see === 'none') setGranted(without([read, create]))
+  function setSee(read: string, needSeeing: string[], see: See) {
+    // Without seeing there is no creating, changing nor reading the history: taking the first away takes the rest.
+    if (see === 'none') setGranted(without([read, ...needSeeing]))
     else setGranted([...without([read]), { key: read, scope: see }])
   }
 
-  function setCreate(read: string, create: string, on: boolean) {
-    if (!on) return setGranted(without([create]))
-    // Creating requires seeing, at least one's own records: marking it marks that too.
+  function setAction(read: string, action: string, on: boolean) {
+    if (!on) return setGranted(without([action]))
+    // Doing something to a document requires seeing it, at least one's own records: marking it marks that too.
     const seeing: Grant[] = scopeOf(read) ? [] : [{ key: read, scope: 'own' }]
-    setGranted([...without([create]), ...seeing, { key: create, scope: 'all' }])
+    setGranted([...without([action]), ...seeing, { key: action, scope: 'all' }])
   }
 
-  const setView = (view: string, on: boolean) => setGranted(on ? [...without([view]), { key: view, scope: 'all' }] : without([view]))
+  function setView(view: string, on: boolean) {
+    // Exporting the change log requires its view: marking the export marks the view, and without the view there is no export.
+    if (!on) return setGranted(without(view === CHANGE_LOG_VIEW ? [view, EXPORT] : [view]))
+    const marked = view === EXPORT ? [CHANGE_LOG_VIEW, EXPORT] : [view]
+    setGranted([...without(marked), ...marked.map((key): Grant => ({ key, scope: 'all' }))])
+  }
 
   async function send(action: () => Promise<Role>, after?: (saved: Role) => void) {
     if (sending) return
@@ -221,6 +229,11 @@ function RoleForm({ initial, catalog }: { initial: Role | null; catalog: Permiss
             <h2>{module.label}</h2>
             {module.documents.map((document) => {
               const see: See = scopeOf(document.read) ?? 'none'
+              const actions = [
+                { key: document.create, label: t('createPermission'), hint: t('createNeedsSee') },
+                { key: document.update, label: t('updatePermission'), hint: t('updateNeedsSee') },
+                { key: document.history, label: t('historyPermission'), hint: t('historyNeedsSee') },
+              ]
               return (
                 <div key={document.key} className="panel-body">
                   <fieldset>
@@ -233,23 +246,25 @@ function RoleForm({ initial, catalog }: { initial: Role | null; catalog: Permiss
                           type="radio"
                           name={`see-${document.key}`}
                           checked={see === option}
-                          onChange={() => setSee(document.read, document.create, option)}
+                          onChange={() => setSee(document.read, actions.map((action) => action.key), option)}
                         />
                         {t(`see.${option}`)}
                       </label>
                     ))}
                   </fieldset>
-                  <label className="choice">
-                    <input
-                      type="checkbox"
-                      checked={scopeOf(document.create) !== undefined}
-                      onChange={(event) => setCreate(document.read, document.create, event.target.checked)}
-                    />
-                    <span>
-                      {document.label}: {t('createPermission')}
-                      <span className="hint">{t('createNeedsSee')}</span>
-                    </span>
-                  </label>
+                  {actions.map((action) => (
+                    <label key={action.key} className="choice">
+                      <input
+                        type="checkbox"
+                        checked={scopeOf(action.key) !== undefined}
+                        onChange={(event) => setAction(document.read, action.key, event.target.checked)}
+                      />
+                      <span>
+                        {document.label}: {action.label}
+                        <span className="hint">{action.hint}</span>
+                      </span>
+                    </label>
+                  ))}
                 </div>
               )
             })}
@@ -265,6 +280,8 @@ function RoleForm({ initial, catalog }: { initial: Role | null; catalog: Permiss
                 <span>
                   {named('view', view)}
                   {view === USERS_VIEW && <span className="hint">{t('usersViewWarning')}</span>}
+                  {view === CHANGE_LOG_VIEW && <span className="hint">{t('changeLogViewWarning')}</span>}
+                  {view === EXPORT && <span className="hint">{t('exportNeedsView')}</span>}
                 </span>
               </label>
             ))}

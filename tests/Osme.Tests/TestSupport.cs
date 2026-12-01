@@ -22,6 +22,9 @@ public static class Repo
     /// <summary>Packages whose factory roles are badly declared: none of them may load.</summary>
     public static readonly string BadRolePackages = Path.Combine(Root, "artifacts", "test-packages", "bad-roles");
 
+    /// <summary>One package (flow) whose document has states, a field a state requires and a field that points at an account.</summary>
+    public static readonly string FlowPackages = Path.Combine(Root, "artifacts", "test-packages", "flow");
+
     private static readonly Lazy<string> Mixed = new(() =>
     {
         var folder = Directory.CreateTempSubdirectory("osme-mixed-packages-").FullName;

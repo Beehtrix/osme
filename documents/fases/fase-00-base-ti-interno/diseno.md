@@ -17,7 +17,7 @@ No hay empresa piloto todavía; se diseña genérico. **[D]**
 ### 2.1 TI interno — tickets **[D]**
 
 - Básico: levantar, asignar, cambiar estado, comentar, adjuntar, cerrar.
-- Notas internas: comentario que solo ven los técnicos, no el solicitante. Entra en el change 0-3-1. (2026-11-28)
+- Notas internas: comentario que solo ven los técnicos, no el solicitante. Entra en el change 0-3-3, que salió del 0-3-1 al partirlo. (2026-11-28; movido el 2026-12-01)
 - Categorías y prioridades, con asignación automática a técnico o grupo según categoría.
 - Tiempos de atención: plazos de respuesta y solución por prioridad, alertas de vencimiento y medición de cumplimiento.
 - Tickets por correo: un correo al buzón de soporte crea el ticket y las respuestas se enlazan solas.

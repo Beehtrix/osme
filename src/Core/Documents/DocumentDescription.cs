@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 namespace Osme.Core.Documents;
 
-public enum FieldType { Text, LongText, Option, Datetime }
+public enum FieldType { Text, LongText, Option, Datetime, State, Account }
 
 /// <summary>
 /// Internal description of a document. Tables, validation, API and screens read this model,
@@ -14,10 +14,19 @@ public sealed record DocumentDescription(
     IReadOnlyList<FieldDescription> Fields,
     string? PluralLabel = null,
     string? Description = null,
-    string? Icon = null)
+    string? Icon = null,
+    IReadOnlyList<StateDescription>? States = null,
+    IReadOnlyList<TransitionDescription>? Transitions = null)
 {
     public string Key => $"{Package}.{Name}";
 }
+
+/// <summary>A state of a document. A record in a final one takes no change at all.</summary>
+public sealed record StateDescription(
+    string Value, string Label, string Tone = FieldOption.Neutral, bool IsInitial = false, bool IsFinal = false);
+
+/// <summary>A change of state the document allows, and what the action that makes it is called.</summary>
+public sealed record TransitionDescription(string From, string To, string Label);
 
 /// <summary>An option and what it means at a glance: one of <see cref="Tones"/>.</summary>
 public sealed record FieldOption(string Value, string Label, string Tone = FieldOption.Neutral)
@@ -28,6 +37,10 @@ public sealed record FieldOption(string Value, string Label, string Tone = Field
     public static readonly IReadOnlySet<string> Tones = new HashSet<string> { Neutral, "info", "success", "warning", "danger" };
 }
 
+/// <param name="InCreate">
+/// False for what a record is never born with: the account a field points at, and a field only a
+/// later state requires. Whoever creates does not set them (change 0-3-1, decision 16.1).
+/// </param>
 public sealed record FieldDescription(
     string Name,
     string Label,
@@ -37,4 +50,6 @@ public sealed record FieldDescription(
     int? MaxLength = null,
     IReadOnlyList<FieldOption>? Options = null,
     string? Default = null,
-    bool InList = true);
+    bool InList = true,
+    IReadOnlyList<string>? RequiredIn = null,
+    bool InCreate = true);

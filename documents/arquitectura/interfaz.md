@@ -94,6 +94,10 @@ La interfaz se arma con un **sistema de componentes** ([decisión 0032](../decis
 - **Contenido.** Usa todo el ancho disponible, sin ancho máximo ([decisión 0026](../decisiones/0026-aprovechar-el-ancho.md)).
 - **Formularios y detalle.** En dos columnas a partir de 720 px de área de contenido, nunca más de dos. En un formulario comparten renglón los campos cortos; textos largos, listas de opciones, avisos, pasos y botones ocupan el ancho completo. En el detalle van dos datos por renglón y un texto largo ocupa el renglón completo.
 
+**El detalle de un registro y sus acciones** (change `0-3-1`, [decisión 0039](../decisiones/0039-edicion-bitacora-y-estados.md)). El encabezado lleva, después de "Volver a la lista": "Editar", que abre el formulario en su propia pantalla; "Asignar" y "Tomar" por cada campo que apunta a una cuenta; y un botón por cada transición permitida desde el estado actual, con la primera declarada como acción principal, al final. Solo se ofrecen a quien puede modificar el documento, y ninguna en un registro en estado final. Cuando una acción necesita un dato (el campo que exige el estado al que se pasa, o a quién se asigna) aparece un formulario sobre los datos del registro y las demás acciones esperan. El estado se ve siempre como etiqueta con su tono entre los datos, también el neutro. Lo que una acción pide toma el cursor; al cancelar o al aceptarse el cambio el cursor vuelve al título del registro, y el cambio se anuncia a un lector de pantalla. Si otra persona cambió el registro, un aviso ámbar lo dice y ofrece recargar. Debajo de los datos va el historial, como Actividad, solo para quien tiene el permiso de verlo. Estado y cuenta asignada no son controles del formulario de edición.
+
+**La Bitácora** es una pantalla del núcleo, en el grupo Acceso: filtros por documento y por días (Desde, Hasta) en una tarjeta, la tabla con los 100 cambios más recientes y, para quien tiene el permiso, "Exportar CSV" y "Exportar Excel" (la principal) en el encabezado. El libro de Excel lleva una franja petróleo oscuro con el logo de donde se exporta, el título, los filtros y la fecha; encabezados de tabla en petróleo con letra blanca, filas alternas en el gris de página, y la fecha como fecha.
+
 **Lo que declara un módulo de un documento** para que se reconozca, todo opcional: su nombre en plural, una línea que dice para qué sirve, su icono (por nombre en el juego de iconos) y, de cada campo de opciones, el tono de cada opción: neutro, información, bien, atención o urgente. Sin plural se usa el nombre; sin línea no hay línea; sin icono, o con un nombre que el juego no tiene, va el icono genérico; una opción sin tono se muestra como texto.
 
 Las pantallas sin sesión (entrada, alta inicial, cambio de contraseña obligatorio) no llevan barra lateral ni encabezado: van en dos mitades de 42 % y 58 %, sin franja entre ellas ([decisión 0027](../decisiones/0027-entrada-con-logo-de-modulo.md), DataDave-Dev, 2026-11-28, y [decisión 0031](../decisiones/0031-mitad-petroleo-de-las-pantallas-sin-sesion.md), que quitó la franja turquesa de 4 px y cambió la proporción de 45 % y 55 %).
@@ -106,7 +110,7 @@ Las pantallas sin sesión (entrada, alta inicial, cambio de contraseña obligato
 
 ## 6. Componentes
 
-Los construidos son **[D]**, en su forma general y en el detalle que lista la decisión 0032. Los cinco últimos están descritos y **no construidos**: llegan con la función que los necesite.
+Los construidos son **[D]**, en su forma general y en el detalle que lista la decisión 0032. Los cuatro últimos están descritos y **no construidos**: llegan con la función que los necesite.
 
 | Componente | Cómo es |
 |---|---|
@@ -128,7 +132,7 @@ Los construidos son **[D]**, en su forma general y en el detalle que lista la de
 | Acción con efecto | Renglón con el nombre y una línea que explica qué pasa, y el botón al lado |
 | Pasos | Indicador de flechas que encajan una en la siguiente: la punta de cada paso entra en la muesca del que sigue (David De Leon, 2026-11-29). El paso actual va relleno en petróleo, los ya hechos en tinte turquesa con su número relleno, y los que faltan en gris. Anterior y Siguiente; revisión antes de crear |
 | Indicador *(no construido)* | Tarjeta con un rótulo, una cifra grande en peso 800, una línea que la explica y un icono; toma el color de atención o urgente solo cuando lo que cuenta lo pide |
-| Actividad *(no construido)* | Línea de tiempo: un círculo con icono por movimiento, quién, qué y cuándo; un comentario va en su propio recuadro |
+| Actividad | Línea de tiempo, lo más reciente arriba: un círculo turquesa claro con icono por movimiento, quién, qué y cuándo, y debajo cada campo que cambió con su valor de antes y el de ahora. Construida en el change `0-3-1` para el historial de un registro; el comentario en su propio recuadro llega con el `0-3-3` |
 | Medidor de tiempo *(no construido)* | Cifra y barra que se llena; en rojo cuando se pasa del plazo |
 | Vistas y filtros *(no construido)* | Pestañas con conteo sobre la tabla, y una barra con búsqueda y filtros |
 | Paginación *(no construido)* | Pie de tabla con "Mostrando n a m de total" y Anterior / Siguiente |
@@ -137,13 +141,14 @@ Los construidos son **[D]**, en su forma general y en el detalle que lista la de
 
 - Los logos viven en `brand/` y forman parte de la interfaz. No se deforman ni se recolorean.
 - Sobre fondo petróleo se usa una variante con las letras en blanco, que conserva el color de acento.
+- Lo que se exporta a Excel lleva el logo de donde se exporta: el del módulo, o el de OSME en las pantallas del núcleo (David De Leon, 2026-12-01). Va como PNG generado del SVG, sin deformarlo, y guardado junto a él en `brand/`.
 
 ## 8. Lo que queda para después **[D]**
 
 | Qué | Dónde |
 |---|---|
 | Barra superior, barra lateral, menú de cuenta y tablas en pantalla de celular | change `0-4-1` |
-| Indicadores, actividad, medidor de tiempo, vistas, filtros y paginación | con la función que los necesite; su forma está en la sección 6 |
+| Indicadores, medidor de tiempo, vistas, filtros y paginación | con la función que los necesite; su forma está en la sección 6 |
 | Tema oscuro | sin fecha; se diseña antes de construirlo |
 | Textos en dos idiomas | change `0-4-1` |
 

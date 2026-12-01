@@ -37,4 +37,10 @@ public sealed class FactoryRoleAttribute(string name, string label) : Attribute
 
     /// <summary>Documents the role can create. Each one must also be in ReadAll or ReadOwn.</summary>
     public string[] Create { get; set; } = [];
+
+    /// <summary>Documents whose records the role can change. Each one must also be in ReadAll or ReadOwn.</summary>
+    public string[] Update { get; set; } = [];
+
+    /// <summary>Documents whose history of changes the role can read. Each one must also be in ReadAll or ReadOwn.</summary>
+    public string[] History { get; set; } = [];
 }

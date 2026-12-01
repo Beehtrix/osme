@@ -17,9 +17,16 @@ public static partial class DocumentModelBuilder
         Id, "company_id", CreatedAt, "created_by", "updated_at", "updated_by", "version", "custom",
     };
 
-    // ponytail: system field label lives here until translation exists (change c0-4-1).
+    /// <summary>The column of a document with states (base-de-datos.md, section 4).</summary>
+    public const string Status = "status";
+
+    /// <summary>Columns the engine adds when the document declares what they are for: no field may take their names.</summary>
+    private static readonly IReadOnlySet<string> ReservedColumns = new HashSet<string> { Status, "is_active", "doc_number" };
+
+    // ponytail: system field labels live here until translation exists (change c0-4-1).
     private static readonly FieldDescription CreatedAtField =
         new(CreatedAt, "Fecha de alta", FieldType.Datetime, ReadOnly: true);
+    private const string StatusLabel = "Estado";
 
     public static DocumentDescription FromType(string package, Type type)
     {
@@ -37,6 +44,27 @@ public static partial class DocumentModelBuilder
             if (field is null) continue;
             fields.Add(ToField(type, property, field));
         }
+
+        var states = StatesOf(type);
+        var transitions = TransitionsOf(type, states);
+        foreach (var field in fields)
+            if (field.RequiredIn?.FirstOrDefault(state => states?.Any(s => s.Value == state) != true) is { } missing)
+                throw new ArgumentException(
+                    $"{type.FullName}: field '{field.Name}' is required in state '{missing}', which the document does not declare.");
+
+        // A record is born without what only a later state requires, and pointing at no account:
+        // those are set by whoever attends it, not by whoever raises it.
+        var initial = states?.Single(s => s.IsInitial).Value;
+        for (var i = 0; i < fields.Count; i++)
+            if (fields[i].Type == FieldType.Account || (fields[i].RequiredIn is { Count: > 0 } required && !required.Contains(initial!)))
+                fields[i] = fields[i] with { InCreate = false };
+
+        // Nobody captures the state: a record is born in the initial one and moves by transitions.
+        if (states is not null)
+            fields.Add(new FieldDescription(
+                Status, StatusLabel, FieldType.State, Required: true, ReadOnly: true,
+                Options: [.. states.Select(s => new FieldOption(s.Value, s.Label, s.Tone))],
+                Default: states.Single(s => s.IsInitial).Value));
         fields.Add(CreatedAtField);
 
         if (document.PluralLabel is not null && string.IsNullOrWhiteSpace(document.PluralLabel))
@@ -46,7 +74,58 @@ public static partial class DocumentModelBuilder
         if (document.Icon is not null && !IconName().IsMatch(document.Icon))
             throw new ArgumentException($"{type.FullName}: icon '{document.Icon}' is not a lowercase kebab-case name (max 63 characters).");
 
-        return new DocumentDescription(package, name, document.Label, fields, document.PluralLabel, document.Description, document.Icon);
+        return new DocumentDescription(
+            package, name, document.Label, fields, document.PluralLabel, document.Description, document.Icon, states, transitions);
+    }
+
+    private static List<StateDescription>? StatesOf(Type type)
+    {
+        var declared = type.GetCustomAttributes<StateAttribute>().ToList();
+        if (declared.Count == 0) return null;
+
+        var states = new List<StateDescription>();
+        foreach (var state in declared)
+        {
+            RequireIdentifier(state.Value, $"state of {type.FullName}");
+            if (states.Any(s => s.Value == state.Value))
+                throw new ArgumentException($"{type.FullName}: state '{state.Value}' is declared more than once.");
+            if (string.IsNullOrWhiteSpace(state.Label))
+                throw new ArgumentException($"{type.FullName}: the label of state '{state.Value}' is blank.");
+            if (!FieldOption.Tones.Contains(state.Tone))
+                throw new ArgumentException(
+                    $"{type.FullName}: tone '{state.Tone}' of state '{state.Value}' is not one of {string.Join(", ", FieldOption.Tones)}.");
+            states.Add(new StateDescription(state.Value, state.Label, state.Tone, state.Initial, state.Final));
+        }
+        if (states.Count(s => s.IsInitial) != 1)
+            throw new ArgumentException($"{type.FullName}: a document with states declares exactly one initial state.");
+        return states;
+    }
+
+    private static List<TransitionDescription>? TransitionsOf(Type type, List<StateDescription>? states)
+    {
+        var declared = type.GetCustomAttributes<TransitionAttribute>().ToList();
+        if (states is null)
+            return declared.Count == 0
+                ? null
+                : throw new ArgumentException($"{type.FullName}: it declares transitions but no states.");
+
+        var transitions = new List<TransitionDescription>();
+        foreach (var transition in declared)
+        {
+            foreach (var end in new[] { transition.From, transition.To })
+                if (states.All(s => s.Value != end))
+                    throw new ArgumentException($"{type.FullName}: a transition names '{end}', which is not one of its states.");
+            if (transitions.Any(t => t.From == transition.From && t.To == transition.To))
+                throw new ArgumentException(
+                    $"{type.FullName}: the transition from '{transition.From}' to '{transition.To}' is declared more than once.");
+            if (string.IsNullOrWhiteSpace(transition.Label))
+                throw new ArgumentException(
+                    $"{type.FullName}: the label of the transition from '{transition.From}' to '{transition.To}' is blank.");
+            if (states.Single(s => s.Value == transition.From).IsFinal)
+                throw new ArgumentException($"{type.FullName}: final state '{transition.From}' has a transition out of it.");
+            transitions.Add(new TransitionDescription(transition.From, transition.To, transition.Label));
+        }
+        return transitions;
     }
 
     public static string ToSnakeCase(string pascalCase) =>
@@ -62,8 +141,17 @@ public static partial class DocumentModelBuilder
 
         var name = ToSnakeCase(property.Name);
         RequireIdentifier(name, where);
-        if (FixedColumns.Contains(name))
+        if (FixedColumns.Contains(name) || ReservedColumns.Contains(name))
             throw new ArgumentException($"{where}: '{name}' is a column the engine already provides.");
+
+        if (field.Account)
+        {
+            if (field.Options is not null || field.LongText || field.MaxLength > 0 || field.Default is not null)
+                throw new ArgumentException($"{where}: an account field takes no options, length nor default.");
+            if (!name.EndsWith("_id", StringComparison.Ordinal))
+                throw new ArgumentException($"{where}: the name of an account field must end in _id (base-de-datos.md, section 5).");
+            return new FieldDescription(name, field.Label, FieldType.Account, field.Required, RequiredIn: field.RequiredIn);
+        }
 
         var options = field.Options;
         if (options is not null && (options.Length == 0 || !options.All(IsIdentifier)))
@@ -84,7 +172,8 @@ public static partial class DocumentModelBuilder
             MaxLength: field.MaxLength > 0 ? field.MaxLength : null,
             Options: options?.Select((value, i) => new FieldOption(value, field.OptionLabels?[i] ?? value, field.OptionTones?[i] ?? FieldOption.Neutral)).ToList(),
             Default: field.Default,
-            InList: fieldType != FieldType.LongText);
+            InList: fieldType != FieldType.LongText,
+            RequiredIn: field.RequiredIn);
     }
 
     private static void RequireIdentifier(string value, string where)

@@ -183,13 +183,16 @@ public sealed class Roles(NpgsqlDataSource dataSource, PermissionCatalog catalog
             .Select(p => p.Key).Distinct().ToList();
         if (badScope.Count > 0) errors.Add(new FieldError("permissions", "invalid_scope", Values: badScope));
 
-        // Creating a document requires seeing it, at least one's own.
+        // Creating, changing or reading the history of a document requires seeing it, at least
+        // one's own; exporting the change log requires its view.
         var keys = known.Select(p => p.Key).ToHashSet();
         var blind = known
-            .Select(p => catalog.DocumentOfCreate(p.Key))
-            .Where(document => document is not null && !keys.Contains(PermissionCatalog.ReadOf(document)))
-            .Select(document => document!).Distinct().ToList();
-        if (blind.Count > 0) errors.Add(new FieldError("permissions", "create_without_read", Values: blind));
+            .Select(p => catalog.RequirementOf(p.Key))
+            .Where(requirement => requirement is not null && !keys.Contains(requirement.Permission))
+            .Select(requirement => requirement!).Distinct()
+            .GroupBy(requirement => requirement.Code);
+        foreach (var missing in blind)
+            errors.Add(new FieldError("permissions", missing.Key, Values: [.. missing.Select(r => r.Names)]));
 
         // The same permission twice: the widest scope stays.
         return [.. known.GroupBy(p => p.Key).Select(g => new Grant(g.Key, g.Any(p => p.Scope == Grant.All) ? Grant.All : Grant.Own))];

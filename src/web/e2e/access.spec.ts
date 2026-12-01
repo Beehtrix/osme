@@ -138,6 +138,16 @@ test('from an empty installation to a requester who only sees their own tickets'
   await raiseTicket(page, requesterTicket, 'Desde ayer no sale nada por la bandeja 2.')
   await expect(page.getByRole('row')).toHaveCount(2)
   await expect(page.getByText(administratorTicket)).toHaveCount(0)
+  // Of their own ticket they see the state and nobody attending it yet, and are offered nothing to do with it
+  // nor its history (change 0-3-1).
+  await page.getByRole('link', { name: requesterTicket }).click()
+  const record = page.locator('dl.record')
+  await expect(record.getByText('Abierto')).toBeVisible()
+  await expect(record.getByText('Asignado a')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Volver a la lista' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Editar' })).toHaveCount(0)
+  for (const action of ['Iniciar', 'Tomar', 'Asignar']) await expect(page.getByRole('button', { name: action })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Historial' })).toHaveCount(0)
   await signOut(page, 'Sofía Solís')
 
   // The role made to measure sees the tickets of everyone and is not offered to raise one.

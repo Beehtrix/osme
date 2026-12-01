@@ -26,7 +26,8 @@ Regla completa en [proceso/openspec.md](../../proceso/openspec.md). Cada change 
 
 - El sprint es aquel en que el change **empieza**, contado dentro de la fase. Si un change se alarga a otro sprint, conserva su clave: las claves no se renumeran, porque los documentos se citan por ellas.
 - La carpeta antepone una `c` a la clave (`c0-1-1-...`) porque OpenSpec no acepta nombres que empiecen con número.
-- Hoy está planeado un change por sprint, salvo el sprint 3, que lleva dos (`0-3-1` y `0-3-2`). Si en un sprint caben dos, el segundo será `0-1-2`.
+- Hoy está planeado un change por sprint, salvo el sprint 3, que lleva tres (`0-3-1`, `0-3-2` y `0-3-3`). Si en un sprint caben dos, el segundo será `0-1-2`.
+- La tabla de abajo va en el orden en que se construye, que no siempre es el de la clave: el `0-3-3` va antes que el `0-3-2` (David De Leon, DataDave-Dev, 2026-12-01).
 
 ## Orden
 
@@ -39,7 +40,8 @@ Regla completa en [proceso/openspec.md](../../proceso/openspec.md). Cada change 
 | 0-2-4 | `c0-2-4-la-entrada-recuerda-el-usuario` | La entrada ofrece recordar el usuario en ese navegador; la contraseña nunca se guarda | Terminado, firmado y archivado el 2026-11-30; la comprobación manual la corrió el agente y la aceptó un desarrollador, sin celular físico |
 | 0-2-5 | `c0-2-5-la-aplicacion-estrena-componentes` | Sistema de componentes: colores de estado, iconos, estructura nueva y piezas reutilizables en toda la interfaz; el módulo declara plural, propósito, icono y tonos ([decisión 0032](../../decisiones/0032-sistema-de-componentes.md)) | Interfaz construida el 2026-11-29; propuestas autorizadas, pruebas del servidor y de navegador en verde e icono de pestaña construido el 2026-11-30; recorrido hecho por el agente, trazabilidad y revisiones independientes hechas y sus hallazgos decididos el 2026-11-30, recorrido aceptado; faltan decidir los nueve hallazgos de la segunda revisión (su tarea 8.6) y la firma |
 | 0-2-6 | `c0-2-6-campos-obligatorios` | Los campos obligatorios llevan asterisco rojo y un obligatorio vacío no deja avanzar ni guardar, en todo el sistema ([decisión 0033](../../decisiones/0033-campos-obligatorios.md)) | Terminado, firmado y archivado el 2026-12-01; la comprobación manual la corrió el agente y la aceptó un desarrollador, sin lector de pantalla ni celular físico |
-| 0-3-1 | `c0-3-1-el-ticket-se-atiende` | Asignar, cambiar estado, comentar, adjuntar, cerrar; bitácora de cambios | Propuesta con historias |
+| 0-3-1 | `c0-3-1-el-ticket-se-atiende` | Editar con aviso de edición simultánea, asignar, cambiar estado y cerrar con solución; bitácora de cambios con historial y exportación a Excel y CSV | Terminado, firmado y archivado el 2026-12-01 ([decisión 0039](../../decisiones/0039-edicion-bitacora-y-estados.md)); la comprobación manual la corrió el agente y la aceptó un desarrollador, sin WebKit ni Safari, sin celular físico, sin lector de pantalla y sin abrir el Excel en una hoja de cálculo |
+| 0-3-3 | `c0-3-3-el-ticket-se-conversa` | Comentar, notas internas y adjuntar | Sale del `0-3-1` el 2026-12-01; propuesta con historias y decisiones tomadas |
 | 0-3-2 | `c0-3-2-…` (nombre por definir) | Mecanismo de catálogos configurables ([decisión 0022](../../decisiones/0022-catalogos-configurables.md)): campo de referencia, desactivar, valores de fábrica; la prioridad del ticket pasa a catálogo | Decidido el 2026-11-28; change sin crear |
 | 0-4-1 | `c0-4-1-dos-idiomas-y-celular` | Todo en español e inglés; interfaz adaptable a celular | Propuesta con historias |
 | 0-5-1 | `c0-5-1-se-instala-con-doble-clic` | Instalador de Windows; paquetes instalables desde archivo | Propuesta con historias |
@@ -76,13 +78,23 @@ Los decidió llevar aquí David De Leon (DataDave-Dev) el 2026-11-30, al cerrar 
 - **El menú de cuenta no se cierra cuando el cursor sale de él con Tab** y queda abierto sobre el contenido. La spec pide Escape y clic fuera. De la revisión de código del `0-2-5` (su decisión 13). Sin change asignado. Issue [#38](https://github.com/DataDave-Dev/osme/issues/38).
 - **La validación de identificadores acepta un salto de línea al final** (`Identifier()` en `DocumentModelBuilder`, anterior al `0-2-5`): en .NET `$` casa antes de un salto final. En el icono se corrigió con `\z` (decisión 13 del `0-2-5`); aquí falta confirmarlo con una prueba y corregirlo. La segunda revisión del `0-2-5` lo volvió a señalar y se mantuvo aquí (su decisión 15). Sin change asignado. Issue [#39](https://github.com/DataDave-Dev/osme/issues/39).
 - **Lógica repetida en la interfaz:** `access.tsx` dibuja a mano candado, ojo, palomita y flechas que Lucide ya trae, y el cierre de menú con Escape y clic fuera está escrito dos veces (`shell.tsx` y `users.tsx`). De la revisión de código del `0-2-5` (su decisión 13). Sin change asignado. Issue [#40](https://github.com/DataDave-Dev/osme/issues/40).
-- **Dentro de la aplicación, a 390 px la pantalla desborda a lo ancho.** Visto el 2026-11-30 en el recorrido del `0-2-3`, sin investigar. Va en `c0-4-1-dos-idiomas-y-celular`. Issue [#41](https://github.com/DataDave-Dev/osme/issues/41).
+- **Dentro de la aplicación, a 390 px la pantalla desborda a lo ancho.** Visto el 2026-11-30 en el recorrido del `0-2-3`, sin investigar. Iba en `c0-4-1-dos-idiomas-y-celular`. **Corregido en el `0-3-1`** el 2026-12-01 por decisión de David De Leon (su decisión 17, punto 11): la barra superior se pliega y un texto oculto ya no ensancha la página; medido a 320, 390, 760 y 1440 px. El issue [#41](https://github.com/DataDave-Dev/osme/issues/41) sigue abierto en GitHub hasta que alguien lo cierre. El resto del diseño para celular sigue en el `0-4-1`.
 - **Falta recorrer el primer arranque desde otro equipo o celular** (tarea 7.2 del `0-2-2`): sobre una base vacía, entrar como `system` con la contraseña del registro, cambiarla, completar el alta inicial y entrar con la cuenta personal. El `0-2-2` se cerró sin ella porque no había segundo equipo (su decisión 48). **Se hace en cuanto lo haya**, y se anota en el `tasks.md` de ese change con quién y fecha. Issue [#42](https://github.com/DataDave-Dev/osme/issues/42).
 
 Llevado aquí por David De Leon (DataDave-Dev) el 2026-12-01, al decidir la segunda revisión del change `0-2-6` (su decisión 8.13). No impide cerrarlo.
 
 - **Al llegar al alta inicial el cursor no está en ningún campo.** En el paso Empresa hay que hacer clic o Tab para escribir; la spec de `primer-arranque` pide el cursor en el primer campo al cambiar de paso, no al llegar. Visto en el recorrido del `0-2-6` (su decisión 8.15). Sin change asignado. Issue [#43](https://github.com/DataDave-Dev/osme/issues/43).
 - **Desactivar salta la limpieza de la contraseña temporal.** En el detalle de una cuenta, pulsar Desactivar con el formulario de contraseña temporal abierto lo oculta sin borrar lo escrito ni su aviso: al cancelar y reabrirlo, la contraseña reaparece a la vista. Nunca se envió. Cancelar sí limpia (`users.tsx`, `cancelPassword`). Sin change asignado. Issue [#44](https://github.com/DataDave-Dev/osme/issues/44).
+
+Llevados aquí por David De Leon (DataDave-Dev) el 2026-12-01, al decidir las revisiones del change `0-3-1` (su decisión 16). No impiden cerrarlo. Los dos de seguridad no llevan issue, como pide `SECURITY.md`.
+
+- **Un campo obligatorio se cumple con un carácter invisible** (un espacio de ancho cero): el título de un ticket, o la solución al resolverlo. No da acceso a nada. Toca la validación de todos los formularios, en el servidor y en la interfaz (decisión 16, punto 6). Sin change asignado.
+- **No hay límite a cuántas exportaciones de la Bitácora corren a la vez por cuenta.** Cada descarga ocupa una conexión a la base mientras dura; solo exporta quien tiene ese permiso. Pide decidir el límite (decisión 16, punto 5). **Se decide con los otros límites de exposición.**
+- **Funciones largas y montaje de pruebas copiado:** `DocumentsApi.MapRoutes`, `Detail` (`record.tsx`), `ChangeLogScreen` y `DocumentForm` pasan de cincuenta líneas, y el montaje del servidor de prueba está copiado en `ChangeLogApiTests`, `DocumentUpdateTests`, `DocumentFlowTests` y `TicketAttentionTests` (decisión 16, punto 15). Sin change asignado; sin issue todavía.
+
+Llevado aquí por David De Leon (DataDave-Dev) el 2026-12-01, al detallar el change `0-3-1` (su decisión 9).
+
+- **Los cambios de cuentas, roles y ajustes de acceso no están en la bitácora de cambios.** Siguen en el registro del servidor, donde los dejó la decisión 11 del `0-2-1` "hasta que exista la bitácora". Llevarlos toca Usuarios, Roles y Ajustes y pide su propia revisión. Sin change asignado; sin issue todavía.
 
 ## Estimación
 

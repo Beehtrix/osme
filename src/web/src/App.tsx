@@ -5,9 +5,11 @@ import { api, type SessionState, type SignedIn } from './api'
 import { PasswordForm, SetupScreen, SignInScreen, TemporaryPasswordScreen } from './access'
 import { Splash } from './loading'
 import { t } from './messages'
+import { ChangeLogScreen } from './changelog'
 import { PASSWORD_PATH } from './paths'
+import { RecordScreen } from './record'
 import { RoleScreen, RolesScreen } from './roles'
-import { FormScreen, ListScreen, RecordScreen } from './screens'
+import { EditScreen, FormScreen, ListScreen } from './screens'
 import { AccountContext, can, useSession, VIEW } from './session'
 import { SettingsScreen } from './settings'
 import { navigationOf } from './navigation'
@@ -119,6 +121,8 @@ function Application({ account, onSignOut, onChanged }: { account: SignedIn; onS
     screen = rest === '' ? <RolesScreen /> : <RoleScreen key={rest} id={rest === 'new' ? null : rest} />
   } else if (section === 'access-settings' && can(account, VIEW.settings)) {
     screen = <SettingsScreen />
+  } else if (section === 'change-log' && can(account, VIEW.changeLog)) {
+    screen = <ChangeLogScreen />
   } else if (document) {
     hasRecords = true
     const canCreate = can(account, `${document.key}.create`)
@@ -127,8 +131,10 @@ function Application({ account, onSignOut, onChanged }: { account: SignedIn; onS
         <ListScreen key={section} documentKey={section} canCreate={canCreate} />
       ) : rest === 'new' ? (
         <FormScreen key={section} documentKey={section} canCreate={canCreate} />
+      ) : action === 'edit' ? (
+        <EditScreen key={rest} documentKey={section} id={rest} />
       ) : (
-        <RecordScreen documentKey={section} id={rest} />
+        <RecordScreen key={rest} documentKey={section} id={rest} />
       )
   } else if (account.roles.length === 0) {
     // An account may exist without roles: it gets in and is told so.

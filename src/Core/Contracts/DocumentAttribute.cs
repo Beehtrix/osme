@@ -20,6 +20,39 @@ public sealed class DocumentAttribute(string label) : Attribute
     public string? Icon { get; set; }
 }
 
+/// <summary>
+/// Declares a state of a document. A document with states gets the <c>status</c> column and the
+/// core enforces its transitions: the package writes no state code (change 0-3-1, decision 15.4).
+/// </summary>
+[AttributeUsage(AttributeTargets.Class, AllowMultiple = true)]
+public sealed class StateAttribute(string value, string label) : Attribute
+{
+    /// <summary>The stored value, in lowercase snake_case.</summary>
+    public string Value { get; } = value;
+
+    public string Label { get; } = label;
+
+    /// <summary>What the state means at a glance: <c>neutral</c>, <c>info</c>, <c>success</c>, <c>warning</c> or <c>danger</c>.</summary>
+    public string Tone { get; set; } = "neutral";
+
+    /// <summary>The state every record is born in. Exactly one.</summary>
+    public bool Initial { get; set; }
+
+    /// <summary>A record in this state takes no change at all. No transition may leave it.</summary>
+    public bool Final { get; set; }
+}
+
+/// <summary>Declares that a record may go from one state to another, and how that action is called.</summary>
+[AttributeUsage(AttributeTargets.Class, AllowMultiple = true)]
+public sealed class TransitionAttribute(string from, string to, string label) : Attribute
+{
+    public string From { get; } = from;
+    public string To { get; } = to;
+
+    /// <summary>What a person reads on the action that makes the transition.</summary>
+    public string Label { get; } = label;
+}
+
 /// <summary>Declares a field of a document on a string property.</summary>
 [AttributeUsage(AttributeTargets.Property)]
 public sealed class FieldAttribute(string label) : Attribute
@@ -46,4 +79,13 @@ public sealed class FieldAttribute(string label) : Attribute
 
     /// <summary>Value used when the caller sends none.</summary>
     public string? Default { get; set; }
+
+    /// <summary>States of the document a record cannot be in with this field empty.</summary>
+    public string[]? RequiredIn { get; set; }
+
+    /// <summary>
+    /// Makes the field point at an account of the installation that can change this document.
+    /// Its name must end in <c>_id</c>.
+    /// </summary>
+    public bool Account { get; set; }
 }

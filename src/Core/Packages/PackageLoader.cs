@@ -142,7 +142,8 @@ public static class PackageLoader
     /// <summary>
     /// The factory roles a package declares. False, with the reason, when one of them is badly
     /// declared: a name that is not an identifier or is repeated, a document that is not the
-    /// package's own, the same document read with two scopes, or creating without reading.
+    /// package's own, the same document read with two scopes, or creating, changing or reading
+    /// the history without reading.
     /// </summary>
     private static bool TryReadFactoryRoles(
         Candidate package, List<DocumentDescription> documents, out List<FactoryRole> roles, out string problem)
@@ -158,18 +159,23 @@ public static class PackageLoader
                 problem = $"factory role '{declared.Name}' does not have a valid name";
             else if (roles.Any(r => r.Name == declared.Name))
                 problem = $"factory role '{declared.Name}' is declared more than once";
-            else if (declared.ReadAll.Concat(declared.ReadOwn).Concat(declared.Create).FirstOrDefault(d => !own.ContainsKey(d)) is { } foreign)
+            else if (declared.ReadAll.Concat(declared.ReadOwn).Concat(declared.Create).Concat(declared.Update).Concat(declared.History)
+                .FirstOrDefault(d => !own.ContainsKey(d)) is { } foreign)
                 problem = $"factory role '{declared.Name}' grants document '{foreign}', which package '{name}' does not declare";
             else if (declared.ReadAll.Intersect(declared.ReadOwn).FirstOrDefault() is { } twice)
                 problem = $"factory role '{declared.Name}' reads document '{twice}' with two scopes";
             else if (declared.Create.Except(declared.ReadAll).Except(declared.ReadOwn).FirstOrDefault() is { } blind)
                 problem = $"factory role '{declared.Name}' creates document '{blind}' without reading it";
+            else if (declared.Update.Concat(declared.History).Except(declared.ReadAll).Except(declared.ReadOwn).FirstOrDefault() is { } unseen)
+                problem = $"factory role '{declared.Name}' changes document '{unseen}' or reads its history without reading it";
             if (problem.Length > 0) return false;
 
             var grants = new List<Grant>();
             grants.AddRange(declared.ReadAll.Distinct().Select(d => new Grant(PermissionCatalog.ReadOf(own[d]), Grant.All)));
             grants.AddRange(declared.ReadOwn.Distinct().Select(d => new Grant(PermissionCatalog.ReadOf(own[d]), Grant.Own)));
             grants.AddRange(declared.Create.Distinct().Select(d => new Grant(PermissionCatalog.CreateOf(own[d]), Grant.All)));
+            grants.AddRange(declared.Update.Distinct().Select(d => new Grant(PermissionCatalog.UpdateOf(own[d]), Grant.All)));
+            grants.AddRange(declared.History.Distinct().Select(d => new Grant(PermissionCatalog.HistoryOf(own[d]), Grant.All)));
             roles.Add(new FactoryRole(name, declared.Name, declared.Label, grants));
         }
         return true;

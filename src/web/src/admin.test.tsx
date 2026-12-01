@@ -21,9 +21,15 @@ const assignable = [
 ]
 
 const catalog: PermissionCatalog = {
-  core: ['core.users', 'core.roles', 'core.access_settings'],
+  core: ['core.users', 'core.roles', 'core.access_settings', 'core.change_log', 'core.change_log_export'],
   packages: [
-    { name: 'sample', label: 'Sample module', documents: [{ key: 'sample.request', label: 'Request', read: 'sample.request.read', create: 'sample.request.create' }] },
+    {
+      name: 'sample', label: 'Sample module',
+      documents: [{
+        key: 'sample.request', label: 'Request', read: 'sample.request.read', create: 'sample.request.create',
+        update: 'sample.request.update', history: 'sample.request.history',
+      }],
+    },
   ],
 }
 
@@ -576,7 +582,7 @@ test('a document added to the catalog shows up in the editor without touching th
     ...catalog,
     packages: [
       ...catalog.packages,
-      { name: 'stock', label: 'Stock', documents: [{ key: 'stock.item', label: 'Item', read: 'stock.item.read', create: 'stock.item.create' }] },
+      { name: 'stock', label: 'Stock', documents: [{ key: 'stock.item', label: 'Item', read: 'stock.item.read', create: 'stock.item.create', update: 'stock.item.update', history: 'stock.item.history' }] },
     ],
   }
   open('#/roles/new', { 'GET /api/roles': ok([admin]), 'GET /api/permissions': ok(wider) })
@@ -672,4 +678,40 @@ test('a setting that could not be saved says so', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
 
   expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo guardar.')
+})
+
+test('marking change or history marks seeing the own ones, and not seeing takes both away', async () => {
+  const roles = open('#/roles/new', { 'GET /api/roles': ok([admin]), 'GET /api/permissions': ok(catalog), 'POST /api/roles': ok(role()) })
+
+  await userEvent.type(await screen.findByRole('textbox', { name: 'Nombre' }), 'Desk')
+  await userEvent.click(screen.getByRole('checkbox', { name: /Request: Modificar/ }))
+  expect(screen.getByRole('radio', { name: 'Solo los propios' })).toBeChecked()
+
+  await userEvent.click(screen.getByRole('radio', { name: 'No' }))
+  expect(screen.getByRole('checkbox', { name: /Request: Modificar/ })).not.toBeChecked()
+
+  await userEvent.click(screen.getByRole('checkbox', { name: /Request: Ver historial/ }))
+  expect(screen.getByRole('radio', { name: 'Solo los propios' })).toBeChecked()
+  await userEvent.click(screen.getByRole('checkbox', { name: /Request: Modificar/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+
+  await waitFor(() => expect(roles.mock.calls.some(([url, init]) => url === '/api/roles' && init?.method === 'POST')).toBe(true))
+  const body = JSON.parse(roles.mock.calls.find(([url, init]) => url === '/api/roles' && init?.method === 'POST')![1]!.body as string)
+  expect(body.permissions).toEqual(expect.arrayContaining([
+    { key: 'sample.request.read', scope: 'own' }, { key: 'sample.request.update', scope: 'all' }, { key: 'sample.request.history', scope: 'all' },
+  ]))
+  expect(body.permissions).toHaveLength(3)
+})
+
+test('marking the export of the change log marks its view, and taking the view away takes the export', async () => {
+  open('#/roles/new', { 'GET /api/roles': ok([admin]), 'GET /api/permissions': ok(catalog) })
+
+  const exporting = await screen.findByRole('checkbox', { name: /Exportar bitácora/ })
+  const view = screen.getByRole('checkbox', { name: /^Bitácora/ })
+  await userEvent.click(exporting)
+  expect(view).toBeChecked()
+
+  await userEvent.click(view)
+  expect(exporting).not.toBeChecked()
+  expect(view).not.toBeChecked()
 })

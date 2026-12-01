@@ -11,8 +11,12 @@ namespace Osme.Host;
 /// (change 0-2-1, decisions 7 and 8).
 /// </summary>
 public sealed class DocumentsApi(
-    IReadOnlyDictionary<string, DocumentDescription> documents, DocumentStore store, InitialSetup setup)
+    IReadOnlyDictionary<string, DocumentDescription> documents, DocumentStore store, InitialSetup setup,
+    ChangeLog changeLog, ChangeLogApi changeLogView, Accounts accounts)
 {
+    /// <summary>How many movements the history of a record delivers at most (change 0-3-1, decision 16.3).</summary>
+    public const int HistoryLimit = 200;
+
     // There is one company per installation in this change, and it never goes away.
     private Guid? _companyId;
 
@@ -24,8 +28,18 @@ public sealed class DocumentsApi(
                 .Where(d => AccessApi.CallerOf(context).Account.Can(PermissionCatalog.ReadOf(d)))
                 .Select(d => new { d.Key, d.Label, d.Package, d.PluralLabel, d.Icon })));
 
+        // The description also says what this account may do with the document, so the interface offers only that.
         app.MapGet("/api/meta/{key}", (string key, HttpContext context) =>
-            Readable(context, key) is { } access ? Api.Ok(access.Document) : Api.NotFound());
+        {
+            if (Readable(context, key) is not { Document: var d }) return Api.NotFound();
+            var account = AccessApi.CallerOf(context).Account;
+            return Api.Ok(new
+            {
+                d.Package, d.Name, d.Label, d.Fields, d.PluralLabel, d.Description, d.Icon, d.Key, d.States, d.Transitions,
+                CanUpdate = account.Can(PermissionCatalog.UpdateOf(d)),
+                CanReadHistory = account.Can(PermissionCatalog.HistoryOf(d)),
+            });
+        });
 
         app.MapGet("/api/docs/{key}", async (string key, HttpContext context, CancellationToken cancel) =>
             Readable(context, key) is { } access
@@ -39,6 +53,37 @@ public sealed class DocumentsApi(
                 ? Api.Ok(record)
                 : Api.NotFound());
 
+        // Who changed what in a record, newest first. Seeing the record is not enough: it has its
+        // own permission (change 0-3-1, decision 6). Of each account, its name and nothing else.
+        app.MapGet("/api/docs/{key}/{id}/history", async (string key, string id, HttpContext context, CancellationToken cancel) =>
+        {
+            if (Readable(context, key) is not { } access || !Guid.TryParse(id, out var guid)
+                || await store.GetAsync(access.Document, guid, access.OnlyCreatedBy, cancel) is null)
+                return Api.NotFound();
+            if (!AccessApi.CallerOf(context).Account.Can(PermissionCatalog.HistoryOf(access.Document)))
+                return Api.Fail(StatusCodes.Status403Forbidden, "forbidden");
+
+            // The newest ones; what came before them is in the change log of the installation.
+            var entries = await changeLog.ListAsync(new ChangeLogFilter(access.Document.Key, guid), HistoryLimit, cancel);
+            var names = await accounts.NamesAsync(cancel);
+            return Api.Ok(entries.Select(entry => new
+            {
+                entry.Id, entry.OccurredAt, entry.Action, By = entry.AccountName, Changes = changeLogView.Shown(entry, names),
+            }));
+        });
+
+        // The accounts a field accepts, for whoever can change the document: identifier and name,
+        // without asking for the Users view (change 0-3-1, decisions 12 and 15.6).
+        app.MapGet("/api/docs/{key}/fields/{field}/accounts", async (string key, string field, HttpContext context, CancellationToken cancel) =>
+        {
+            if (Readable(context, key) is not { } access
+                || !access.Document.Fields.Any(f => f.Name == field && f.Type == FieldType.Account))
+                return Api.NotFound();
+            if (!AccessApi.CallerOf(context).Account.Can(PermissionCatalog.UpdateOf(access.Document)))
+                return Api.Fail(StatusCodes.Status403Forbidden, "forbidden");
+            return Api.Ok(await accounts.ListWithAsync(PermissionCatalog.UpdateOf(access.Document), cancel));
+        });
+
         app.MapPost("/api/docs/{key}", async (string key, HttpContext context, CancellationToken cancel) =>
         {
             if (Readable(context, key) is not { } access) return Api.NotFound();
@@ -51,11 +96,54 @@ public sealed class DocumentsApi(
             using (body)
             {
                 var result = DocumentValidator.Validate(access.Document, body.RootElement);
-                if (!result.IsValid)
-                    return Api.Fail(StatusCodes.Status422UnprocessableEntity, "validation", result.Errors);
+                if (result.Errors.Count > 0) return Api.Invalid(result.Errors);
 
                 var author = new Author(account.Id, await CompanyIdAsync(cancel));
                 return Api.Ok(await store.InsertAsync(access.Document, result.Values, author, cancel), StatusCodes.Status201Created);
+            }
+        });
+
+        // Only the fields that change, with the version that was read (change 0-3-1, decision 15.1).
+        app.MapPatch("/api/docs/{key}/{id}", async (string key, string id, HttpContext context, CancellationToken cancel) =>
+        {
+            if (Readable(context, key) is not { } access || !Guid.TryParse(id, out var guid)) return Api.NotFound();
+
+            var account = AccessApi.CallerOf(context).Account;
+            if (!account.Can(PermissionCatalog.UpdateOf(access.Document)))
+                return Api.Fail(StatusCodes.Status403Forbidden, "forbidden");
+
+            if (await AccessApi.ReadObjectAsync(context.Request, cancel) is not { } body) return AccessApi.InvalidBody();
+            using (body)
+            {
+                if (!body.RootElement.TryGetProperty(DocumentValidator.Version, out var read)
+                    || read.ValueKind != JsonValueKind.Number || !read.TryGetInt32(out var version))
+                    return Api.Invalid([new FieldError(DocumentValidator.Version, DocumentValidator.Required)]);
+
+                List<FieldError> errors = [];
+                var isFinal = false;
+                var author = new Author(account.Id, await CompanyIdAsync(cancel));
+                var outcome = await store.UpdateAsync(access.Document, guid, version, async (current, accepts, _) =>
+                {
+                    var patch = DocumentValidator.ValidatePatch(access.Document, current, body.RootElement);
+                    isFinal = patch.IsFinal;
+                    errors = [.. patch.Errors];
+                    // Only an account the field accepts, asked with the row still locked. What a
+                    // record already had is not looked at again.
+                    foreach (var field in access.Document.Fields.Where(f => f.Type == FieldType.Account))
+                        if (patch.Changes.GetValueOrDefault(field.Name) is { } account && Guid.TryParse(account, out var id) && !await accepts(id))
+                            errors.Add(new FieldError(field.Name, DocumentValidator.InvalidAccount));
+                    return isFinal || errors.Count > 0 ? null : patch.Changes;
+                }, access.OnlyCreatedBy, author, cancel);
+
+                return outcome.Status switch
+                {
+                    UpdateStatus.Done => Api.Ok(outcome.Record!),
+                    UpdateStatus.Conflict => Api.Fail(StatusCodes.Status409Conflict, "conflict"),
+                    // A record in a final state takes no change at all, whatever was sent.
+                    UpdateStatus.Refused when isFinal => Api.Fail(StatusCodes.Status409Conflict, "final"),
+                    UpdateStatus.Refused => Api.Invalid(errors),
+                    _ => Api.NotFound(),
+                };
             }
         });
     }

@@ -21,8 +21,14 @@
   <Folder Name="/tests/TestPackages/Beta/">
     <Project Path="tests/TestPackages/Beta/Osme.TestPackages.Beta.csproj" />
   </Folder>
+  <Folder Name="/tests/TestPackages/BlindEditor/">
+    <Project Path="tests/TestPackages/BlindEditor/Osme.TestPackages.BlindEditor.csproj" />
+  </Folder>
   <Folder Name="/tests/TestPackages/BlindRole/">
     <Project Path="tests/TestPackages/BlindRole/Osme.TestPackages.BlindRole.csproj" />
+  </Folder>
+  <Folder Name="/tests/TestPackages/Flow/">
+    <Project Path="tests/TestPackages/Flow/Osme.TestPackages.Flow.csproj" />
   </Folder>
   <Folder Name="/tests/TestPackages/ForeignRole/">
     <Project Path="tests/TestPackages/ForeignRole/Osme.TestPackages.ForeignRole.csproj" />

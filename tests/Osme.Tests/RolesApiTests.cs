@@ -70,12 +70,12 @@ public class RolesApiTests
         Assert.Equal(HttpStatusCode.OK, status);
         Assert.Equal(
             """
-            {"core":["core.users","core.roles","core.access_settings"],"packages":[
+            {"core":["core.users","core.roles","core.access_settings","core.change_log","core.change_log_export"],"packages":[
             {"name":"gamma","label":"Gamma module","documents":[
-            {"key":"gamma.job","label":"Job","read":"gamma.job.read","create":"gamma.job.create"},
-            {"key":"gamma.report","label":"Report","read":"gamma.report.read","create":"gamma.report.create"}]},
+            {"key":"gamma.job","label":"Job","read":"gamma.job.read","create":"gamma.job.create","update":"gamma.job.update","history":"gamma.job.history"},
+            {"key":"gamma.report","label":"Report","read":"gamma.report.read","create":"gamma.report.create","update":"gamma.report.update","history":"gamma.report.history"}]},
             {"name":"itdesk","label":"TI interno","documents":[
-            {"key":"itdesk.ticket","label":"Ticket","read":"itdesk.ticket.read","create":"itdesk.ticket.create"}]}]}
+            {"key":"itdesk.ticket","label":"Ticket","read":"itdesk.ticket.read","create":"itdesk.ticket.create","update":"itdesk.ticket.update","history":"itdesk.ticket.history"}]}]}
             """.ReplaceLineEndings(""),
             body.GetProperty("data").GetRawText());
     }
@@ -93,7 +93,7 @@ public class RolesApiTests
         var worker = roles[4];
         Assert.Equal((true, true, "core.administrator"), (
             system.GetProperty("isSystem").GetBoolean(), system.GetProperty("isActive").GetBoolean(), system.GetProperty("origin").GetString()));
-        Assert.Equal(9, PermissionsOf(system).Length); // three views and three documents with two actions each
+        Assert.Equal(17, PermissionsOf(system).Length); // five of the core and three documents with four actions each
         Assert.Equal(("gamma.worker", false), (worker.GetProperty("origin").GetString(), worker.GetProperty("isSystem").GetBoolean()));
         Assert.Equal(["gamma.job.create:all", "gamma.job.read:own"], PermissionsOf(worker));
     }
@@ -247,6 +247,34 @@ public class RolesApiTests
     }
 
     [Fact]
+    public async Task Changing_without_reading_and_exporting_without_the_view_are_refused_through_the_api()
+    {
+        var (database, app, administrator) = await StartAsync();
+        await using var _ = database; await using var __ = app;
+
+        var refused = await ApiTests.Send(administrator, HttpMethod.Post, Roles, new
+        {
+            name = "Blind",
+            permissions = new[]
+            {
+                Grant("itdesk.ticket.update"), Grant("gamma.job.history"), Grant("core.change_log_export"),
+                Grant("gamma.report.read", "own"), Grant("gamma.report.update", "own"),
+            },
+        });
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, refused.Status);
+        Assert.Equal(
+            [
+                ("permissions", "invalid_scope", "gamma.report.update"),
+                ("permissions", "update_without_read", "itdesk.ticket"),
+                ("permissions", "history_without_read", "gamma.job"),
+                ("permissions", "export_without_view", "core.change_log_export"),
+            ],
+            FieldsOf(refused));
+        Assert.Equal(5, (await ApiTests.Send(administrator, HttpMethod.Get, Roles)).Body.GetProperty("data").GetArrayLength());
+    }
+
+    [Fact]
     public async Task The_administrator_role_cannot_be_edited_renamed_nor_deactivated()
     {
         var (database, app, administrator) = await StartAsync();
@@ -262,7 +290,7 @@ public class RolesApiTests
 
         var after = await RoleAsync(administrator, "core.administrator");
         Assert.True(after.GetProperty("isActive").GetBoolean());
-        Assert.Equal(9, PermissionsOf(after).Length);
+        Assert.Equal(17, PermissionsOf(after).Length);
         Assert.Equal(HttpStatusCode.OK, (await ApiTests.Send(administrator, HttpMethod.Get, "/api/docs/gamma.report")).Status);
     }
 

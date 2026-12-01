@@ -16,6 +16,9 @@ public static class Api
     public static IResult Fail(int status, string code, IReadOnlyList<FieldError>? fields = null) =>
         Results.Json(new ApiResponse(false, null, new ApiError(code, fields)), statusCode: status);
 
+    /// <summary>What was sent breaks a rule, field by field.</summary>
+    public static IResult Invalid(IReadOnlyList<FieldError> errors) => Fail(StatusCodes.Status422UnprocessableEntity, "validation", errors);
+
     // Same answer for a document nobody declares and for a record that does not exist.
     public static IResult NotFound() => Fail(StatusCodes.Status404NotFound, "not_found");
 }

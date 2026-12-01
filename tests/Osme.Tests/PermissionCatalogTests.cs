@@ -12,16 +12,18 @@ public class PermissionCatalogTests
         new(PackageLoader.Load(packagesPath, new CapturingLogger()));
 
     [Fact]
-    public void The_core_brings_its_three_views()
+    public void The_core_brings_its_four_views_and_the_permission_to_export_the_change_log()
     {
         var catalog = CatalogOf(Repo.RolePackages);
 
-        Assert.Equal(["core.users", "core.roles", "core.access_settings"], PermissionCatalog.CoreViews);
+        Assert.Equal(
+            ["core.users", "core.roles", "core.access_settings", "core.change_log", "core.change_log_export"],
+            PermissionCatalog.CoreViews);
         Assert.All(PermissionCatalog.CoreViews, view => Assert.True(catalog.Contains(view)));
     }
 
     [Fact]
-    public void Every_document_of_a_loaded_package_gets_read_and_create_without_the_package_writing_them()
+    public void Every_document_of_a_loaded_package_gets_one_permission_per_action_without_the_package_writing_them()
     {
         var catalog = CatalogOf(Repo.RolePackages);
 
@@ -29,8 +31,8 @@ public class PermissionCatalogTests
         Assert.Equal(("gamma", "Gamma module"), (gamma.Name, gamma.Label));
         Assert.Equal(
             [
-                new CatalogDocument("gamma.job", "Job", "gamma.job.read", "gamma.job.create"),
-                new CatalogDocument("gamma.report", "Report", "gamma.report.read", "gamma.report.create"),
+                new CatalogDocument("gamma.job", "Job", "gamma.job.read", "gamma.job.create", "gamma.job.update", "gamma.job.history"),
+                new CatalogDocument("gamma.report", "Report", "gamma.report.read", "gamma.report.create", "gamma.report.update", "gamma.report.history"),
             ],
             gamma.Documents.OrderBy(d => d.Key));
     }
@@ -41,8 +43,9 @@ public class PermissionCatalogTests
         var catalog = CatalogOf(Repo.RolePackages);
 
         Assert.Equal(
-            ["core.access_settings", "core.roles", "core.users",
-             "gamma.job.create", "gamma.job.read", "gamma.report.create", "gamma.report.read"],
+            ["core.access_settings", "core.change_log", "core.change_log_export", "core.roles", "core.users",
+             "gamma.job.create", "gamma.job.history", "gamma.job.read", "gamma.job.update",
+             "gamma.report.create", "gamma.report.history", "gamma.report.read", "gamma.report.update"],
             catalog.All.Select(p => p.Key).Order(StringComparer.Ordinal));
         Assert.All(catalog.All, p => Assert.Equal("all", p.Scope));
         Assert.False(catalog.Contains("itdesk.ticket.read"));
@@ -57,7 +60,25 @@ public class PermissionCatalogTests
 
         Assert.True(catalog.IsRead("gamma.job.read"));
         Assert.False(catalog.IsRead("gamma.job.create"));
+        Assert.False(catalog.IsRead("gamma.job.update"));
+        Assert.False(catalog.IsRead("gamma.job.history"));
+        Assert.False(catalog.IsRead("core.change_log"));
         Assert.False(catalog.IsRead("core.users"));
+    }
+
+    [Fact]
+    public void A_permission_that_depends_on_another_says_which_one_and_how_its_absence_is_reported()
+    {
+        var catalog = CatalogOf(Repo.RolePackages);
+
+        Assert.Equal(new Requirement("gamma.job.read", "create_without_read", "gamma.job"), catalog.RequirementOf("gamma.job.create"));
+        Assert.Equal(new Requirement("gamma.job.read", "update_without_read", "gamma.job"), catalog.RequirementOf("gamma.job.update"));
+        Assert.Equal(new Requirement("gamma.job.read", "history_without_read", "gamma.job"), catalog.RequirementOf("gamma.job.history"));
+        Assert.Equal(
+            new Requirement("core.change_log", "export_without_view", "core.change_log_export"),
+            catalog.RequirementOf("core.change_log_export"));
+        Assert.Null(catalog.RequirementOf("gamma.job.read"));
+        Assert.Null(catalog.RequirementOf("core.change_log"));
     }
 
     [Fact]
@@ -100,6 +121,7 @@ public class PermissionCatalogTests
     [InlineData("foreign_role", "snoop", "ticket")]
     [InlineData("twin_roles", "clerk", "more than once")]
     [InlineData("blind_role", "writer", "memo")]
+    [InlineData("blind_editor", "editor", "note")]
     public void A_package_with_a_badly_declared_factory_role_does_not_load_and_the_log_says_why(
         string package, string role, string detail)
     {
