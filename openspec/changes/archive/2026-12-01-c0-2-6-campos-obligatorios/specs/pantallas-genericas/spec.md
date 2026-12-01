@@ -42,7 +42,7 @@ La interfaz NO SHALL permitir un segundo envío mientras el primero no haya term
 - **AND** no se envía nada al servidor
 - **AND** lo capturado en los demás campos no se pierde
 
-#### Scenario: Alta rechazada por el servidor
+#### Scenario: Alta rechazada
 - **WHEN** se guarda el formulario con todos los obligatorios y el servidor rechaza un campo
 - **THEN** el campo rechazado queda señalado con el motivo
 - **AND** lo capturado en los demás campos no se pierde

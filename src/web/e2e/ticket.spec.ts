@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 import { expect } from '@playwright/test'
-import { administrator, signIn, test } from './support.ts'
+import { administrator, REQUIRED, sentToServer, signIn, test } from './support.ts'
 
 // The administrator is the one access.spec.ts leaves after the initial setup.
 test.beforeEach(async ({ page }) => {
@@ -32,9 +32,15 @@ test('a ticket raised in the browser shows up on top of the list', async ({ page
 
 test('a ticket without a title is not saved and the title is marked as required', async ({ page }) => {
   await page.goto('/#/itdesk.ticket/new')
+  await page.getByLabel('Descripción').fill('Desde ayer no sale nada por la bandeja 2.')
+  const sent = sentToServer(page)
 
   await page.getByRole('button', { name: 'Guardar' }).click()
 
-  await expect(page.getByLabel('Título')).toHaveAccessibleDescription('Este dato es obligatorio.')
+  // The form holds it back (decision 0033): the title is marked, the cursor goes to it and nothing travels.
+  await expect(page.getByLabel('Título')).toHaveAccessibleDescription(REQUIRED)
+  await expect(page.getByLabel('Título')).toBeFocused()
   await expect(page).toHaveURL(/#\/itdesk\.ticket\/new$/)
+  await expect(page.getByLabel('Descripción')).toHaveValue('Desde ayer no sale nada por la bandeja 2.')
+  expect(sent).toEqual([])
 })

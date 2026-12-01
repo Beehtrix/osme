@@ -19,8 +19,8 @@ interface TextFieldProps {
   hint?: string
   autoComplete?: string
   readOnly?: boolean
-  /** Marked with an asterisk: the form is not sent, nor the step left, while it is empty. */
-  required?: boolean
+  /** Must be filled: marked with an asterisk, or only told to a screen reader when 'unmarked' (the sign-in, decision 0033). */
+  required?: boolean | 'unmarked'
   /** Said next to the label: nothing is asked of a field that can stay empty. */
   optional?: boolean
   maxLength?: number
@@ -40,7 +40,7 @@ export function FieldLabel({ htmlFor, required, optional, children }: { htmlFor:
     <div className="field-label">
       <label htmlFor={htmlFor}>
         {children}
-        {optional && <span className="field-required"> ({t('optional')})</span>}
+        {optional && <span className="field-optional"> ({t('optional')})</span>}
       </label>
       {required && (
         <span className="required-mark" aria-hidden="true">
@@ -67,7 +67,7 @@ export function TextField(props: TextFieldProps) {
       readOnly={props.readOnly}
       maxLength={props.maxLength}
       autoComplete={props.autoComplete}
-      aria-required={props.required || undefined}
+      aria-required={props.required ? true : undefined}
       aria-invalid={said.length > 0 ? true : undefined}
       aria-describedby={described || undefined}
       onChange={(event) => onChange(event.target.value)}
@@ -76,7 +76,7 @@ export function TextField(props: TextFieldProps) {
 
   return (
     <div className="field">
-      <FieldLabel htmlFor={id} required={props.required} optional={props.optional}>
+      <FieldLabel htmlFor={id} required={props.required === true} optional={props.optional}>
         {label}
       </FieldLabel>
       {props.control ? (

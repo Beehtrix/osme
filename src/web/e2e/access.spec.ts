@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 import { expect } from '@playwright/test'
 import { takeTemporarySystemPassword } from './server-output.ts'
-import { administrator, company, confirmReview, raiseTicket, signIn, signOut, system, test } from './support.ts'
+import { administrator, company, confirmReview, raiseTicket, REQUIRED, sentToServer, signIn, signOut, system, test } from './support.ts'
 
 // Runs first (files go in alphabetical order, one at a time): it is the one that does the initial
 // setup on the empty database, and what follows signs in with the administrator it leaves.
@@ -18,6 +18,17 @@ test('from an empty installation to a requester who only sees their own tickets'
   expect(icon.status()).toBe(200)
   expect(icon.headers()['content-type']).toContain('image/svg+xml')
 
+  // The entrance holds back a sign-in without a password: nothing travels, so it is no failed attempt,
+  // and it marks what is missing without asterisks (decision 0033).
+  const sent = sentToServer(page)
+  await page.goto('/')
+  await page.getByLabel('Usuario', { exact: true }).fill(system.username)
+  await page.getByRole('button', { name: 'Entrar' }).click()
+  await expect(page.getByLabel('Contraseña', { exact: true })).toHaveAccessibleDescription(REQUIRED)
+  await expect(page.getByLabel('Contraseña', { exact: true })).toBeFocused()
+  await expect(page.locator('.required-mark')).toHaveCount(0)
+  expect(sent).toEqual([])
+
   const temporary = takeTemporarySystemPassword()
   await signIn(page, system.username, temporary)
   await expect(page.getByText('Tu contraseña es temporal. Cámbiala para continuar.')).toBeVisible()
@@ -31,6 +42,13 @@ test('from an empty installation to a requester who only sees their own tickets'
   await page.getByLabel('Nombre de la empresa').fill(company)
   await page.getByRole('button', { name: 'Siguiente' }).click()
   await page.getByLabel('Nombre', { exact: true }).fill(administrator.givenName)
+  // A step does not let go while something that must be filled is empty, and sends nothing.
+  sent.length = 0
+  await page.getByRole('button', { name: 'Siguiente' }).click()
+  await expect(page.getByRole('heading', { name: '¿Quién administra?' })).toBeVisible()
+  await expect(page.getByLabel('Apellido paterno')).toHaveAccessibleDescription(REQUIRED)
+  await expect(page.getByLabel('Apellido paterno')).toBeFocused()
+  expect(sent).toEqual([])
   await page.getByLabel('Apellido paterno').fill(administrator.firstSurname)
   await page.getByRole('button', { name: 'Siguiente' }).click()
   await page.getByLabel('Usuario', { exact: true }).fill(administrator.username)
@@ -75,6 +93,14 @@ test('from an empty installation to a requester who only sees their own tickets'
   await page.getByRole('link', { name: 'Nuevo usuario' }).click()
   await page.getByLabel('Nombre', { exact: true }).fill('Sofía')
   await page.getByLabel('Apellido paterno').fill('Solís')
+  // Without the username the step stays, marks it and sends nothing.
+  sent.length = 0
+  await page.getByRole('button', { name: 'Siguiente' }).click()
+  // The description carries the hint of the field too: the reason comes after it.
+  await expect(page.getByLabel('Usuario', { exact: true })).toHaveAccessibleDescription(new RegExp(`${REQUIRED.replace('.', '\\.')}$`))
+  await expect(page.getByLabel('Usuario', { exact: true })).toBeFocused()
+  await expect(page.getByLabel('Solicitante')).toHaveCount(0)
+  expect(sent).toEqual([])
   await page.getByLabel('Usuario', { exact: true }).fill(requester.username)
   await page.getByRole('button', { name: 'Siguiente' }).click()
   await page.getByLabel('Solicitante').check()

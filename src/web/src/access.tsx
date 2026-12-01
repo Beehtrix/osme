@@ -5,7 +5,7 @@ import { FrontLogo } from './brand-logo'
 import { FormProblem, PasswordField, PasswordRules, RepeatField, TextField } from './forms'
 import { type MessageKey, t } from './messages'
 import { splitPasswordErrors } from './password-rules'
-import { missingRequired } from './required'
+import { holdBack, standingProblem } from './required'
 import { useReviewGuard } from './useReviewGuard'
 import { useSubmit } from './useSubmit'
 
@@ -155,9 +155,7 @@ export function SignInScreen({ company, onDone }: { company?: string; onDone: (s
   // Both are asked for before sending, without asterisks: here it is plain what is needed (decision 0033).
   function submit(event: React.FormEvent) {
     event.preventDefault()
-    const missing = missingRequired(['username', 'password'], { username, password })
-    if (missing.length > 0) send.refuse(missing)
-    else void send.submit()
+    if (!holdBack(send.form.current, ['username', 'password'], { username, password }, send)) void send.submit()
   }
 
   return (
@@ -168,10 +166,11 @@ export function SignInScreen({ company, onDone }: { company?: string; onDone: (s
             <p className="eyebrow">{t('doorModule')}</p>
             <h1>{t('signInTitle')}</h1>
           </div>
-          <FormProblem problem={send.problem} />
-          <TextField name="username" label={t('username')} value={username} onChange={setUsername} errors={send.of('username')} autoComplete="username" />
+          <FormProblem problem={standingProblem(send.problem, send.errors, { username, password })} />
+          <TextField name="username" required="unmarked" label={t('username')} value={username} onChange={setUsername} errors={send.of('username')} autoComplete="username" />
           <TextField
             name="password"
+            required="unmarked"
             label={t('password')}
             type={shown ? 'text' : 'password'}
             value={password}
@@ -226,9 +225,9 @@ const SETUP_STEP_OF: Record<string, number> = {
 
 /**
  * The initial setup, asked in four steps (decision 0030). Nothing is created until the review is
- * confirmed, and nothing is judged between steps: the server decides at the end, and what it
- * rejects takes the person back to the step where it was asked. The system account fills it,
- * already signed in (change 0-2-2).
+ * confirmed. Going on asks only that what is required is not empty (decision 0033); everything
+ * else the server decides at the end, and what it rejects takes the person back to the step where
+ * it was asked. The system account fills it, already signed in (change 0-2-2).
  */
 export function SetupScreen({ onDone }: { onDone: (state: SignedIn) => void }) {
   const [step, setStep] = useState(1)
@@ -247,7 +246,8 @@ export function SetupScreen({ onDone }: { onDone: (state: SignedIn) => void }) {
   const awaited = useRef(0)
   const shown = useRef(step)
   useEffect(() => {
-    const steps = errors.map((error) => SETUP_STEP_OF[error.field]).filter(Boolean)
+    // Only the fields a step asked for: a name the map does not have, whatever it is, leads nowhere.
+    const steps = errors.filter((error) => Object.hasOwn(SETUP_STEP_OF, error.field)).map((error) => SETUP_STEP_OF[error.field]!)
     if (steps.length === 0) return
     awaited.current = Math.min(...steps)
     setStep(awaited.current)
@@ -265,8 +265,7 @@ export function SetupScreen({ onDone }: { onDone: (state: SignedIn) => void }) {
     event.preventDefault()
     if (step < REVIEW) {
       // Going on asks only that what is required is not empty; the rest the server judges at the end.
-      const missing = missingRequired(SETUP_REQUIRED[step - 1]!, values)
-      if (missing.length > 0) return send.refuse(missing)
+      if (holdBack(form.current, SETUP_REQUIRED[step - 1]!, values, send)) return
       send.settle()
       setStep(step + 1)
     }
@@ -322,7 +321,7 @@ export function SetupScreen({ onDone }: { onDone: (state: SignedIn) => void }) {
           </h1>
           <p className="lead">{t(`setupLead.${current}`)}</p>
         </div>
-        <FormProblem problem={send.problem} />
+        <FormProblem problem={standingProblem(send.problem, errors, values)} />
         <div className="panel setup-panel">
           {step === 1 && (
             <div className="setup-fields">
@@ -462,15 +461,14 @@ export function PasswordForm({ onDone, cancelHref }: { onDone: (state: SignedIn)
 
   function submit(event: React.FormEvent) {
     event.preventDefault()
-    const missing = missingRequired(['current_password', 'password', 'repeat'], values)
-    if (missing.length > 0) send.refuse(missing)
-    else if (values.repeat !== values.password) send.refuse(mismatch('repeat'))
+    if (holdBack(send.form.current, ['current_password', 'password', 'repeat'], values, send)) return
+    if (values.repeat !== values.password) send.refuse(mismatch('repeat'))
     else void send.submit()
   }
 
   return (
     <form ref={send.form} onSubmit={submit} noValidate className={cancelHref ? 'form boxed' : 'form'}>
-      <FormProblem problem={send.problem} />
+      <FormProblem problem={standingProblem(send.problem, send.errors, values)} />
       <TextField
         name="current_password"
         required

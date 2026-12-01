@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import App from './App'
-import { account, frame, ok, readTheReview, record, rejected, request, serve, signedOut, systemAccount } from './test-helpers'
+import { account, frame, markedAndAsked, ok, readTheReview, record, rejected, request, serve, signedOut, systemAccount } from './test-helpers'
 
 const SESSION = 'GET /api/session'
 const screens = { 'GET /api/meta/sample.request': ok(request), 'GET /api/docs/sample.request': ok([record('1', 'Only')]) }
@@ -534,9 +534,17 @@ test('a step is not left with something required empty: it says which, takes the
   expect(screen.getByText('Paso 2 de 4')).toBeInTheDocument()
   expect(screen.getByLabelText('Nombre')).toHaveFocus()
   expect(screen.getByLabelText('Apellido paterno')).toHaveAccessibleDescription('Este dato es obligatorio.')
+  expect(markedAndAsked()[0]).toEqual(markedAndAsked()[1])
   expect(screen.getByLabelText('Apellido materno (opcional)')).not.toBeInvalid()
   expect(screen.getByLabelText('Apellido materno (opcional)')).not.toBeRequired()
+  // With only the first surname missing, the step stays, marks it alone and the cursor goes to it.
   await userEvent.type(screen.getByLabelText('Nombre'), 'Ana')
+  await next()
+  expect(screen.getByText('Paso 2 de 4')).toBeInTheDocument()
+  expect(screen.getByLabelText('Nombre')).not.toBeInvalid()
+  expect(screen.getByLabelText('Apellido paterno')).toHaveAccessibleDescription('Este dato es obligatorio.')
+  expect(screen.getByLabelText('Apellido paterno')).toHaveFocus()
+  expect(posts(fetchMock)).toHaveLength(0)
   await userEvent.type(screen.getByLabelText('Apellido paterno'), 'Admin')
   await next()
 
@@ -546,6 +554,7 @@ test('a step is not left with something required empty: it says which, takes the
   for (const label of ['Usuario', 'Contraseña', 'Repetir contraseña']) {
     expect(screen.getByLabelText(label)).toBeInvalid()
   }
+  expect(markedAndAsked()[0]).toEqual(markedAndAsked()[1])
   expect(posts(fetchMock)).toHaveLength(0)
 })
 
@@ -554,11 +563,20 @@ test('going on judges nothing but what is empty, and going back asks for nothing
   render(<App />)
   await toAccessStep()
 
+  // Also after the step was held back: going back takes the marks and the notice with it.
+  await next()
+  expect(screen.getByRole('alert')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Anterior' }))
   expect(screen.getByText('Paso 2 de 4')).toBeInTheDocument()
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  for (const label of ['Nombre', 'Apellido paterno', 'Apellido materno (opcional)']) {
+    expect(screen.getByLabelText(label)).not.toBeInvalid()
+  }
 
   await next()
+  for (const label of ['Usuario', 'Contraseña', 'Repetir contraseña']) {
+    expect(screen.getByLabelText(label)).not.toBeInvalid()
+  }
   await userEvent.type(screen.getByLabelText('Usuario'), 'no válido!')
   await userEvent.type(screen.getByLabelText('Contraseña'), 'x')
   await userEvent.type(screen.getByLabelText('Repetir contraseña'), 'x')
@@ -572,12 +590,21 @@ test('the sign-in is not sent with something empty, and carries no asterisks', a
 
   await userEvent.type(await screen.findByLabelText('Usuario'), 'rsoto')
   expect(screen.queryByText('*')).not.toBeInTheDocument()
+  // No asterisks, but a screen reader is told both must be filled.
+  expect(screen.getByLabelText('Usuario')).toBeRequired()
+  expect(screen.getByLabelText('Contraseña')).toBeRequired()
   await userEvent.click(screen.getByRole('button', { name: 'Entrar' }))
 
   const password = screen.getByLabelText('Contraseña')
   expect(password).toHaveAccessibleDescription('Este dato es obligatorio.')
   expect(password).toHaveFocus()
+  expect(screen.getByRole('alert')).toHaveTextContent('Hay datos por corregir.')
   expect(posts(fetchMock)).toHaveLength(0)
+
+  // With the last mark goes the notice of the form.
+  await userEvent.type(password, 'x')
+  expect(password).not.toBeInvalid()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
 
 test('changing the password asks for its three boxes before sending anything', async () => {
@@ -591,7 +618,15 @@ test('changing the password asks for its three boxes before sending anything', a
     expect(screen.getByLabelText(label)).toBeInvalid()
   }
   expect(screen.getByLabelText('Contraseña actual')).toHaveFocus()
+  expect(markedAndAsked()[0]).toEqual(markedAndAsked()[1])
   expect(posts(fetchMock)).toHaveLength(0)
+
+  // The notice stays while something is still empty, and goes with the last mark.
+  await userEvent.type(screen.getByLabelText('Contraseña actual'), 'a')
+  await userEvent.type(screen.getByLabelText('Contraseña nueva'), 'b')
+  expect(screen.getByRole('alert')).toBeInTheDocument()
+  await userEvent.type(screen.getByLabelText('Repetir contraseña nueva'), 'b')
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
 
 test('the review takes the cursor to its title, and a double click on the step before does not confirm it', async () => {
@@ -732,6 +767,17 @@ test('while the setup travels there is no going back to a step', async () => {
 
   expect(await screen.findByRole('button', { name: 'Creando…' })).toBeDisabled()
   expect(screen.getByRole('button', { name: 'Anterior' })).toBeDisabled()
+})
+
+test('a rejection of a field no step asked for leaves the setup on its review', async () => {
+  serve({ ...SETUP(), 'POST /api/setup': rejected('validation', [{ field: 'constructor', code: 'required' }]) })
+  render(<App />)
+
+  await fillSetup()
+  await create()
+
+  expect(await screen.findByRole('alert')).toBeInTheDocument()
+  expect(screen.getByText('Paso 4 de 4')).toBeInTheDocument()
 })
 
 test('a rejection of the company name goes back to the first step', async () => {

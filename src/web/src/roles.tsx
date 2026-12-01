@@ -5,7 +5,7 @@ import { api, ApiFailure, type FieldError, type Grant, type PermissionCatalog, t
 import { FormProblem, TextField } from './forms'
 import { describeError, type MessageKey, named, t } from './messages'
 import { NEW_ROLE_PATH, rolePath, ROLES_PATH } from './paths'
-import { focusField, missingRequired } from './required'
+import { holdBack, standingProblem } from './required'
 import { Loaded } from './screens'
 import { ScreenHeader } from './shell'
 import { Notice, ScreenMessage, Tag } from './ui'
@@ -188,14 +188,10 @@ function RoleForm({ initial, catalog }: { initial: Role | null; catalog: Permiss
         noValidate
         onSubmit={(event) => {
           event.preventDefault()
-          const missing = missingRequired(['name'], { name })
-          if (missing.length === 0) return void save()
-          setErrors(missing)
-          setProblem(t('saveRejected'))
-          focusField(event.currentTarget, 'name')
+          if (!holdBack(event.currentTarget, ['name'], { name }, { setErrors, setProblem })) void save()
         }}
       >
-        <FormProblem problem={problem}>
+        <FormProblem problem={standingProblem(problem, errors, { name })}>
           {errors
             .filter((error) => error.field === 'permissions')
             .map((error) => (

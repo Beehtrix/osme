@@ -2,7 +2,7 @@
 
 ### Requirement: El alta inicial se llena en cuatro pasos
 
-El sistema SHALL pedir los datos del alta inicial en cuatro pasos, uno a la vez y en este orden: Empresa (nombre de la empresa), Tu cuenta (nombre, apellido paterno y apellido materno opcional), Acceso (usuario, contraseña y repetir contraseña) y Revisar. Cuando el servidor exige el código de instalación, el sistema SHALL pedirlo en el paso Acceso, y NO SHALL pedirlo cuando no lo exige.
+El sistema SHALL pedir los datos del alta inicial en cuatro pasos, uno a la vez y en este orden: Empresa (nombre de la empresa), Tu cuenta (nombre, apellido paterno y apellido materno opcional), Acceso (usuario, contraseña y repetir contraseña) y Revisar.
 
 El sistema SHALL decir en todo momento qué paso se está llenando y cuántos son, SHALL marcar los pasos ya hechos, y SHALL permitir avanzar y retroceder entre pasos conservando lo escrito, y SHALL dejar el cursor en el primer campo del paso que llega.
 
@@ -42,11 +42,3 @@ El sistema SHALL señalar con un asterisco cada dato obligatorio del paso, y NO 
 #### Scenario: El cursor al cambiar de paso
 - **WHEN** la persona avanza o retrocede a un paso que pide datos
 - **THEN** el cursor queda en el primer campo de ese paso
-
-#### Scenario: Código de instalación cuando el servidor lo exige
-- **WHEN** el servidor exige el código de instalación y la persona llega al paso Acceso
-- **THEN** el paso pide también el código de instalación
-
-#### Scenario: Sin código de instalación cuando el servidor no lo exige
-- **WHEN** el servidor no exige el código de instalación y la persona llega al paso Acceso
-- **THEN** el paso no pide ningún código

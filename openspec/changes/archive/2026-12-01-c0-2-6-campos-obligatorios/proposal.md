@@ -2,7 +2,7 @@
 
 ## Why
 
-David De Leon (DataDave-Dev) pidió el 2026-11-30, viendo el alta de cuenta por pasos, que el sistema diga cuáles campos son obligatorios y que no deje avanzar sin llenarlos, igual en todas las pantallas, con una pieza reutilizable. Hoy los formularios escritos a mano solo rotulan "(opcional)", los del motor de documentos rotulan "(obligatorio)" con texto, y ninguno frena: el dato vacío viaja al servidor y vuelve rechazado. En el alta inicial eso pasa hasta el cuarto paso (`documents/decisiones/0030-alta-inicial-por-pasos.md`, punto 6).
+David De Leon (DataDave-Dev) pidió el 2026-11-30, viendo el alta de cuenta por pasos, que el sistema diga cuáles campos son obligatorios y que no deje avanzar sin llenarlos, igual en todas las pantallas, con una pieza reutilizable. Hoy los formularios escritos a mano solo rotulan "(opcional)", los del motor de documentos rotulan "(obligatorio)" con texto, y ninguno frena: el dato vacío viaja al servidor y vuelve rechazado. En el alta inicial eso pasa hasta el cuarto paso (`documents/decisiones/0030-alta-inicial-por-pasos.md`, punto 3).
 
 ## What Changes
 
@@ -26,7 +26,7 @@ El servidor no cambia: sigue rechazando lo obligatorio vacío, y la interfaz no 
 
 | Qué | A dónde va |
 |---|---|
-| Juzgar en la interfaz formato, longitud o reglas de contraseña antes de enviar | sin change; lo decide el servidor (decisión 0030, punto 6) |
+| Juzgar en la interfaz formato, longitud o reglas de contraseña antes de enviar | sin change; lo decide el servidor (decisión 0030, punto 3) |
 | Borrar la marca de un rechazo del servidor en cuanto se corrige el campo | hallazgo L5 de la revisión del `0-2-3`; lo decide un desarrollador |
 | Leyenda "* Dato obligatorio" en los formularios | descartado (decisión 0033, punto 3) |
 | Desactivar el botón mientras falten datos | descartado (decisión 0033, punto 2) |
