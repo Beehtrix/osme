@@ -26,7 +26,7 @@ OSME tiene un servidor de Discord para la comunidad. Todo lo siguiente lo decidi
 
 Los nombres de canal llevan un emoji delante. `reglas` es el canal oficial de normas de Discord, y `moderación` recibe los avisos de seguridad de Discord.
 
-**Reglas.** Un resumen de siete reglas propio del servidor, con el [código de conducta](../../CODE_OF_CONDUCT.md) del repositorio como norma que manda. Los reportes de conducta llegan por mensaje privado a DataDave-Dev, igual que en la 0035.
+**Reglas.** Un resumen de siete reglas propio del servidor, con el [código de conducta](../../CODE_OF_CONDUCT.es.md) del repositorio como norma que manda. Los reportes de conducta llegan por mensaje privado a DataDave-Dev, igual que en la 0035.
 
 **Foro de soporte.** Cinco etiquetas: Pregunta, Error, Instalación, Sugerencia y Resuelto. Cualquiera puede aplicar cualquiera. Un error confirmado se pasa a un issue en GitHub.
 

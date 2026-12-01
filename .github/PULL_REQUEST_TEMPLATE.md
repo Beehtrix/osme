@@ -1,16 +1,16 @@
-<!-- Español o inglés, como prefieras. / Spanish or English, as you prefer. -->
+<!-- English or Spanish, as you prefer. / Inglés o español, como prefieras. -->
 
-## Qué cambia / What changes
+## What changes / Qué cambia
 
-<!-- Issue que resuelve: "Closes #123". Funcionalidad nueva: clave del change de OpenSpec. -->
 <!-- Issue it resolves: "Closes #123". New functionality: the OpenSpec change key. -->
+<!-- Issue que resuelve: "Closes #123". Funcionalidad nueva: clave del change de OpenSpec. -->
 
-## Cómo se probó / How it was tested
+## How it was tested / Cómo se probó
 
-## Lista / Checklist
+## Checklist / Lista
 
-- [ ] Leí la guía para contribuir. / I read the contributing guide.
-- [ ] Compila y pasan todas las pruebas. / It builds and all tests pass.
-- [ ] Hay pruebas para lo que cambia. / There are tests for what changes.
-- [ ] Ningún texto visible al usuario quedó fijo en el código. / No user-visible text is hardcoded.
-- [ ] La documentación afectada está al día. / Affected documentation is up to date.
+- [ ] I read the contributing guide. / Leí la guía para contribuir.
+- [ ] It builds and all tests pass. / Compila y pasan todas las pruebas.
+- [ ] There are tests for what changes. / Hay pruebas para lo que cambia.
+- [ ] No user-visible text is hardcoded. / Ningún texto visible al usuario quedó fijo en el código.
+- [ ] Affected documentation is up to date. / La documentación afectada está al día.

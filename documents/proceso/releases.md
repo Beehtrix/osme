@@ -37,10 +37,10 @@ Un agente prepara el release; no lo lanza ni lo firma. Si un requisito no se pud
 ## 4. Pasos
 
 1. Comprobar los requisitos 1 a 3 y anotar la evidencia.
-2. Escribir la sección de la versión en `CHANGELOG.md` y en `CHANGELOG.en.md`: qué funciona, qué cambió y límites conocidos.
+2. Escribir la sección de la versión en `CHANGELOG.md` (inglés) y en `CHANGELOG.es.md` (español): qué funciona, qué cambió y límites conocidos.
 3. Un desarrollador firma.
 4. Etiquetar `vX.Y.Z` en `main`.
-5. Publicar el Release de GitHub con ese mismo texto en español e inglés y, cuando exista, el instalador adjunto. Mientras la versión sea `0.x`, marcado como pre-release.
+5. Publicar el Release de GitHub con ese mismo texto en inglés y español, inglés primero ([decisión 0038](../decisiones/0038-ingles-primero-en-github.md)) y, cuando exista, el instalador adjunto. Mientras la versión sea `0.x`, marcado como pre-release.
 
 ## 5. Pendientes
 
