@@ -14,6 +14,10 @@ Todo lo siguiente lo decidió David De Leon (DataDave-Dev) el 2026-12-01, respon
 
 **`documents/`, archivo por archivo.** Hoy no se renombra nada. Cuando un documento se traduce, en ese mismo pull request el inglés toma el nombre sin sufijo (`arquitectura.md`) y el español pasa a `arquitectura.es.md`.
 
+**Enlaces dentro de `documents/`.** Decidido el 2026-12-01, después de integrar lo anterior. Cada idioma enlaza al suyo: el documento en inglés deja los enlaces como están (`otro.md`); el `.es.md` apunta a `otro.es.md` si ya existe y a `otro.md` si no. El pull request que traduce un documento corrige también los enlaces de los demás `.es.md` que apuntaban a él.
+
+**Enlace para cambiar de idioma.** Decidido el 2026-12-01. Bajo el título, cada archivo de un par lleva un enlace al otro idioma: `[Español](arquitectura.es.md)` en el inglés y `[English](arquitectura.md)` en el español. Es lo único que la traducción agrega al original.
+
 **El original sigue en español.** Lo nuevo en `documents/` y en OpenSpec (proposal, design, specs, tasks) se escribe primero en español, que es la fuente de verdad; el inglés es traducción aunque lleve el nombre sin sufijo. La regla de idioma de `AGENTS.md` no cambia.
 
 **Descripción del repositorio.** El "About" de GitHub va solo en inglés.
@@ -33,6 +37,8 @@ Todo lo siguiente lo decidió David De Leon (DataDave-Dev) el 2026-12-01, respon
 - **Traducir los issues existentes**, **título en inglés con cuerpo bilingüe**, y seguir en español.
 - **Traducir todo `documents/` ahora**, y **renombrar ahora y traducir después**.
 - **`documents/` nuevo en inglés con OpenSpec en español**, y **todo lo nuevo en inglés**.
+- **Todos los enlaces al nombre sin sufijo**: quien lee un `.es.md` caería en inglés al seguir un enlace.
+- **Sin enlace para cambiar de idioma** en los documentos traducidos.
 
 ## Consecuencias
 
@@ -44,6 +50,5 @@ Todo lo siguiente lo decidió David De Leon (DataDave-Dev) el 2026-12-01, respon
 
 Sin decidir:
 
-- **Enlaces dentro de `documents/` cuando un documento ya tiene par.** A cuál de los dos archivos apunta un enlace escrito en un documento en español, y en uno en inglés.
 - **Nombres de carpetas y archivos de `documents/`** (`arquitectura/`, `decisiones/`), que están en español.
 - **Servidor de Discord.** La [0036](0036-servidor-de-discord.md) pone el español primero en los textos fijos y como idioma principal del servidor.
