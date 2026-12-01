@@ -66,7 +66,12 @@ Columnas que el motor agrega solo si el documento las declara **[D]**:
 | `status` | Documentos con estados |
 | `doc_number` | Documentos con folio |
 
-El detalle de cada cambio (qué campo, valor anterior y nuevo) no va en estas columnas: va en la bitácora de cambios del núcleo.
+El detalle de cada cambio (qué campo, valor anterior y nuevo) no va en estas columnas: va en la bitácora de cambios del núcleo (sección "La bitácora de cambios").
+
+Desde el change 0-3-1 ([decisión 0038](../decisiones/0038-edicion-bitacora-y-estados.md)):
+
+- `version` sube en uno con cada edición que cambia algo, y quien edita dice qué versión leyó: si ya no es la vigente, no se guarda nada.
+- `status` lo agrega el motor a todo documento que declara estados, como `text NOT NULL` con el estado inicial como valor por omisión. **No lleva restricción `CHECK`**: los estados serán un catálogo que el cliente amplía (entrega 0.5); las transiciones las hace cumplir el motor. Ningún campo declarado puede llamarse `status`, `is_active` ni `doc_number`.
 
 ## 5. Columnas declaradas
 
@@ -90,6 +95,8 @@ El detalle de cada cambio (qué campo, valor anterior y nuevo) no va en estas co
 Una referencia entre paquetes se declara en el documento indicando a qué documento apunta (`products.item`), para que el motor sepa validarla y la pantalla sepa dibujar el buscador. Si el paquete destino no está instalado, el campo no se ofrece. **[D]**
 
 Toda llave foránea lleva índice. **[D]**
+
+**Campo que apunta a una cuenta** (change 0-3-1, [decisión 0038](../decisiones/0038-edicion-bitacora-y-estados.md)): un documento puede declarar un campo cuyo valor es una cuenta. Su nombre termina en `_id` (`assignee_id`), su columna es `uuid` y lleva llave foránea real e índice hacia `core.user_account`, como toda referencia al núcleo. El motor solo acepta cuentas de persona, activas, que pueden modificar ese documento (nunca la cuenta de sistema); lo ya guardado no se toca si la cuenta deja de cumplirlo. Todo registro nace con el campo vacío.
 
 ## 7. Eliminar
 
@@ -123,7 +130,9 @@ El servicio se construye en el primer change que lo necesite. **[D]**
 | Único | `uq_<tabla>__<columnas>` |
 | Comprobación | `ck_<tabla>__<regla>` |
 | Índice | `ix_<tabla>__<columnas>` |
+| Disparador | `tg_<tabla>__<regla>` |
 
+- El prefijo `tg_` nació con el primer disparador del proyecto, en el change 0-3-1; lo autorizó David De Leon (DataDave-Dev) el 2026-12-01.
 - En tablas por empresa, `company_id` va primero en los índices de búsqueda.
 - La unicidad de un dato de negocio (un folio, un código) se define **por empresa**, no global.
 
@@ -143,7 +152,7 @@ Cada documento declara su alcance (ver [decisión 0008](../decisiones/0008-multi
 
 ## 12. Ejemplo
 
-Lo que el motor crea para el ticket mínimo del change 0-1-1, con las llaves foráneas hacia el núcleo que agregó el change 0-2-1:
+Lo que el motor crea para el ticket, con las llaves foráneas hacia el núcleo que agregó el change 0-2-1 y la solución, la cuenta asignada y el estado del change 0-3-1:
 
 ```sql
 CREATE SCHEMA IF NOT EXISTS itdesk;
@@ -154,6 +163,9 @@ CREATE TABLE itdesk.ticket (
     title       text        NOT NULL,
     description text,
     priority    text        NOT NULL DEFAULT 'normal',
+    solution    text,
+    assignee_id uuid,
+    status      text        NOT NULL DEFAULT 'open',
     created_at  timestamptz NOT NULL,
     created_by  uuid,
     updated_at  timestamptz NOT NULL,
@@ -164,12 +176,14 @@ CREATE TABLE itdesk.ticket (
     CONSTRAINT ck_ticket__priority CHECK (priority IN ('low', 'normal', 'high')),
     CONSTRAINT fk_ticket__company_id FOREIGN KEY (company_id) REFERENCES core.company (id),
     CONSTRAINT fk_ticket__created_by FOREIGN KEY (created_by) REFERENCES core.user_account (id),
-    CONSTRAINT fk_ticket__updated_by FOREIGN KEY (updated_by) REFERENCES core.user_account (id)
+    CONSTRAINT fk_ticket__updated_by FOREIGN KEY (updated_by) REFERENCES core.user_account (id),
+    CONSTRAINT fk_ticket__assignee_id FOREIGN KEY (assignee_id) REFERENCES core.user_account (id)
 );
 
 CREATE INDEX ix_ticket__company_id ON itdesk.ticket (company_id);
 CREATE INDEX ix_ticket__created_by ON itdesk.ticket (created_by);
 CREATE INDEX ix_ticket__updated_by ON itdesk.ticket (updated_by);
+CREATE INDEX ix_ticket__assignee_id ON itdesk.ticket (assignee_id);
 ```
 
 Desde el change 0-2-1, `company_id`, `created_by` y `updated_by` llevan llave foránea hacia `core.company` y `core.user_account`, cada una con su índice, y el motor los llena en cada alta con la empresa y la cuenta de la sesión. Una tabla creada antes las gana al arrancar. Las tres columnas siguen sin ser obligatorias: los registros que dejó el change 0-1-1 no tienen autor ni empresa y se conservan así.
@@ -183,3 +197,36 @@ Desde el change 0-2-2 ([decisión 0029](../decisiones/0029-cuenta-de-sistema.md)
 - La cuenta de sistema nace con `created_by` y `updated_by` vacíos: nadie la creó. La empresa y la cuenta personal que crea el alta inicial la llevan a ella en esas dos columnas.
 - `core.user_account` sigue sin `company_id`: es de la instalación, no de una empresa.
 - Una base creada por el change 0-2-1 gana la columna, la restricción y el índice al arrancar. Es el único caso en que el núcleo altera una tabla suya ya creada.
+
+## La bitácora de cambios
+
+Desde el change 0-3-1 ([decisión 0038](../decisiones/0038-edicion-bitacora-y-estados.md); [decisión 0034](../decisiones/0034-alcance-de-ti-interno-tras-el-catalogo.md), punto 19). Es una tabla del núcleo escrita a mano, no un documento declarado: nadie la edita por la API.
+
+```sql
+CREATE TABLE core.change_log (
+    id              uuid        NOT NULL,
+    occurred_at     timestamptz NOT NULL,
+    user_account_id uuid,
+    company_id      uuid,
+    document_key    text        NOT NULL,
+    record_id       uuid        NOT NULL,
+    action          text        NOT NULL,
+    changes         jsonb       NOT NULL,
+    CONSTRAINT pk_change_log PRIMARY KEY (id),
+    CONSTRAINT ck_change_log__action CHECK (action IN ('create', 'update')),
+    CONSTRAINT fk_change_log__user_account_id FOREIGN KEY (user_account_id) REFERENCES core.user_account (id),
+    CONSTRAINT fk_change_log__company_id FOREIGN KEY (company_id) REFERENCES core.company (id)
+);
+
+CREATE INDEX ix_change_log__document_key_record_id ON core.change_log (document_key, record_id);
+CREATE INDEX ix_change_log__occurred_at ON core.change_log (occurred_at);
+CREATE INDEX ix_change_log__user_account_id ON core.change_log (user_account_id);
+CREATE INDEX ix_change_log__company_id ON core.change_log (company_id);
+```
+
+- **Un renglón por alta o edición**, guardado en la misma transacción que el registro. `changes` es una lista de `{"field", "old", "new"}` con solo los campos que cambiaron y sus valores completos.
+- `document_key` es el documento de algún paquete (`itdesk.ticket`) y `record_id` su registro: van sin llave foránea, como toda referencia entre paquetes.
+- No lleva las columnas fijas de la sección 4: no es un documento, y un renglón no se edita nunca.
+- **Solo admite inserciones.** Dos disparadores, `tg_change_log__no_update_delete` y `tg_change_log__no_truncate`, hacen fallar todo `UPDATE`, `DELETE` y `TRUNCATE`, también del usuario con que se conecta el servidor. Límite conocido: el dueño de la tabla puede quitarlos a propósito.
+- Sus índices no llevan `company_id` al frente: la bitácora se consulta de toda la instalación, no por empresa (David De Leon, 2026-12-01). Se revisa en la entrega 0.2, con varias empresas.
+- Sin retención: la tabla solo crece. Se mide en la entrega 0.5.

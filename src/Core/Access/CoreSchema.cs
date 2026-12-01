@@ -4,7 +4,7 @@ using Npgsql;
 namespace Osme.Core.Access;
 
 /// <summary>
-/// The tables the core owns: company, accounts, roles, sessions and settings. Written by hand
+/// The tables the core owns: company, accounts, roles, sessions, settings and the change log. Written by hand
 /// following documents/arquitectura/base-de-datos.md, because the document engine does not
 /// generate them (change 0-2-1, decision 1). Creates what is missing and never drops. The one
 /// thing it alters is core.user_account, for the system account (change 0-2-2, decisions 11, 13 and 26).
@@ -158,6 +158,40 @@ public static class CoreSchema
             CONSTRAINT fk_setting__updated_by FOREIGN KEY (updated_by) REFERENCES core.user_account (id)
         );
         CREATE INDEX IF NOT EXISTS ix_setting__updated_by ON core.setting (updated_by);
+
+        -- Who changed what and when: one row per creation or change of a record of any document.
+        CREATE TABLE IF NOT EXISTS core.change_log (
+            id              uuid        NOT NULL,
+            occurred_at     timestamptz NOT NULL,
+            user_account_id uuid,
+            company_id      uuid,
+            -- A document of some package (itdesk.ticket): text, no foreign key across packages.
+            document_key    text        NOT NULL,
+            record_id       uuid        NOT NULL,
+            action          text        NOT NULL,
+            -- [{"field", "old", "new"}], only the fields that changed.
+            changes         jsonb       NOT NULL,
+            CONSTRAINT pk_change_log PRIMARY KEY (id),
+            CONSTRAINT ck_change_log__action CHECK (action IN ('create', 'update')),
+            CONSTRAINT fk_change_log__user_account_id FOREIGN KEY (user_account_id) REFERENCES core.user_account (id),
+            CONSTRAINT fk_change_log__company_id FOREIGN KEY (company_id) REFERENCES core.company (id)
+        );
+        CREATE INDEX IF NOT EXISTS ix_change_log__document_key_record_id ON core.change_log (document_key, record_id);
+        CREATE INDEX IF NOT EXISTS ix_change_log__occurred_at ON core.change_log (occurred_at);
+        CREATE INDEX IF NOT EXISTS ix_change_log__user_account_id ON core.change_log (user_account_id);
+        CREATE INDEX IF NOT EXISTS ix_change_log__company_id ON core.change_log (company_id);
+
+        -- It only takes insertions, also from the server itself (decision 0034, point 19). Known
+        -- limit: the owner of the table can still drop these triggers on purpose (change 0-3-1, decision 5).
+        CREATE OR REPLACE FUNCTION core.change_log_refuse() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+            RAISE EXCEPTION 'core.change_log is append-only: % is refused', TG_OP USING ERRCODE = 'restrict_violation';
+        END
+        $$;
+        CREATE OR REPLACE TRIGGER tg_change_log__no_update_delete BEFORE UPDATE OR DELETE ON core.change_log
+            FOR EACH ROW EXECUTE FUNCTION core.change_log_refuse();
+        CREATE OR REPLACE TRIGGER tg_change_log__no_truncate BEFORE TRUNCATE ON core.change_log
+            FOR EACH STATEMENT EXECUTE FUNCTION core.change_log_refuse();
         """;
 
     /// <summary>Runs at every start, before any package is loaded.</summary>

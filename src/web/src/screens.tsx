@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
-import { ArrowLeft, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { type FormEvent, useRef, useState } from 'react'
 import { api, ApiFailure, type DocumentDescription, type DocumentRecord, type FieldError } from './api'
 import { FieldInput, FieldValue } from './fields'
 import { Loading } from './loading'
 import { describeError, t } from './messages'
 import { listPath, newPath, recordPath } from './paths'
-import { focusField, hasControl, holdBack, standing, standingProblem } from './required'
+import { isFinal, statusOf, textOf } from './records'
+import { focusField, hasControl, holdBack, isBlank, standing, standingProblem } from './required'
 import { ScreenHeader } from './shell'
 import { DocumentIcon, EmptyState, Notice, ScreenMessage } from './ui'
 import { type Load, useLoad } from './useLoad'
@@ -105,22 +106,57 @@ export function ListScreen({ documentKey, canCreate = true }: DocumentScreenProp
 export function FormScreen({ documentKey, canCreate = true }: DocumentScreenProps & { canCreate?: boolean }) {
   const load = useLoad(documentKey, () => api.describe(documentKey))
   if (!canCreate) return <ScreenMessage tone="warning" role="alert"><p>{t('forbidden')}</p></ScreenMessage>
-  return <Loaded load={load}>{(document) => <CreateForm document={document} />}</Loaded>
+  return <Loaded load={load}>{(document) => <DocumentForm document={document} />}</Loaded>
+}
+
+/** The record of a document for its edit form: only who can change it, and not once it is in a final state. */
+export function EditScreen({ documentKey, id }: DocumentScreenProps & { id: string }) {
+  const load = useLoad(`${documentKey}/${id}/edit`, () => Promise.all([api.describe(documentKey), api.get(documentKey, id)]))
+  return (
+    <Loaded load={load}>
+      {([document, record]) => {
+        if (!document.canUpdate) return <ScreenMessage tone="warning" role="alert"><p>{t('forbidden')}</p></ScreenMessage>
+        if (isFinal(document, record)) return <ScreenMessage tone="warning" role="alert"><p>{t('finalState')}</p></ScreenMessage>
+        // A reload brings another version: the form starts over with what is stored now.
+        return <DocumentForm key={record.version} document={document} record={record} onReload={load.retry} />
+      }}
+    </Loaded>
+  )
 }
 
 /** A required list offers no empty option, so the browser shows its first one: that is its value from the start. */
 const shownAtFirst = (field: DocumentDescription['fields'][number]) =>
   field.type === 'option' && field.required ? (field.options?.[0]?.value ?? '') : ''
 
-function CreateForm({ document }: { document: DocumentDescription }) {
-  const fields = document.fields.filter((field) => !field.readOnly)
-  const [values, setValues] = useState<Record<string, string>>(() =>
-    Object.fromEntries(fields.map((field) => [field.name, field.default ?? shownAtFirst(field)])),
-  )
+interface DocumentFormProps {
+  document: DocumentDescription
+  /** The record being edited; without one the form creates. */
+  record?: DocumentRecord
+  /** Asks for the record again, after somebody else changed it. */
+  onReload?: () => void
+}
+
+/** What the server would store is the same: it trims, and blank is nothing. */
+const sameText = (typed: string, stored: string) => typed.trim() === stored.trim() || (isBlank(typed) && isBlank(stored))
+
+/**
+ * The form of a document, to create a record or to edit one. The state and the accounts a field
+ * points at have no control here: they change with the actions of the detail (change 0-3-1, decision 14).
+ */
+function DocumentForm({ document, record, onReload }: DocumentFormProps) {
+  const status = record ? statusOf(document, record) : null
   // Only what has a control can be asked for, and only there can a rejection be said under its field.
+  // While the record is in a state that requires a field, the form asks for it like any required one.
+  const fields = document.fields
+    // A record is not born with everything: what is set later is not asked for, nor sent, when creating.
+    .filter((field) => !field.readOnly && (record ? hasControl(field) : field.inCreate !== false))
+    .map((field) => (status !== null && field.requiredIn?.includes(status) ? { ...field, required: true } : field))
+  const stored = (field: (typeof fields)[number]) => (record ? textOf(record, field.name) : (field.default ?? shownAtFirst(field)))
+  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(fields.map((field) => [field.name, stored(field)])))
   const drawn = fields.filter(hasControl)
   const [errors, setErrors] = useState<FieldError[]>([])
   const [problem, setProblem] = useState('')
+  const [isStale, setIsStale] = useState(false)
   const [saving, setSaving] = useState(false)
   // State updates wait for a render; the ref closes the door within the same tick.
   const sending = useRef(false)
@@ -136,12 +172,23 @@ function CreateForm({ document }: { document: DocumentDescription }) {
     setErrors([])
     setProblem('')
     try {
-      await api.create(document.key, values)
-      window.location.assign(listPath(document.key))
+      if (record) {
+        // Only what changed travels, with the version that was read.
+        const changed = drawn.filter((field) => !sameText(values[field.name] ?? '', stored(field)))
+        if (changed.length > 0)
+          await api.update(document.key, record.id, Object.fromEntries(changed.map((field) => [field.name, values[field.name] ?? ''])), record.version)
+        window.location.assign(recordPath(document.key, record.id))
+      } else {
+        await api.create(document.key, values)
+        window.location.assign(listPath(document.key))
+      }
     } catch (error) {
-      const rejected = error instanceof ApiFailure && error.code === 'validation' ? error.fields : []
+      const failure = error instanceof ApiFailure ? error : null
+      const rejected = failure?.code === 'validation' ? failure.fields : []
       setErrors(rejected)
-      setProblem(t(rejected.length > 0 ? 'saveRejected' : 'saveFailed'))
+      // Somebody else changed it: nothing is saved nor thrown away until the person decides.
+      setIsStale(failure?.code === 'conflict')
+      setProblem(failure?.code === 'conflict' ? '' : t(failure?.code === 'final' ? 'finalState' : rejected.length > 0 ? 'saveRejected' : 'saveFailed'))
       sending.current = false
       setSaving(false)
       const first = rejected.find((e) => drawn.some((field) => field.name === e.field))
@@ -154,8 +201,19 @@ function CreateForm({ document }: { document: DocumentDescription }) {
 
   return (
     <>
-      <ScreenHeader icon={<DocumentIcon name={document.icon} size={22} />} title={t('newTitle', { label: document.label })} />
+      <ScreenHeader
+        icon={<DocumentIcon name={document.icon} size={22} />}
+        title={t(record ? 'editTitle' : 'newTitle', { label: document.label })}
+      />
       <form ref={form} onSubmit={submit} noValidate className="form boxed">
+        {isStale && (
+          <Notice tone="warning" role="alert" className="form-problem">
+            <p>{t('changedElsewhereTyping')}</p>
+            <button type="button" onClick={onReload}>
+              {t('reload')}
+            </button>
+          </Notice>
+        )}
         {said && (
           <Notice tone="danger" role="alert" className="form-problem">
             <p>{said}</p>
@@ -182,40 +240,11 @@ function CreateForm({ document }: { document: DocumentDescription }) {
           <button type="submit" className="primary" disabled={saving}>
             {t(saving ? 'saving' : 'save')}
           </button>
-          <a className="button" href={listPath(document.key)}>
+          <a className="button" href={record ? recordPath(document.key, record.id) : listPath(document.key)}>
             {t('cancel')}
           </a>
         </div>
       </form>
     </>
-  )
-}
-
-export function RecordScreen({ documentKey, id }: DocumentScreenProps & { id: string }) {
-  const load = useLoad(`${documentKey}/${id}`, () => Promise.all([api.describe(documentKey), api.get(documentKey, id)]))
-
-  return (
-    <Loaded load={load}>
-      {([document, record]: [DocumentDescription, DocumentRecord]) => (
-        <>
-          <ScreenHeader icon={<DocumentIcon name={document.icon} size={22} />} title={document.label}>
-            <a className="button" href={listPath(documentKey)}>
-              <ArrowLeft aria-hidden="true" size={17} />
-              {t('backToList')}
-            </a>
-          </ScreenHeader>
-          <dl className="record panel">
-            {document.fields.map((field) => (
-              <div key={field.name}>
-                <dt>{field.label}</dt>
-                <dd className={field.type === 'long_text' ? 'long-text' : undefined}>
-                  <FieldValue field={field} value={record[field.name]} />
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </>
-      )}
-    </Loaded>
   )
 }

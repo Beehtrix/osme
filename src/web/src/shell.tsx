@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 import { ChevronDown, KeyRound, LogOut, PanelLeft, Search } from 'lucide-react'
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type ReactNode, type Ref, useEffect, useRef, useState } from 'react'
 import type { SignedIn } from './api'
 import osmeLogoDark from './brand/osme-logo-dark.svg'
 import { nameOf, t } from './messages'
@@ -253,10 +253,12 @@ interface ScreenHeaderProps {
   lead?: string
   /** The actions of the screen; the main one goes last. */
   children?: ReactNode
+  /** The title, for a screen that gives it the cursor back after one of its actions. */
+  titleRef?: Ref<HTMLHeadingElement>
 }
 
 /** How every screen starts: what it is, what it is for and the one thing to do. */
-export function ScreenHeader({ icon, title, lead, children }: ScreenHeaderProps) {
+export function ScreenHeader({ icon, title, lead, children, titleRef }: ScreenHeaderProps) {
   return (
     <div className="screen-header">
       {icon && (
@@ -265,7 +267,9 @@ export function ScreenHeader({ icon, title, lead, children }: ScreenHeaderProps)
         </span>
       )}
       <div className="titles">
-        <h1>{title}</h1>
+        <h1 ref={titleRef} tabIndex={titleRef ? -1 : undefined}>
+          {title}
+        </h1>
         {lead && <p className="lead">{lead}</p>}
       </div>
       {children && <div className="screen-actions">{children}</div>}

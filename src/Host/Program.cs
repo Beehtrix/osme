@@ -50,11 +50,10 @@ var packagesPath = Path.GetFullPath(
 var packages = PackageLoader.Load(packagesPath, app.Logger);
 var documents = packages.SelectMany(p => p.Documents).ToDictionary(d => d.Key);
 
-var store = new DocumentStore(dataSource);
+var clock = app.Services.GetRequiredService<TimeProvider>();
+var store = new DocumentStore(dataSource, clock);
 foreach (var document in documents.Values)
     await store.EnsureStructureAsync(document);
-
-var clock = app.Services.GetRequiredService<TimeProvider>();
 
 var dataPath = Path.GetFullPath(builder.Configuration["Osme:DataPath"] ?? "data", builder.Environment.ContentRootPath);
 certificate = new InstallationCertificate(dataPath, clock, app.Logger);
@@ -68,9 +67,8 @@ var catalog = new PermissionCatalog(packages);
 var roles = new Roles(dataSource, catalog, clock);
 await roles.SeedAsync(packages.SelectMany(p => p.FactoryRoles), app.Logger);
 
-var access = new AccessApi(
-    setup, sessions, new SignIn(dataSource, sessions, clock, accessLog),
-    new Accounts(dataSource, sessions, catalog, clock, accessLog), accessLog);
+var accounts = new Accounts(dataSource, sessions, catalog, clock, accessLog);
+var access = new AccessApi(setup, sessions, new SignIn(dataSource, sessions, clock, accessLog), accounts, accessLog);
 
 // First of all: the headers also go on what the handler below answers after a failure.
 SecurityHeaders.Use(app);
@@ -112,7 +110,10 @@ app.MapGet("/api/packages/{name}/{logo}", (string name, string logo, HttpContext
     return Results.File(path, "image/svg+xml");
 });
 
-new DocumentsApi(documents, store, setup).MapRoutes(app);
+var changeLog = new ChangeLog(dataSource);
+var changeLogApi = new ChangeLogApi(changeLog, documents, accounts, clock);
+changeLogApi.MapRoutes(app);
+new DocumentsApi(documents, store, setup, changeLog, changeLogApi, accounts).MapRoutes(app);
 
 // Unknown /api routes answer in the same shape as everything else.
 app.Map("/api/{**rest}", () => Api.NotFound());

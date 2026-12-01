@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 import type { ReactNode } from 'react'
-import type { FieldDescription } from './api'
+import type { FieldDescription, RecordValue } from './api'
 import { FieldLabel } from './forms'
-import { t } from './messages'
+import { nameOf, t } from './messages'
+import { formatDateTime } from './records'
 import { type DrawnType, hasControl } from './required'
 import { Tag } from './ui'
 
@@ -73,17 +74,21 @@ export function FieldInput(props: InputProps) {
   )
 }
 
-const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
 // The tones that say something; neutral says nothing and is shown as plain text.
 const MEANINGS: readonly string[] = ['info', 'success', 'warning', 'danger']
 
 /** A stored value, shown the way its type asks. */
-export function FieldValue({ field, value }: { field: FieldDescription; value: string | null }) {
-  if (value === null || value === '') return <span className="empty-value">—</span>
-  if (field.type === 'datetime') return <time dateTime={value}>{dateTime.format(new Date(value))}</time>
-  if (field.type === 'option') {
+export function FieldValue({ field, value }: { field: FieldDescription; value: RecordValue | undefined }) {
+  if (value === null || value === undefined || value === '') return <span className="empty-value">{t('nothing')}</span>
+  // An account a field points at: who it is, by name.
+  if (typeof value === 'object') return <>{nameOf(value)}</>
+  if (typeof value === 'number') return <>{value}</>
+  if (field.type === 'datetime') return <time dateTime={value}>{formatDateTime(value)}</time>
+  if (field.type === 'option' || field.type === 'state') {
     const option = field.options?.find((candidate) => candidate.value === value)
+    // A state is always a tag, also one that means nothing in particular (change 0-3-1, decision 16.11).
+    if (field.type === 'state') return <Tag tone={option?.tone && MEANINGS.includes(option.tone) ? option.tone : 'neutral'}>{option?.label ?? value}</Tag>
     // An option says its meaning with colour only when the module declared one.
     // Only a tone the interface knows: the tone becomes a class, and what the server says is not trusted for that.
     if (option?.tone && MEANINGS.includes(option.tone)) return <Tag tone={option.tone}>{option.label}</Tag>

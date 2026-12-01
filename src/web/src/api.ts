@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-export type FieldType = 'text' | 'long_text' | 'option' | 'datetime'
+export type FieldType = 'text' | 'long_text' | 'option' | 'datetime' | 'state' | 'account'
 
 /** What a state means at a glance (decision 0032). */
 export type Tone = 'neutral' | 'info' | 'success' | 'warning' | 'danger'
@@ -22,6 +22,26 @@ export interface FieldDescription {
   options: FieldOption[] | null
   default: string | null
   inList: boolean
+  /** The states of the document a record cannot be in with this field empty. */
+  requiredIn?: string[] | null
+  /** False for what a record is never born with: the form to create does not ask for it. */
+  inCreate?: boolean
+}
+
+export interface StateDescription {
+  value: string
+  label: string
+  tone: Tone
+  isInitial: boolean
+  /** A record in a final state takes no change at all. */
+  isFinal: boolean
+}
+
+export interface TransitionDescription {
+  from: string
+  to: string
+  /** What the action that makes the transition is called. */
+  label: string
 }
 
 export interface DocumentSummary {
@@ -46,9 +66,59 @@ export interface DocumentDescription extends DocumentSummary {
   /** One line that says what the document is for. */
   description?: string | null
   fields: FieldDescription[]
+  states?: StateDescription[] | null
+  transitions?: TransitionDescription[] | null
+  /** Whether the account that asked may change records of the document, and read their history. */
+  canUpdate?: boolean
+  canReadHistory?: boolean
 }
 
-export type DocumentRecord = { id: string } & Record<string, string | null>
+/** An account as a record that points at it shows it. The system account has no name of a person. */
+export interface AccountReference {
+  id: string
+  name: string | null
+}
+
+export type RecordValue = string | number | AccountReference | null
+
+/** A record carries the version that was read: a change says it back, so two people do not overwrite each other. */
+export type DocumentRecord = { id: string; version: number } & Record<string, RecordValue>
+
+/** A changed field as the server words it: its label and the texts before and after. */
+export interface ShownChange {
+  field: string
+  label: string
+  old: string | null
+  new: string | null
+}
+
+/** One movement of the history of a record. */
+export interface HistoryEntry {
+  id: string
+  occurredAt: string
+  action: 'create' | 'update'
+  /** The name of whoever made it; null for the system account. */
+  by: string | null
+  changes: ShownChange[]
+}
+
+export interface ChangeLogEntry extends HistoryEntry {
+  document: { key: string; label: string }
+  recordId: string
+}
+
+export interface ChangeLogPage {
+  entries: ChangeLogEntry[]
+  /** What the filter offers: every document of the loaded packages. */
+  documents: { key: string; label: string }[]
+}
+
+/** What to look at in the change log: a document and two instants, each one optional. */
+export interface ChangeLogFilter {
+  document?: string
+  from?: string
+  to?: string
+}
 
 export interface FieldError {
   field: string
@@ -145,7 +215,7 @@ export interface PermissionCatalog {
   packages: {
     name: string
     label: string
-    documents: { key: string; label: string; read: string; create: string }[]
+    documents: { key: string; label: string; read: string; create: string; update: string; history: string }[]
   }[]
 }
 
@@ -198,6 +268,12 @@ async function call<T>(url: string, init?: RequestInit): Promise<T> {
 
 const encode = encodeURIComponent
 
+/** The filters of the change log as the query of its two addresses. */
+function changeLogQuery(filter: ChangeLogFilter): string {
+  const parts = (['document', 'from', 'to'] as const).flatMap((name) => (filter[name] ? [`${name}=${encode(filter[name])}`] : []))
+  return parts.length > 0 ? `?${parts.join('&')}` : ''
+}
+
 const json = (method: string, body?: unknown): RequestInit => ({
   method,
   headers: { 'Content-Type': 'application/json' },
@@ -228,4 +304,15 @@ export const api = {
   list: (key: string) => call<DocumentRecord[]>(`/api/docs/${encode(key)}`),
   get: (key: string, id: string) => call<DocumentRecord>(`/api/docs/${encode(key)}/${encode(id)}`),
   create: (key: string, values: Record<string, string>) => call<DocumentRecord>(`/api/docs/${encode(key)}`, json('POST', values)),
+  /** Only what changes, with the version that was read. */
+  update: (key: string, id: string, changes: Record<string, string | null>, version: number) =>
+    call<DocumentRecord>(`/api/docs/${encode(key)}/${encode(id)}`, json('PATCH', { ...changes, version })),
+  history: (key: string, id: string) => call<HistoryEntry[]>(`/api/docs/${encode(key)}/${encode(id)}/history`),
+  /** The accounts a field accepts, for whoever can change the document. */
+  fieldAccounts: (key: string, field: string) =>
+    call<AccountReference[]>(`/api/docs/${encode(key)}/fields/${encode(field)}/accounts`),
+  changeLog: (filter: ChangeLogFilter) => call<ChangeLogPage>(`/api/change-log${changeLogQuery(filter)}`),
+  /** Where the file of what the filters show is downloaded from: the formatted workbook, or the plain CSV. */
+  changeLogExportUrl: (filter: ChangeLogFilter, format: 'xlsx' | 'csv') =>
+    `/api/change-log/export${format === 'xlsx' ? '.xlsx' : ''}${changeLogQuery(filter)}`,
 }

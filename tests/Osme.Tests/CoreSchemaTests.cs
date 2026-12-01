@@ -8,7 +8,7 @@ public class CoreSchemaTests
     private const string CatalogColumns = "created_at,created_by,custom,id,updated_at,updated_by,version";
 
     [Fact]
-    public async Task Two_starts_on_an_empty_database_leave_the_seven_tables_and_one_system_role()
+    public async Task Two_starts_on_an_empty_database_leave_the_eight_tables_and_one_system_role()
     {
         await using var database = await TestDatabase.CreateAsync();
 
@@ -19,7 +19,7 @@ public class CoreSchemaTests
             SELECT string_agg(table_name, ',' ORDER BY table_name)
             FROM information_schema.tables WHERE table_schema = 'core'
             """);
-        Assert.Equal("company,role,role_permission,role_user_account,session,setting,user_account", tables);
+        Assert.Equal("change_log,company,role,role_permission,role_user_account,session,setting,user_account", tables);
 
         Assert.Equal(1L, await database.ScalarAsync<long>("SELECT count(*) FROM core.role WHERE is_system"));
         Assert.Equal(
@@ -36,6 +36,7 @@ public class CoreSchemaTests
     [InlineData("role_user_account", "created_at,created_by,id,role_id,user_account_id")]
     [InlineData("session", "created_at,id,last_seen_at,token_hash,user_account_id")]
     [InlineData("setting", "id,key,updated_at,updated_by,value")]
+    [InlineData("change_log", "action,changes,company_id,document_key,id,occurred_at,record_id,user_account_id")]
     public async Task Each_table_has_the_agreed_columns(string table, string expected)
     {
         await using var database = await TestDatabase.CreateAsync();
@@ -67,5 +68,46 @@ public class CoreSchemaTests
 
         Assert.Equal("uq_role__name", repeatedRole.ConstraintName);
         Assert.Equal("uq_user_account__username", repeatedAccount.ConstraintName);
+    }
+
+    private const string LogRow = """
+        INSERT INTO core.change_log (id, occurred_at, document_key, record_id, action, changes)
+        VALUES (gen_random_uuid(), now(), 'sample.request', gen_random_uuid(), 'create', '[]')
+        """;
+
+    /// <summary>
+    /// The change log only takes insertions, also from the user the server connects with
+    /// (decision 0034, point 19; change 0-3-1, decision 5).
+    /// </summary>
+    [Theory]
+    [InlineData("UPDATE core.change_log SET document_key = 'tampered'")]
+    [InlineData("UPDATE core.change_log SET changes = '[]' WHERE false OR true")]
+    [InlineData("DELETE FROM core.change_log")]
+    [InlineData("TRUNCATE core.change_log")]
+    [InlineData("TRUNCATE core.change_log, core.setting CASCADE")]
+    public async Task The_database_refuses_to_change_delete_or_empty_the_change_log(string tampering)
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await CoreSchema.EnsureAsync(database.DataSource);
+        await CoreSchema.EnsureAsync(database.DataSource);
+        await database.ScalarAsync<object>(LogRow);
+        await database.ScalarAsync<object>(LogRow);
+
+        var refused = await Assert.ThrowsAsync<Npgsql.PostgresException>(() => database.ScalarAsync<object>(tampering));
+
+        Assert.Contains("append-only", refused.MessageText);
+        Assert.Equal(2L, await database.ScalarAsync<long>("SELECT count(*) FROM core.change_log WHERE document_key = 'sample.request'"));
+    }
+
+    [Fact]
+    public async Task The_change_log_takes_only_the_two_actions_it_knows()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await CoreSchema.EnsureAsync(database.DataSource);
+
+        var refused = await Assert.ThrowsAsync<Npgsql.PostgresException>(
+            () => database.ScalarAsync<object>(LogRow.Replace("'create'", "'delete'")));
+
+        Assert.Equal("ck_change_log__action", refused.ConstraintName);
     }
 }

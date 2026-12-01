@@ -586,6 +586,9 @@ h2 {
 
 .table-scroll {
   overflow-x: auto;
+  /* What is placed out of the flow inside a cell (a text only a screen reader hears) stays inside
+     this box: without it, it would widen the whole page as far as the table reaches. */
+  position: relative;
 }
 
 table {
@@ -1120,6 +1123,122 @@ fieldset {
 }
 
 /* ---- Record ---- */
+
+/* Two actions about the same thing stay together when the header wraps. */
+.action-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* A long identifier, shown by its start. */
+.record-id {
+  font-variant-numeric: tabular-nums;
+  font-family: ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
+  font-size: 13px;
+}
+
+/* ---- Activity: who did what and when, newest first (interfaz.md, section 6) ---- */
+
+.activity {
+  margin: 0;
+  padding: 8px 20px 12px;
+  list-style: none;
+}
+
+.activity > li {
+  position: relative;
+  display: flex;
+  gap: 14px;
+  padding: 12px 0;
+}
+
+/* The line that ties one movement to the one before it. */
+.activity > li:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  top: 40px;
+  bottom: -12px;
+  left: 13px;
+  border-left: 1px solid var(--panel-line);
+}
+
+.activity-mark {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  color: var(--teal-deep);
+  background: var(--teal-tint);
+  border: 1px solid var(--teal-line);
+}
+
+.activity-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.activity-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  min-height: 28px;
+}
+
+.activity-action,
+.activity-head time {
+  font-size: 13px;
+  color: var(--ink-faint);
+}
+
+.activity-head time {
+  font-variant-numeric: tabular-nums;
+}
+
+.activity-changes {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.activity-limit {
+  padding: 0 20px 16px;
+}
+
+.activity-changes li + li {
+  margin-top: 2px;
+}
+
+/* ---- Change log ---- */
+
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 16px var(--column-gap);
+  padding: 16px 20px;
+  overflow: visible;
+}
+
+.filters label {
+  font-weight: 600;
+}
+
+.log-changes {
+  overflow-wrap: anywhere;
+}
+
+.log-changes span {
+  display: block;
+  max-width: 60ch;
+}
+
 
 .record {
   margin: 0;
@@ -1873,6 +1992,48 @@ select,
 
 /* Whoever asked the system for less movement gets the gentle version: nothing travels, rises or
    slides, and nothing is frozen either. Colours still change softly; that moves nothing. */
+/* A screen as narrow as a phone: nothing of the top bar is taken away, it folds. The search goes
+   to a row of its own, and the company and the name of the account give way to what is fixed
+   (issue #41; the rest of the phone layout belongs to change 0-4-1). */
+@media (max-width: 560px) {
+  .app-header {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+
+  .app-header .search {
+    order: 1;
+    flex: 1 1 100%;
+    margin-right: 0;
+  }
+
+  .app-header .company {
+    flex: 0 1 auto;
+    margin-left: auto;
+  }
+
+  .account {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  .account-button {
+    max-width: 100%;
+  }
+
+  .account-name {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  /* A record: the label over its value, so that no value is cut off by the edge of the card. */
+  .record > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   /* What comes in fades where it is, instead of rising or dropping. */
   main > *,

@@ -9,7 +9,7 @@ const REQUIRED = 'required'
 // The server trims a few control characters that trim() here leaves: blank must mean the same on both sides.
 const SERVER_SPACE = '\u0085\u001c\u001d\u001e\u001f'
 // What is not text is blank too: a field name the values do not have may still name something of every object.
-const isBlank = (value: unknown) =>
+export const isBlank = (value: unknown) =>
   typeof value !== 'string' || [...value].every((character) => character.trim() === '' || SERVER_SPACE.includes(character))
 
 /** Of what must be filled, what was left empty or with spaces only, as the rejections the server would give. */

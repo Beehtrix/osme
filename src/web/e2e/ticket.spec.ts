@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 import { expect } from '@playwright/test'
-import { administrator, REQUIRED, sentToServer, signIn, test } from './support.ts'
+import { administrator, raiseTicket, REQUIRED, sentToServer, signIn, test } from './support.ts'
 
 // The administrator is the one access.spec.ts leaves after the initial setup.
 test.beforeEach(async ({ page }) => {
@@ -43,4 +43,92 @@ test('a ticket without a title is not saved and the title is marked as required'
   await expect(page).toHaveURL(/#\/itdesk\.ticket\/new$/)
   await expect(page.getByLabel('Descripción')).toHaveValue('Desde ayer no sale nada por la bandeja 2.')
   expect(sent).toEqual([])
+})
+
+// One test and one sign-in for the whole attention of a ticket: the server lets ten sign-ins a
+// minute through from one address, and these files together are at that.
+test('a ticket is taken, started, resolved with its solution and closed, and a stale screen is told so', async ({ page, context }) => {
+  const title = `Sin red en contabilidad ${Date.now()}`
+  const me = `${administrator.givenName} ${administrator.firstSurname}`
+  const record = page.locator('dl.record')
+  const history = page.getByRole('region', { name: 'Historial' })
+
+  // Whoever raises a ticket is not asked for its solution: that comes when it is resolved.
+  await page.goto('/#/itdesk.ticket/new')
+  await expect(page.getByLabel('Título')).toBeVisible()
+  await expect(page.getByLabel('Solución')).toHaveCount(0)
+  await raiseTicket(page, title, 'El switch del segundo piso no enciende.')
+  // The list says the state of each ticket.
+  await expect(page.getByRole('row').nth(1)).toContainText('Abierto')
+  await page.getByRole('link', { name: title }).click()
+  await expect(record.getByText('Abierto')).toBeVisible()
+  const address = page.url()
+
+  // The same ticket open in another tab, which will be left behind.
+  const stale = await context.newPage()
+  await stale.goto(address)
+  await expect(stale.getByRole('button', { name: 'Iniciar' })).toBeVisible()
+
+  // Taking it says who attends it and does not move its state.
+  await page.getByRole('button', { name: 'Tomar' }).click()
+  await expect(record.getByText(me)).toBeVisible()
+  await expect(record.getByText('Abierto')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Tomar' })).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Iniciar' }).click()
+  await expect(record.getByText('En proceso')).toBeVisible()
+
+  // The tab left behind is told somebody changed the ticket, and reloading shows it as it is.
+  await stale.getByRole('button', { name: 'Iniciar' }).click()
+  await expect(stale.getByRole('alert')).toContainText('Otra persona cambió este registro')
+  await stale.getByRole('alert').getByRole('button', { name: 'Recargar' }).click()
+  await expect(stale.locator('dl.record').getByText('En proceso')).toBeVisible()
+  await expect(stale.getByRole('alert')).toHaveCount(0)
+  await stale.close()
+
+  // It is not resolved without its solution: the screen asks for it and nothing travels while it is empty.
+  await page.getByRole('button', { name: 'Resolver' }).click()
+  const sent = sentToServer(page)
+  await page.getByRole('button', { name: 'Resolver' }).click()
+  await expect(page.getByLabel('Solución')).toHaveAccessibleDescription(REQUIRED)
+  expect(sent).toEqual([])
+  await page.getByLabel('Solución').fill('Se cambió la fuente del switch.')
+  await page.getByRole('button', { name: 'Resolver' }).click()
+  await expect(record.getByText('Resuelto')).toBeVisible()
+  await expect(record.getByText('Se cambió la fuente del switch.')).toBeVisible()
+
+  // Editing lives on its own screen and comes back to the detail.
+  await page.getByRole('link', { name: 'Editar' }).click()
+  await expect(page.getByLabel('Título')).toHaveValue(title)
+  await page.getByLabel('Título').fill(`${title} (piso 2)`)
+  await page.getByRole('button', { name: 'Guardar' }).click()
+  await expect(record.getByText(`${title} (piso 2)`)).toBeVisible()
+
+  await page.getByRole('button', { name: 'Cerrar' }).click()
+  await expect(record.getByText('Cerrado')).toBeVisible()
+  // A closed ticket offers nothing.
+  await expect(page.getByRole('link', { name: 'Editar' })).toHaveCount(0)
+  for (const action of ['Reabrir', 'Tomar', 'Asignar']) await expect(page.getByRole('button', { name: action })).toHaveCount(0)
+
+  // Its history says each movement, newest first.
+  await expect(history.locator('ol.activity > li').first()).toContainText('Estado: Resuelto → Cerrado')
+  await expect(history).toContainText('Estado: Abierto → En proceso')
+  await expect(history).toContainText(`Asignado a: ${me}`)
+
+  // The list says the state of the ticket and who attended it.
+  await page.getByRole('link', { name: 'Volver a la lista' }).click()
+  const row = page.getByRole('row').filter({ hasText: `${title} (piso 2)` })
+  await expect(row).toContainText('Cerrado')
+  await expect(row).toContainText(me)
+
+  // And the change log of the installation has it, with its export on offer.
+  await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Bitácora' }).click()
+  await expect(page.getByRole('row').nth(1)).toContainText('Estado: Resuelto → Cerrado')
+  const csv = await page.request.get((await page.getByRole('link', { name: 'Exportar CSV' }).getAttribute('href'))!)
+  expect(csv.headers()['content-type']).toBe('text/csv; charset=utf-8')
+  expect(await csv.text()).toContain('"Estado","Resuelto","Cerrado"')
+  // And as a formatted workbook: a zip, which is what an .xlsx is.
+  const workbook = await page.request.get((await page.getByRole('link', { name: 'Exportar Excel' }).getAttribute('href'))!)
+  expect(workbook.headers()['content-type']).toBe('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+  expect((await workbook.body()).subarray(0, 2).toString()).toBe('PK')
 })

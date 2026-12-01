@@ -18,13 +18,20 @@ public sealed record FactoryRole(string Package, string Name, string Label, IRea
     public string Origin => $"{Package}.{Name}";
 }
 
-public sealed record CatalogDocument(string Key, string Label, string Read, string Create);
+public sealed record CatalogDocument(string Key, string Label, string Read, string Create, string Update, string History);
+
+/// <summary>
+/// A permission another one cannot be saved without, the code a role is refused with when it
+/// is missing, and what the refusal names.
+/// </summary>
+public sealed record Requirement(string Permission, string Code, string Names);
 
 public sealed record CatalogPackage(string Name, string Label, IReadOnlyList<CatalogDocument> Documents);
 
 /// <summary>
-/// Everything a role can grant: the three views of the core and, for each document of the
-/// loaded packages, one permission per action of the document API. No package writes these.
+/// Everything a role can grant: the views of the core, the permission to export the change log
+/// and, for each document of the loaded packages, one permission per action of the document
+/// API. No package writes these.
 /// </summary>
 public sealed class PermissionCatalog
 {
@@ -32,15 +39,23 @@ public sealed class PermissionCatalog
     public const string Roles = "core.roles";
     public const string AccessSettings = "core.access_settings";
 
-    /// <summary>Each one a single checkbox that gives both looking and changing.</summary>
-    public static readonly IReadOnlyList<string> CoreViews = [Users, Roles, AccessSettings];
+    public const string ChangeLog = "core.change_log";
+    public const string ChangeLogExport = "core.change_log_export";
+
+    /// <summary>What the core grants, each with a single checkbox. Exporting is not a view: it needs the change log one.</summary>
+    public static readonly IReadOnlyList<string> CoreViews = [Users, Roles, AccessSettings, ChangeLog, ChangeLogExport];
 
     private const string ReadAction = "read";
     private const string CreateAction = "create";
+    private const string UpdateAction = "update";
+    private const string HistoryAction = "history";
 
     private readonly HashSet<string> _keys = [.. CoreViews];
     private readonly HashSet<string> _reads = [];
-    private readonly Dictionary<string, string> _documentOfCreate = [];
+    private readonly Dictionary<string, Requirement> _requirements = new()
+    {
+        [ChangeLogExport] = new Requirement(ChangeLog, "export_without_view", ChangeLogExport),
+    };
 
     public PermissionCatalog(IEnumerable<LoadedPackage> packages)
     {
@@ -49,14 +64,19 @@ public sealed class PermissionCatalog
             .OrderBy(p => p.Manifest.Name, StringComparer.Ordinal)
             .Select(p => new CatalogPackage(p.Manifest.Name, p.Manifest.Label,
                 [.. p.Documents.OrderBy(d => d.Key, StringComparer.Ordinal)
-                    .Select(d => new CatalogDocument(d.Key, d.Label, ReadOf(d.Key), CreateOf(d.Key)))]))];
+                    .Select(d => new CatalogDocument(
+                        d.Key, d.Label, ReadOf(d.Key), CreateOf(d.Key), UpdateOf(d.Key), HistoryOf(d.Key)))]))];
 
         foreach (var document in Packages.SelectMany(p => p.Documents))
         {
             _keys.Add(document.Read);
-            _keys.Add(document.Create);
             _reads.Add(document.Read);
-            _documentOfCreate[document.Create] = document.Key;
+            // Whatever is done to a document requires seeing it, at least one's own.
+            foreach (var (action, key) in new[] { (CreateAction, document.Create), (UpdateAction, document.Update), (HistoryAction, document.History) })
+            {
+                _keys.Add(key);
+                _requirements[key] = new Requirement(document.Read, $"{action}_without_read", document.Key);
+            }
         }
         All = [.. _keys.Select(key => new Grant(key, Grant.All))];
     }
@@ -70,14 +90,19 @@ public sealed class PermissionCatalog
     public static string ReadOf(string documentKey) => $"{documentKey}.{ReadAction}";
     public static string CreateOf(string documentKey) => $"{documentKey}.{CreateAction}";
 
+    public static string UpdateOf(string documentKey) => $"{documentKey}.{UpdateAction}";
+    public static string HistoryOf(string documentKey) => $"{documentKey}.{HistoryAction}";
+
     public static string ReadOf(DocumentDescription document) => ReadOf(document.Key);
     public static string CreateOf(DocumentDescription document) => CreateOf(document.Key);
+    public static string UpdateOf(DocumentDescription document) => UpdateOf(document.Key);
+    public static string HistoryOf(DocumentDescription document) => HistoryOf(document.Key);
 
     public bool Contains(string key) => _keys.Contains(key);
 
     /// <summary>Whether the permission is one of reading, the only kind that takes the scope <c>own</c>.</summary>
     public bool IsRead(string key) => _reads.Contains(key);
 
-    /// <summary>The document a permission of creating is about, or null when the key is not one.</summary>
-    public string? DocumentOfCreate(string key) => _documentOfCreate.GetValueOrDefault(key);
+    /// <summary>What a permission cannot be saved without, or null when it stands alone.</summary>
+    public Requirement? RequirementOf(string key) => _requirements.GetValueOrDefault(key);
 }

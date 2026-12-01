@@ -150,8 +150,9 @@ public class RolesTests
 
         Assert.True(found.IsAdministrator);
         Assert.Equal(
-            ["core.access_settings:all", "core.roles:all", "core.users:all",
-             "gamma.job.create:all", "gamma.job.read:all", "gamma.report.create:all", "gamma.report.read:all"],
+            ["core.access_settings:all", "core.change_log:all", "core.change_log_export:all", "core.roles:all", "core.users:all",
+             "gamma.job.create:all", "gamma.job.history:all", "gamma.job.read:all", "gamma.job.update:all",
+             "gamma.report.create:all", "gamma.report.history:all", "gamma.report.read:all", "gamma.report.update:all"],
             await db.PermissionsOfAsync(account));
         // gamma.report.create is granted by no role: only the administrator has it.
         Assert.Equal("all", found.ScopeOf("gamma.report.create"));
@@ -280,6 +281,57 @@ public class RolesTests
 
         Assert.Equal([("permissions", "create_without_read", "gamma.job")], Shown(change));
         Assert.Equal(3, (await db.Roles.ListAsync()).Count);
+    }
+
+    [Fact]
+    public async Task Changing_or_reading_the_history_without_reading_is_refused_naming_the_document()
+    {
+        await using var db = await RolesDatabase.CreateAsync();
+
+        var change = await db.Roles.CreateAsync("Blind", [
+            new("gamma.job.update", "all"), new("gamma.job.history", "all"),
+            new("gamma.report.update", "all"), new("gamma.report.history", "all"), Read("gamma.report", "own"),
+        ], Nobody);
+
+        Assert.Equal(
+            [("permissions", "update_without_read", "gamma.job"), ("permissions", "history_without_read", "gamma.job")],
+            Shown(change));
+        Assert.Equal(3, (await db.Roles.ListAsync()).Count);
+    }
+
+    [Fact]
+    public async Task Exporting_the_change_log_without_its_view_is_refused()
+    {
+        await using var db = await RolesDatabase.CreateAsync();
+
+        var blind = await db.Roles.CreateAsync("Exporter", [new("core.change_log_export", "all")], Nobody);
+        var seeing = await db.Roles.CreateAsync(
+            "Auditor of changes", [new("core.change_log_export", "all"), new("core.change_log", "all")], Nobody);
+
+        Assert.Equal([("permissions", "export_without_view", "core.change_log_export")], Shown(blind));
+        Assert.Equal(RoleChangeStatus.Done, seeing.Status);
+
+        // Taking the view away from a role that exports is refused too, and the role stays as it was.
+        var narrowed = await db.Roles.UpdateAsync(seeing.Role!.Id, null, [new("core.change_log_export", "all")], null, Nobody);
+        Assert.Equal([("permissions", "export_without_view", "core.change_log_export")], Shown(narrowed));
+        Assert.Equal(
+            ["core.change_log:all", "core.change_log_export:all"],
+            Shown((await db.RoleAsync("Auditor of changes")).Permissions).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task Changing_reading_the_history_and_the_change_log_do_not_take_the_scope_of_ones_own()
+    {
+        await using var db = await RolesDatabase.CreateAsync();
+
+        var change = await db.Roles.CreateAsync("Narrow", [
+            Read("gamma.job", "own"), new("gamma.job.update", "own"), new("gamma.job.history", "own"),
+            new("core.change_log", "own"), new("core.change_log_export", "own"),
+        ], Nobody);
+
+        Assert.Equal(
+            [("permissions", "invalid_scope", "gamma.job.update,gamma.job.history,core.change_log,core.change_log_export")],
+            Shown(change));
     }
 
     [Fact]

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
-import { ShieldCheck, SlidersHorizontal, Users } from 'lucide-react'
+import { ScrollText, ShieldCheck, SlidersHorizontal, Users } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { DocumentSummary, PackageSummary, SignedIn } from './api'
 import { t } from './messages'
-import { listPath, ROLES_PATH, SETTINGS_PATH, USERS_PATH } from './paths'
+import { CHANGE_LOG_PATH, listPath, ROLES_PATH, SETTINGS_PATH, USERS_PATH } from './paths'
 import { can, VIEW } from './session'
 import { DocumentIcon } from './ui'
 
@@ -48,6 +48,7 @@ export function navigationOf(account: SignedIn, documents: DocumentSummary[], pa
   if (can(account, VIEW.users)) core.push({ href: USERS_PATH, label: t('users'), icon: <Users aria-hidden="true" size={18} />, section: 'users' })
   if (can(account, VIEW.roles)) core.push({ href: ROLES_PATH, label: t('roles'), icon: <ShieldCheck aria-hidden="true" size={18} />, section: 'roles' })
   if (can(account, VIEW.settings)) core.push({ href: SETTINGS_PATH, label: t('accessSettings'), icon: <SlidersHorizontal aria-hidden="true" size={18} />, section: 'access-settings' })
+  if (can(account, VIEW.changeLog)) core.push({ href: CHANGE_LOG_PATH, label: t('changeLog'), icon: <ScrollText aria-hidden="true" size={18} />, section: 'change-log' })
   if (core.length > 0) groups.push({ key: CORE_GROUP, label: t('coreGroup'), items: core })
   return groups
 }

@@ -72,7 +72,7 @@ public class ApiTests
             (data.GetProperty("package").GetString(), data.GetProperty("name").GetString(), data.GetProperty("key").GetString()));
         Assert.False(string.IsNullOrEmpty(data.GetProperty("label").GetString()));
         var fields = data.GetProperty("fields").EnumerateArray().ToDictionary(f => f.GetProperty("name").GetString()!);
-        Assert.Equal(["title", "description", "priority", "created_at"], fields.Keys);
+        Assert.Equal(["title", "description", "priority", "solution", "assignee_id", "status", "created_at"], fields.Keys);
         Assert.Equal(("text", true, false), Shape(fields["title"]));
         Assert.Equal(("long_text", false, false), Shape(fields["description"]));
         Assert.Equal(("option", true, false), Shape(fields["priority"]));
@@ -151,7 +151,7 @@ public class ApiTests
     {
         { """{"description":"no title"}""", "title", "required" },
         { """{"title":"x","priority":"urgent"}""", "priority", "invalid_option" },
-        { """{"title":"x","status":"open"}""", "status", "unknown_field" },
+        { """{"title":"x","colour":"red"}""", "colour", "unknown_field" },
         { $$"""{"title":"{{new string('x', 201)}}"}""", "title", "too_long" },
     };
 

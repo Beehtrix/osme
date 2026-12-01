@@ -6,6 +6,10 @@ namespace Osme.Core.Access;
 
 public sealed record AccountRole(Guid Id, string Name);
 
+/// <summary>An account as a record that points at it shows it: who it is, and nothing else of the account.</summary>
+/// <param name="Name">The full name of the person; null for the system account, which has none.</param>
+public sealed record AccountReference(Guid Id, string? Name);
+
 /// <summary>
 /// An account as the rest of the server sees it. Never carries the password nor its hash. The
 /// system account has no name of a person: the interface names it.
@@ -68,6 +72,63 @@ public sealed class Accounts(
 
         var permissions = isAdministrator ? catalog.All : await PermissionsOfAsync(id, cancel);
         return new Account(id, username, name, isActive, mustChangePassword, isSystem, isAdministrator, roles, permissions);
+    }
+
+    /// <summary>
+    /// An active account of a person that has the permission $1: through an active role that
+    /// grants it, or through the administrator role ($2), which grants everything. The system
+    /// account is for installing and recovering, not for attending: it is never one of them
+    /// (change 0-3-1, decision 16.4).
+    /// </summary>
+    private const string HoldsSql = """
+        u.is_active AND NOT u.is_system AND EXISTS (
+            SELECT 1 FROM core.role_user_account ru
+            JOIN core.role r ON r.id = ru.role_id AND r.is_active
+            WHERE ru.user_account_id = u.id AND (r.origin = $2 OR EXISTS (
+                SELECT 1 FROM core.role_permission rp WHERE rp.role_id = r.id AND rp.permission = $1)))
+        """;
+
+    /// <summary>The accounts a permission makes eligible, by name: see <see cref="HoldsSql"/>.</summary>
+    public async Task<IReadOnlyList<AccountReference>> ListWithAsync(string permission, CancellationToken cancel = default)
+    {
+        var accounts = new List<AccountReference>();
+        await using var list = dataSource.CreateCommand(
+            $"SELECT u.id, {NameSql} FROM core.user_account u WHERE {HoldsSql} ORDER BY lower({NameSql}), u.id");
+        list.Parameters.AddWithValue(permission);
+        list.Parameters.AddWithValue(CoreSchema.AdministratorRole);
+        await using var reader = await list.ExecuteReaderAsync(cancel);
+        while (await reader.ReadAsync(cancel))
+            accounts.Add(new AccountReference(reader.GetGuid(0), reader.IsDBNull(1) ? null : reader.GetString(1)));
+        return accounts;
+    }
+
+    /// <summary>
+    /// Whether one account is eligible, asked inside the transaction that is about to point at it:
+    /// no second connection is taken while a row is locked, and the account cannot be
+    /// deactivated between the question and the commit.
+    /// </summary>
+    internal static async Task<bool> HoldsAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, Guid account, string permission, CancellationToken cancel)
+    {
+        await using var find = new NpgsqlCommand(
+            $"SELECT 1 FROM core.user_account u WHERE u.id = $3 AND {HoldsSql} FOR SHARE OF u", connection, transaction);
+        find.Parameters.AddWithValue(permission);
+        find.Parameters.AddWithValue(CoreSchema.AdministratorRole);
+        find.Parameters.AddWithValue(account);
+        return await find.ExecuteScalarAsync(cancel) is not null;
+    }
+
+    /// <summary>
+    /// How the accounts of people are named where a record points at them, all of them at once:
+    /// few accounts, asked for before a long answer starts instead of during it.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<Guid, string>> NamesAsync(CancellationToken cancel = default)
+    {
+        var names = new Dictionary<Guid, string>();
+        await using var list = dataSource.CreateCommand($"SELECT id, {NameSql} FROM core.user_account WHERE NOT is_system");
+        await using var reader = await list.ExecuteReaderAsync(cancel);
+        while (await reader.ReadAsync(cancel)) names[reader.GetGuid(0)] = reader.GetString(1);
+        return names;
     }
 
     /// <summary>

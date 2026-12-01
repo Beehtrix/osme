@@ -26,6 +26,42 @@ const messages = {
   yes: 'Sí',
   no: 'No',
 
+  // A record: what can be done with it, and its history
+  editTitle: 'Editar: {label}',
+  take: 'Tomar',
+  assign: 'Asignar',
+  unassigned: 'Sin asignar',
+  changedElsewhere: 'Otra persona cambió este registro mientras lo tenías abierto. Nada se guardó; recarga para ver cómo quedó.',
+  changedElsewhereTyping: 'Otra persona cambió este registro mientras lo editabas. Nada se guardó y lo que escribiste sigue aquí; al recargar verás cómo quedó y se pierde lo escrito.',
+  reload: 'Recargar',
+  finalState: 'Este registro ya no admite cambios.',
+  history: 'Historial',
+  'history.create': 'Alta',
+  'history.update': 'Edición',
+  'history.change': '{label}: {old} → {new}',
+  'history.set': '{label}: {new}',
+  historyLimit: 'Se muestran los {n} movimientos más recientes. Los anteriores están en la Bitácora.',
+  changeOf: '{label}: {value}',
+  nothing: '—',
+
+  // Change log
+  changeLog: 'Bitácora',
+  changeLogLead: 'Quién cambió qué y cuándo, en todos los documentos.',
+  exportCsv: 'Exportar CSV',
+  exportXlsx: 'Exportar Excel',
+  filterDocument: 'Documento',
+  allDocuments: 'Todos',
+  filterFrom: 'Desde',
+  filterTo: 'Hasta',
+  'log.date': 'Fecha',
+  'log.account': 'Cuenta',
+  'log.document': 'Documento',
+  'log.record': 'Registro',
+  'log.action': 'Acción',
+  'log.changes': 'Cambios',
+  changeLogEmpty: 'No hay cambios que mostrar.',
+  changeLogLimit: 'Se muestran los {n} cambios más recientes. Para ver más, filtra o exporta.',
+
   // Frame
   mainNavigation: 'Secciones',
   breadcrumbs: 'Migas de pan',
@@ -178,10 +214,18 @@ const messages = {
   'see.all': 'Todos',
   createPermission: 'Dar de alta',
   createNeedsSee: 'Dar de alta exige poder ver, al menos los propios.',
+  updatePermission: 'Modificar',
+  updateNeedsSee: 'Modificar exige poder ver, al menos los propios.',
+  historyPermission: 'Ver historial',
+  historyNeedsSee: 'Ver el historial exige poder ver, al menos los propios.',
   'view.core.users': 'Usuarios',
   'view.core.roles': 'Roles',
   'view.core.access_settings': 'Ajustes de acceso',
+  'view.core.change_log': 'Bitácora',
+  'view.core.change_log_export': 'Exportar bitácora',
   usersViewWarning: 'Quien tiene esta vista puede nombrar administradores.',
+  changeLogViewWarning: 'Quien tiene esta vista ve los cambios de todos los documentos, pueda leerlos o no.',
+  exportNeedsView: 'Exportar exige tener la vista Bitácora.',
   deactivateRole: 'Desactivar rol',
   deactivateRoleEffect: 'No se borra: deja de conceder permisos y conserva sus asignaciones.',
   reactivateRole: 'Reactivar rol',
@@ -213,6 +257,12 @@ const messages = {
   'error.unknown_role': 'Uno de los roles ya no existe o está desactivado. Vuelve a cargar la pantalla.',
   'error.unknown_permission': 'Uno de los permisos ya no existe. Vuelve a cargar la pantalla.',
   'error.create_without_read': 'Dar de alta exige poder ver, al menos los propios.',
+  'error.update_without_read': 'Modificar exige poder ver, al menos los propios.',
+  'error.history_without_read': 'Ver el historial exige poder ver, al menos los propios.',
+  'error.export_without_view': 'Exportar la bitácora exige tener la vista Bitácora.',
+  'error.invalid_transition': 'Desde su estado solo se puede pasar a: {options}.',
+  'error.invalid_transition.none': 'Desde su estado no se puede pasar a ningún otro.',
+  'error.invalid_account': 'Esa cuenta no se puede elegir aquí.',
   'error.invalid_scope': 'El alcance elegido no es válido.',
   'error.other': 'El valor no es válido.',
 } as const
@@ -235,7 +285,10 @@ export function named(prefix: 'role' | 'view', name: string): string {
 /** Words a rejection code from the server for the person filling the form. */
 export function describeError(error: FieldError, field?: FieldDescription): string {
   const bare = `error.${error.code}.bare`
-  const key = error.maxLength == null && bare in messages ? bare : `error.${error.code}`
+  const none = `error.${error.code}.none`
+  // A list that came empty has its own sentence, where there is one.
+  const key =
+    error.options?.length === 0 && none in messages ? none : error.maxLength == null && bare in messages ? bare : `error.${error.code}`
   const labels = (error.options ?? []).map(
     (value) => field?.options?.find((option) => option.value === value)?.label ?? value,
   )

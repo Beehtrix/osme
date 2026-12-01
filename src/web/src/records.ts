@@ -1,0 +1,29 @@
+// SPDX-License-Identifier: LGPL-3.0-or-later
+import type { DocumentDescription, DocumentRecord, HistoryEntry, ShownChange } from './api'
+import { t } from './messages'
+
+// What the screens of a record share about it: its state, its text and its changes in words.
+
+/** The state a record is in, when its document has states. */
+export const statusOf = (document: DocumentDescription, record: DocumentRecord) =>
+  document.states ? (record.status as string | null) : null
+
+/** True when the record is in a state that takes no change at all. */
+export const isFinal = (document: DocumentDescription, record: DocumentRecord) =>
+  document.states?.find((state) => state.value === statusOf(document, record))?.isFinal === true
+
+/** What a record holds in a field, as the text a control shows. */
+export const textOf = (record: DocumentRecord, name: string) => (typeof record[name] === 'string' ? (record[name] as string) : '')
+
+/** A changed field in words: what it holds now, and what it held when there was something before. */
+export function changeText(change: ShownChange, action: HistoryEntry['action']): string {
+  const now = change.new ?? t('nothing')
+  return action === 'create' || (change.old === null && change.new !== null)
+    ? t('history.set', { label: change.label, new: now })
+    : t('history.change', { label: change.label, old: change.old ?? t('nothing'), new: now })
+}
+
+const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+
+/** An instant the way every screen shows it: the day and the time, in the language and the time of whoever looks. */
+export const formatDateTime = (instant: string) => dateTime.format(new Date(instant))

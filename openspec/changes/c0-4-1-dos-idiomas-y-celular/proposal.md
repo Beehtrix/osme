@@ -38,6 +38,10 @@ Cuarto change de la entrega 0.1 (`documents/fases/fase-00-base-ti-interno/diseno
 - **Idioma de fábrica de una instalación nueva.** Asumido: el del sistema operativo o navegador de quien hace el primer arranque, con español como respaldo.
 - **Zona horaria.** Asumido: una por instalación en este change.
 
+## Llevado desde otros changes
+
+- **Textos visibles que hoy viven en el servidor** y tienen que pasar por traducción (autorizado como deuda por David De Leon, DataDave-Dev, el 2026-12-01; change `0-3-1`, decisión 16, punto 9): las etiquetas de documentos, campos, opciones, estados y transiciones que declara cada módulo; las etiquetas de sistema "Fecha de alta" y "Estado" del núcleo; y, de la exportación de la Bitácora, los encabezados del CSV, "Alta" / "Edición" y el nombre del archivo.
+
 ## Capabilities
 
 ### New Capabilities

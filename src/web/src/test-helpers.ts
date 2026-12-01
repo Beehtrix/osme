@@ -24,7 +24,7 @@ export const request: DocumentDescription = {
 }
 
 export const record = (id: string, subject: string, kind = 'one'): DocumentRecord => ({
-  id, subject, notes: null, kind, created_at: '2026-11-27T15:30:00Z',
+  id, version: 1, subject, notes: null, kind, created_at: '2026-11-27T15:30:00Z',
 })
 
 export const sampleModule: PackageSummary = { name: 'sample', version: '1.0.0', label: 'Sample module', hasLogo: false }

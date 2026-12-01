@@ -1,0 +1,383 @@
+// SPDX-License-Identifier: LGPL-3.0-or-later
+import { ArrowLeft, Pencil } from 'lucide-react'
+import { type FormEvent, useEffect, useRef, useState } from 'react'
+import {
+  api, ApiFailure, type AccountReference, type DocumentDescription, type DocumentRecord, type FieldDescription, type FieldError,
+  type TransitionDescription,
+} from './api'
+import { Activity } from './activity'
+import { FieldInput, FieldValue } from './fields'
+import { FieldLabel } from './forms'
+import { describeError, nameOf, t } from './messages'
+import { editPath, listPath } from './paths'
+import { focusField, hasControl, holdBack, isBlank, standing, standingProblem } from './required'
+import { isFinal, statusOf, textOf } from './records'
+import { Loaded } from './screens'
+import { useAccount } from './session'
+import { ScreenHeader } from './shell'
+import { DocumentIcon, Notice } from './ui'
+import { useLoad } from './useLoad'
+
+/**
+ * A record in its own screen: its data, its state and what can be done with it. Everything comes
+ * from the description of the document; there is no code here for any document in particular.
+ */
+export function RecordScreen({ documentKey, id }: { documentKey: string; id: string }) {
+  const load = useLoad(`${documentKey}/${id}`, () => Promise.all([api.describe(documentKey), api.get(documentKey, id)]))
+  return <Loaded load={load}>{([document, record]) => <Detail document={document} stored={record} onReload={load.retry} />}</Loaded>
+}
+
+/** What the detail is asking for before sending: the fields a state requires, or whom to assign to. */
+type Asking = { kind: 'transition'; transition: TransitionDescription; fields: FieldDescription[] } | { kind: 'assign'; field: FieldDescription }
+
+/** Why an action did not go through: somebody else changed the record, it takes no change, or a reason in words. */
+type Problem = { kind: 'conflict' | 'final' } | { kind: 'failed'; reason: string }
+
+/** How many movements the server delivers at most: with that many, there are older ones in the change log. */
+const HISTORY_LIMIT = 200
+
+function Detail({ document, stored, onReload }: { document: DocumentDescription; stored: DocumentRecord; onReload: () => void }) {
+  const me = useAccount().account.id
+  const [record, setRecord] = useState(stored)
+  const [asking, setAsking] = useState<Asking | null>(null)
+  const [problem, setProblem] = useState<Problem | null>(null)
+  const [sending, setSending] = useState(false)
+  // Every change accepted is one more movement: the history is asked for again.
+  const [moves, setMoves] = useState(0)
+  // What a screen reader is told went through: the buttons that did it are no longer there to say so.
+  const [said, setSaid] = useState('')
+  // An action that ends, done or cancelled, takes its controls with it: the cursor goes back to the title.
+  const title = useRef<HTMLHeadingElement>(null)
+  const [ended, setEnded] = useState(0)
+  useEffect(() => {
+    if (ended > 0) title.current?.focus()
+  }, [ended])
+
+  const status = statusOf(document, record)
+  // Nothing is offered to whoever cannot change the document, nor on a record that takes no change.
+  const canAct = document.canUpdate === true && !isFinal(document, record)
+  const transitions = canAct ? (document.transitions ?? []).filter((transition) => transition.from === status) : []
+  const accountFields = canAct ? document.fields.filter((field) => field.type === 'account') : []
+
+  /** Sends a change with the version read. What the server rejects of a field comes back; the rest is said on the screen. */
+  async function change(changes: Record<string, string | null>): Promise<FieldError[]> {
+    if (sending) return []
+    setSending(true)
+    setProblem(null)
+    try {
+      const saved = await api.update(document.key, record.id, changes, record.version)
+      setRecord(saved)
+      setAsking(null)
+      setMoves((n) => n + 1)
+      setSaid(Object.keys(changes).map((name) => shownChange(document, saved, name)).join('. '))
+      setEnded((n) => n + 1)
+      return []
+    } catch (error) {
+      const failure = error instanceof ApiFailure ? error : null
+      if (failure?.code === 'validation' && failure.fields.length > 0) return failure.fields
+      setProblem(failure?.code === 'conflict' || failure?.code === 'final' ? { kind: failure.code } : { kind: 'failed', reason: t('saveFailed') })
+      return []
+    } finally {
+      setSending(false)
+    }
+  }
+
+  /** A state that requires a field still empty asks for it first; any other transition goes straight. */
+  function move(transition: TransitionDescription) {
+    const missing = document.fields.filter(
+      (field) => field.requiredIn?.includes(transition.to) && isBlank(record[field.name]) && hasControl({ ...field, readOnly: false }),
+    )
+    if (missing.length > 0) setAsking({ kind: 'transition', transition, fields: missing })
+    else void direct({ status: transition.to })
+  }
+
+  /** A change sent with nothing asked first: there is no field to say a rejection under, so the screen says why. */
+  async function direct(changes: Record<string, string | null>) {
+    const rejected = await change(changes)
+    if (rejected.length === 0) return
+    const reasons = rejected.map((error) => {
+      const field = document.fields.find((known) => known.name === error.field)
+      const reason = describeError(error, field)
+      return field ? t('errorOfField', { label: field.label, reason }) : reason
+    })
+    setProblem({ kind: 'failed', reason: reasons.join(' ') })
+  }
+
+  const cancel = () => {
+    setAsking(null)
+    setEnded((n) => n + 1)
+  }
+
+  const assigned = (field: FieldDescription) => (record[field.name] as AccountReference | null)?.id
+
+  return (
+    <>
+      <ScreenHeader icon={<DocumentIcon name={document.icon} size={22} />} title={document.label} titleRef={title}>
+        <a className="button" href={listPath(document.key)}>
+          <ArrowLeft aria-hidden="true" size={17} />
+          {t('backToList')}
+        </a>
+        {canAct && (
+          <a className="button" href={editPath(document.key, record.id)}>
+            <Pencil aria-hidden="true" size={16} />
+            {t('edit')}
+          </a>
+        )}
+        {/* While something is being asked for, the actions wait: one thing at a time. */}
+        {!asking &&
+          accountFields.map((field) => (
+            <span key={field.name} className="action-group">
+              <button type="button" disabled={sending} onClick={() => setAsking({ kind: 'assign', field })}>
+                {accountFields.length > 1 ? `${t('assign')}: ${field.label}` : t('assign')}
+              </button>
+              {assigned(field) !== me && (
+                <button type="button" disabled={sending} onClick={() => void direct({ [field.name]: me })}>
+                  {accountFields.length > 1 ? `${t('take')}: ${field.label}` : t('take')}
+                </button>
+              )}
+            </span>
+          ))}
+        {/* The first transition declared from this state is the main action, and goes last. */}
+        {!asking &&
+          [...transitions].reverse().map((transition, index, all) => (
+            <button
+              key={transition.to}
+              type="button"
+              className={index === all.length - 1 ? 'primary' : undefined}
+              disabled={sending}
+              onClick={() => move(transition)}
+            >
+              {transition.label}
+            </button>
+          ))}
+      </ScreenHeader>
+
+      <p role="status" className="visually-hidden">
+        {said}
+      </p>
+
+      {problem && (
+        <Notice tone={problem.kind === 'failed' ? 'danger' : 'warning'} role="alert">
+          <p>{problem.kind === 'failed' ? problem.reason : t(problem.kind === 'conflict' ? 'changedElsewhere' : 'finalState')}</p>
+          {problem.kind !== 'failed' && (
+            <button type="button" onClick={onReload}>
+              {t('reload')}
+            </button>
+          )}
+        </Notice>
+      )}
+
+      {asking?.kind === 'transition' && (
+        <TransitionForm
+          key={asking.transition.to}
+          asking={asking}
+          record={record}
+          sending={sending}
+          onSend={(values) => change({ status: asking.transition.to, ...values })}
+          onCancel={cancel}
+        />
+      )}
+      {asking?.kind === 'assign' && (
+        <AssignForm
+          key={asking.field.name}
+          documentKey={document.key}
+          field={asking.field}
+          current={assigned(asking.field) ?? ''}
+          sending={sending}
+          onSend={(account) => change({ [asking.field.name]: account || null })}
+          onCancel={cancel}
+        />
+      )}
+
+      <dl className="record panel">
+        {document.fields.map((field) => (
+          <div key={field.name}>
+            <dt>{field.label}</dt>
+            <dd className={field.type === 'long_text' ? 'long-text' : undefined}>
+              <FieldValue field={field} value={record[field.name]} />
+            </dd>
+          </div>
+        ))}
+      </dl>
+
+      {document.canReadHistory && <History documentKey={document.key} id={record.id} moves={moves} />}
+    </>
+  )
+}
+
+/** A field of the record as it was left, in words: its label and what it holds now. */
+function shownChange(document: DocumentDescription, record: DocumentRecord, name: string): string {
+  const field = document.fields.find((known) => known.name === name)
+  if (!field) return ''
+  const value = record[name]
+  const text =
+    value === null || value === undefined || value === ''
+      ? t('nothing')
+      : typeof value === 'object'
+        ? nameOf(value)
+        : (field.options?.find((option) => option.value === value)?.label ?? String(value))
+  return t('changeOf', { label: field.label, value: text })
+}
+
+interface TransitionFormProps {
+  asking: Extract<Asking, { kind: 'transition' }>
+  record: DocumentRecord
+  sending: boolean
+  onSend: (values: Record<string, string>) => Promise<FieldError[]>
+  onCancel: () => void
+}
+
+/** The fields a state requires, asked for before the transition is sent. Empty, it does not move. */
+function TransitionForm({ asking, record, sending, onSend, onCancel }: TransitionFormProps) {
+  const fields = asking.fields.map((field) => ({ ...field, required: true, readOnly: false }))
+  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(fields.map((field) => [field.name, textOf(record, field.name)])))
+  const [errors, setErrors] = useState<FieldError[]>([])
+  const [problem, setProblem] = useState('')
+  const form = useRef<HTMLFormElement>(null)
+  // What is asked for takes the cursor: the button that asked is no longer on the screen.
+  useEffect(() => {
+    form.current?.querySelector<HTMLElement>('input, textarea, select')?.focus()
+  }, [])
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    if (holdBack(form.current, fields.map((field) => field.name), values, { setErrors, setProblem })) return
+    setErrors([])
+    setProblem('')
+    const rejected = await onSend(values)
+    if (rejected.length === 0) return
+    setErrors(rejected)
+    setProblem(t('saveRejected'))
+    const first = rejected.find((error) => fields.some((field) => field.name === error.field))
+    if (first) focusField(form.current, first.field)
+  }
+
+  const orphans = errors.filter((error) => fields.every((field) => field.name !== error.field))
+  const said = standingProblem(problem, errors, values)
+
+  return (
+    <form ref={form} onSubmit={submit} noValidate className="form boxed">
+      {said && (
+        <Notice tone="danger" role="alert" className="form-problem">
+          <p>{said}</p>
+          {orphans.map((error) => (
+            <p key={error.field}>{describeError(error)}</p>
+          ))}
+        </Notice>
+      )}
+      {fields.map((field) => {
+        const error = standing(errors, values[field.name] ?? '').find((e) => e.field === field.name)
+        return (
+          <FieldInput
+            key={field.name}
+            field={field}
+            value={values[field.name] ?? ''}
+            error={error && describeError(error, field)}
+            onChange={(value) => setValues((current) => ({ ...current, [field.name]: value }))}
+          />
+        )
+      })}
+      <div className="form-actions">
+        <button type="submit" className="primary" disabled={sending}>
+          {asking.transition.label}
+        </button>
+        <button type="button" onClick={onCancel}>
+          {t('cancel')}
+        </button>
+      </div>
+    </form>
+  )
+}
+
+interface AssignFormProps {
+  documentKey: string
+  field: FieldDescription
+  current: string
+  sending: boolean
+  onSend: (account: string) => Promise<FieldError[]>
+  onCancel: () => void
+}
+
+/** Whom the record is left with: one of the accounts the field accepts, or nobody when it may stay empty. */
+function AssignForm({ documentKey, field, current, sending, onSend, onCancel }: AssignFormProps) {
+  const load = useLoad(`${documentKey}/${field.name}/accounts`, () => api.fieldAccounts(documentKey, field.name))
+  const [chosen, setChosen] = useState(current)
+  const [rejected, setRejected] = useState<FieldError[]>([])
+  const id = `assign-${field.name}`
+
+  return (
+    <Loaded load={load}>
+      {(accounts) => {
+        // What is shown is what is sent: whoever had the record may no longer be one of the accounts.
+        const shown = accounts.some((account) => account.id === chosen) ? chosen : field.required ? (accounts[0]?.id ?? '') : ''
+        return (
+        <form
+          className="form boxed"
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault()
+            void onSend(shown).then(setRejected)
+          }}
+        >
+          <div className="field">
+            <FieldLabel htmlFor={id} required={field.required}>
+              {field.label}
+            </FieldLabel>
+            <select
+              id={id}
+              name={field.name}
+              value={shown}
+              // What is asked for takes the cursor: the button that asked is no longer on the screen.
+              autoFocus
+              aria-invalid={rejected.length > 0 ? true : undefined}
+              aria-describedby={rejected.length > 0 ? `${id}-error` : undefined}
+              onChange={(event) => {
+                setChosen(event.target.value)
+                setRejected([])
+              }}
+            >
+              {!field.required && <option value="">{t('unassigned')}</option>}
+              {accounts.map((account) => (
+                <option key={account.id} value={account.id}>
+                  {nameOf(account)}
+                </option>
+              ))}
+            </select>
+            {rejected.length > 0 && (
+              <p className="field-error" id={`${id}-error`}>
+                {describeError(rejected[0]!)}
+              </p>
+            )}
+          </div>
+          <div className="form-actions">
+            <button type="submit" className="primary" disabled={sending}>
+              {t('assign')}
+            </button>
+            <button type="button" onClick={onCancel}>
+              {t('cancel')}
+            </button>
+          </div>
+        </form>
+        )
+      }}
+    </Loaded>
+  )
+}
+
+/** The history of the record as a timeline. Only drawn, and only asked for, with the permission to read it. */
+function History({ documentKey, id, moves }: { documentKey: string; id: string; moves: number }) {
+  const load = useLoad(`${documentKey}/${id}/history/${moves}`, () => api.history(documentKey, id))
+  return (
+    <section className="panel" aria-label={t('history')}>
+      <h2>{t('history')}</h2>
+      <Loaded load={load}>
+        {(entries) => (
+          <>
+            <Activity entries={entries} />
+            {entries.length >= HISTORY_LIMIT && <p className="hint activity-limit">{t('historyLimit', { n: HISTORY_LIMIT })}</p>}
+          </>
+        )}
+      </Loaded>
+    </section>
+  )
+}
