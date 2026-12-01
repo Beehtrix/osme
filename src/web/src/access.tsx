@@ -469,7 +469,7 @@ export function PasswordForm({ onDone, cancelHref }: { onDone: (state: SignedIn)
   }
 
   return (
-    <form ref={send.form} onSubmit={submit} noValidate className="form">
+    <form ref={send.form} onSubmit={submit} noValidate className={cancelHref ? 'form boxed' : 'form'}>
       <FormProblem problem={send.problem} />
       <TextField
         name="current_password"
@@ -524,7 +524,7 @@ export function TemporaryPasswordScreen({ company, onDone, onLeave }: { company?
         </button>
       }
     >
-      <div className="form">
+      <div className="panel door-panel form">
         <div>
           <h1>{t('passwordTitle')}</h1>
           <p className="lead" role="status">

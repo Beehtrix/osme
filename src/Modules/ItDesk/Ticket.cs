@@ -22,6 +22,6 @@ public sealed class Ticket
     public string? Description { get; set; }
 
     [Field("Prioridad", Required = true, Options = ["low", "normal", "high"],
-        OptionLabels = ["Baja", "Normal", "Alta"], OptionTones = ["info", "warning", "danger"], Default = "normal")]
+        OptionLabels = ["Baja", "Normal", "Alta"], OptionTones = ["info", "neutral", "danger"], Default = "normal")]
     public string Priority { get; set; } = "normal";
 }

@@ -8,7 +8,7 @@ import { NEW_ROLE_PATH, rolePath, ROLES_PATH } from './paths'
 import { focusField, missingRequired } from './required'
 import { Loaded } from './screens'
 import { ScreenHeader } from './shell'
-import { Notice, Tag } from './ui'
+import { Notice, ScreenMessage, Tag } from './ui'
 import { useLoad } from './useLoad'
 
 const USERS_VIEW = 'core.users'
@@ -90,7 +90,7 @@ export function RoleScreen({ id }: { id: string | null }) {
     <Loaded load={load}>
       {([roles, catalog]) => {
         const role = id === null ? null : roles.find((candidate) => candidate.id === id)
-        if (role === undefined) return <p role="alert">{t('notFound')}</p>
+        if (role === undefined) return <ScreenMessage tone="warning" role="alert"><p>{t('notFound')}</p></ScreenMessage>
         return <RoleForm key={role?.id ?? 'new'} initial={role} catalog={catalog} />
       }}
     </Loaded>

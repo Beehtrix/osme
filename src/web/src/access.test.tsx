@@ -79,6 +79,8 @@ test('with a temporary password the only screen is the one that changes it', asy
   render(<App />)
 
   expect(await screen.findByText('Tu contraseña es temporal. Cámbiala para continuar.')).toBeInTheDocument()
+  // Like the entrance, it goes in a card.
+  expect(screen.getByRole('heading', { name: 'Cambiar contraseña' }).closest('.door-panel')).toHaveClass('panel')
   expect(screen.getByLabelText('Contraseña actual')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Salir' })).toBeInTheDocument()
   expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
@@ -904,6 +906,8 @@ test('a signed-in account changes its own password from inside the application a
   expect(await screen.findByRole('heading', { name: 'Cambiar contraseña' })).toBeInTheDocument()
   expect(screen.getByRole('navigation', { name: 'Secciones' })).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Cancelar' })).toHaveAttribute('href', '#/sample.request')
+  // Inside the application a form goes in a card with its buttons in a strip at the foot (decision 0032, proposal 12).
+  expect(screen.getByRole('button', { name: 'Cambiar contraseña' }).closest('form')).toHaveClass('form', 'boxed')
 
   await userEvent.type(screen.getByLabelText('Contraseña actual'), 'Abcdef1!')
   await userEvent.type(screen.getByLabelText('Contraseña nueva'), 'Ghijkl2?')

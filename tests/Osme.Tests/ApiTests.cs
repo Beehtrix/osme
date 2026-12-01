@@ -84,7 +84,7 @@ public class ApiTests
         // What lets a person recognise the document at a glance: its plural, what it is for, its icon and the tone of each option.
         Assert.Equal(("Tickets", "ticket"), (data.GetProperty("pluralLabel").GetString(), data.GetProperty("icon").GetString()));
         Assert.False(string.IsNullOrEmpty(data.GetProperty("description").GetString()));
-        Assert.Equal(["info", "warning", "danger"], fields["priority"].GetProperty("options").EnumerateArray().Select(o => o.GetProperty("tone").GetString()));
+        Assert.Equal(["info", "neutral", "danger"], fields["priority"].GetProperty("options").EnumerateArray().Select(o => o.GetProperty("tone").GetString()));
 
         var listed = await Send(client, HttpMethod.Get, "/api/meta");
         var first = listed.Body.GetProperty("data")[0];

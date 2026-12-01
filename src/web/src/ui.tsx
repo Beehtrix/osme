@@ -1,10 +1,27 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 import { CircleCheck, FileText, Info, type LucideIcon, OctagonAlert, TriangleAlert } from 'lucide-react'
-import { type ReactNode, useEffect, useState } from 'react'
+import { createElement, type ReactNode, useEffect, useSyncExternalStore } from 'react'
 import type { Tone } from './api'
 
 // The pieces every screen is made of (decision 0032). Each one says what matters at a glance:
 // what a thing is, in which state it is and what there is to do.
+
+// The icons already fetched, so that the next screen paints them at once instead of the generic one first.
+// Every place that shows an icon listens: one that arrives for a place reaches all that name it.
+const fetched = new Map<string, LucideIcon>()
+const listeners = new Set<() => void>()
+
+function listen(notify: () => void) {
+  listeners.add(notify)
+  return () => {
+    listeners.delete(notify)
+  }
+}
+
+function arrived(name: string, icon: LucideIcon) {
+  fetched.set(name, icon)
+  for (const notify of [...listeners]) notify()
+}
 
 /**
  * The icon a document declares, by its name in the icon set. The set is large, so it is fetched
@@ -13,25 +30,24 @@ import type { Tone } from './api'
  * the time the fetch takes: a module can never break a screen with it.
  */
 export function DocumentIcon({ name, size = 18 }: { name?: string | null; size?: number }) {
-  const [found, setFound] = useState<{ name: string; Icon: LucideIcon } | null>(null)
+  // What is painted is read from the icons already fetched: a name that changes in the same place
+  // finds its icon at once, and so does a place painted while another was fetching the same one.
+  const icon = useSyncExternalStore(listen, () => (name ? fetched.get(name) : undefined))
 
   useEffect(() => {
-    if (!name) return
-    let current = true
+    if (!name || fetched.has(name)) return
     import('lucide-react/dynamicIconImports')
-      .then((set) => (set.default as Record<string, (() => Promise<{ default: LucideIcon }>) | undefined>)[name]?.())
-      .then((icon) => {
-        if (current && icon) setFound({ name, Icon: icon.default })
+      // Only a name of the set itself: "constructor" and the like are in every object and are no icons.
+      .then((set) => (Object.hasOwn(set.default, name) ? (set.default as Record<string, () => Promise<{ default: LucideIcon }>>)[name]!() : undefined))
+      .then((found) => {
+        if (found?.default) arrived(name, found.default)
       })
       // Without the icon the screen works the same.
       .catch(() => undefined)
-    return () => {
-      current = false
-    }
   }, [name])
 
-  const Icon = found && found.name === name ? found.Icon : FileText
-  return <Icon aria-hidden="true" size={size} />
+  // An icon of the set is a component made once, outside any paint; here one is only chosen.
+  return createElement(icon ?? FileText, { 'aria-hidden': true, size })
 }
 
 /**
@@ -97,13 +113,25 @@ export function EmptyState({ icon, title, children }: { icon: ReactNode; title: 
   )
 }
 
+/**
+ * The first letter of a word as a person reads it: a flag or a letter with a combining accent is
+ * one letter, though it is several characters. A browser without `Intl.Segmenter` takes the first
+ * whole character instead.
+ */
+function firstLetter(word: string): string {
+  if (typeof Intl.Segmenter === 'function') {
+    for (const { segment } of new Intl.Segmenter().segment(word)) return segment
+  }
+  return [...word][0]!
+}
+
 /** The first letters of a name, for where a person is shown small. */
 export function Initials({ name }: { name: string }) {
   const letters = name
     .split(/\s+/)
     .filter(Boolean)
     .slice(0, 2)
-    .map((word) => word[0]!.toUpperCase())
+    .map((word) => firstLetter(word).toUpperCase())
     .join('')
   return (
     <span className="initials" aria-hidden="true">

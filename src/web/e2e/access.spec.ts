@@ -13,6 +13,11 @@ test('from an empty installation to a requester who only sees their own tickets'
 
   // An empty installation shows the entrance. The system account gets in with the temporary
   // password the server wrote to its console, and the only thing it can do is change it.
+  // The icon of the tab is served by the installation, before any session.
+  const icon = await page.request.get('/favicon.svg')
+  expect(icon.status()).toBe(200)
+  expect(icon.headers()['content-type']).toContain('image/svg+xml')
+
   const temporary = takeTemporarySystemPassword()
   await signIn(page, system.username, temporary)
   await expect(page.getByText('Tu contraseña es temporal. Cámbiala para continuar.')).toBeVisible()

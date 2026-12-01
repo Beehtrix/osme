@@ -94,9 +94,10 @@ function Application({ account, onSignOut, onChanged }: { account: SignedIn; onS
 
   const documents = load.state.data[0]
   const document = documents.find((candidate) => candidate.key === section)
-  const detail = rest === 'new' ? t('create') : undefined
 
   let screen
+  // Whether the section in sight has records under it. Where it has none, what follows in the address is not a record.
+  let hasRecords = false
   if (section === 'password') {
     screen = (
       <>
@@ -111,12 +112,15 @@ function Application({ account, onSignOut, onChanged }: { account: SignedIn; onS
       </>
     )
   } else if (section === 'users' && can(account, VIEW.users)) {
+    hasRecords = true
     screen = rest === '' ? <UsersScreen /> : rest === 'new' ? <NewUserScreen /> : <UserScreen key={`${rest}/${action}`} id={rest} action={action} />
   } else if (section === 'roles' && can(account, VIEW.roles)) {
+    hasRecords = true
     screen = rest === '' ? <RolesScreen /> : <RoleScreen key={rest} id={rest === 'new' ? null : rest} />
   } else if (section === 'access-settings' && can(account, VIEW.settings)) {
     screen = <SettingsScreen />
   } else if (document) {
+    hasRecords = true
     const canCreate = can(account, `${document.key}.create`)
     screen =
       rest === '' ? (
@@ -139,8 +143,10 @@ function Application({ account, onSignOut, onChanged }: { account: SignedIn; onS
     screen = <ScreenMessage tone="info"><p>{t('noDocuments')}</p></ScreenMessage>
   }
 
+  const detail = hasRecords && rest === 'new' ? t('create') : undefined
+
   return (
-    <Frame account={account} groups={groups} section={section} detail={detail} onSignOut={onSignOut}>
+    <Frame account={account} groups={groups} section={section} detail={detail} nested={hasRecords && rest !== ''} onSignOut={onSignOut}>
       {screen}
     </Frame>
   )

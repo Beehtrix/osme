@@ -65,9 +65,14 @@ El sistema SHALL ofrecer en la barra superior un buscador que filtra las opcione
 
 ### Requirement: Las migas empiezan en el módulo
 
-El sistema SHALL mostrar las migas de pan sobre el título de la pantalla, empezando por el módulo y siguiendo por la opción. Las migas NO SHALL repetir el nombre de la empresa, que está en la barra superior.
+El sistema SHALL mostrar las migas de pan sobre el título de la pantalla, empezando por el módulo y siguiendo por la opción. Las migas NO SHALL repetir el nombre de la empresa, que está en la barra superior. Dentro de un registro de la opción, la opción SHALL ser un enlace a su lista y NO SHALL marcarse como la página actual.
 
 #### Scenario: Migas de una lista
 - **WHEN** una cuenta abre la lista de un documento
 - **THEN** las migas dicen el módulo y el documento, y no la empresa
 - **AND** la barra superior dice el nombre de la empresa
+
+#### Scenario: Migas dentro de un registro
+- **WHEN** una cuenta abre un registro de un documento
+- **THEN** la miga del documento es un enlace a su lista
+- **AND** ninguna miga se marca como la página actual

@@ -26,3 +26,10 @@ test('the typography is served by the installation, with its licence next to it'
   expect(fonts).toEqual(expect.arrayContaining(['./fonts/OFL.txt', './fonts/public-sans-latin-wght-normal.woff2', './fonts/public-sans-latin-ext-wght-normal.woff2']))
   expect(sources['./styles.css']).toContain("url('./fonts/public-sans-latin-wght-normal.woff2')")
 })
+
+test('the tab of the browser carries the icon of OSME, served by the installation', () => {
+  const served = Object.keys(import.meta.glob('../public/*'))
+
+  expect(sources['../index.html']).toContain('<link rel="icon" type="image/svg+xml" href="/favicon.svg" />')
+  expect(served).toContain('../public/favicon.svg')
+})
