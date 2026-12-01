@@ -1,6 +1,6 @@
 # 0037 — Releases: uno por entrega, numerados en 0.x
 
-Fecha: 2026-11-30 · Estado: decidido · Decidió: DataDave-Dev · Relacionado: [proceso de releases](../proceso/releases.md), [0028](0028-proceso-de-calidad.md), [0011](0011-comunidad-e-idiomas.md), [0018](0018-firma-del-instalador.md), [Scrum](../proceso/scrum.md)
+Fecha: 2026-11-30 · Estado: decidido; de "Notas", el idioma de cada archivo y el orden los reemplaza [0038](0038-ingles-primero-en-github.md) · Decidió: DataDave-Dev · Relacionado: [proceso de releases](../proceso/releases.md), [0028](0028-proceso-de-calidad.md), [0011](0011-comunidad-e-idiomas.md), [0018](0018-firma-del-instalador.md), [Scrum](../proceso/scrum.md)
 
 ## Decisión
 

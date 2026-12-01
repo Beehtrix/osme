@@ -1,35 +1,35 @@
-name: Propuesta / Proposal
-description: Funcionalidad nueva o cambio de comportamiento. / New functionality or a change in behavior.
+name: Proposal / Propuesta
+description: New functionality or a change in behavior. / Funcionalidad nueva o cambio de comportamiento.
 labels: [enhancement]
 body:
   - type: markdown
     attributes:
       value: |
-        La funcionalidad nueva pasa por un change de OpenSpec. Esta propuesta es el primer paso: va antes de escribir código. Ver [CONTRIBUTING.md](https://github.com/DataDave-Dev/osme/blob/main/CONTRIBUTING.md).
+        New functionality goes through an OpenSpec change. This proposal is the first step: it comes before writing code. See [CONTRIBUTING.md](https://github.com/DataDave-Dev/osme/blob/main/CONTRIBUTING.md).
 
-        New functionality goes through an OpenSpec change. This proposal is the first step: it comes before writing code. See [CONTRIBUTING.en.md](https://github.com/DataDave-Dev/osme/blob/main/CONTRIBUTING.en.md).
+        La funcionalidad nueva pasa por un change de OpenSpec. Esta propuesta es el primer paso: va antes de escribir código. Ver [CONTRIBUTING.es.md](https://github.com/DataDave-Dev/osme/blob/main/CONTRIBUTING.es.md).
   - type: textarea
     id: problem
     attributes:
-      label: Qué problema resuelve / What problem it solves
-      description: Quién lo tiene y en qué situación. / Who has it and in what situation.
+      label: What problem it solves / Qué problema resuelve
+      description: Who has it and in what situation. / Quién lo tiene y en qué situación.
     validations:
       required: true
   - type: textarea
     id: proposal
     attributes:
-      label: Qué propones / What you propose
-      description: Lo que la persona podría hacer al terminar, no cómo se programa. / What the person could do once it is done, not how it is coded.
+      label: What you propose / Qué propones
+      description: What the person could do once it is done, not how it is coded. / Lo que la persona podría hacer al terminar, no cómo se programa.
     validations:
       required: true
   - type: input
     id: module
     attributes:
-      label: Módulo o fase / Module or phase
-      description: Si lo sabes. / If you know it.
+      label: Module or phase / Módulo o fase
+      description: If you know it. / Si lo sabes.
   - type: checkboxes
     id: build
     attributes:
-      label: ¿Quieres construirlo? / Do you want to build it?
+      label: Do you want to build it? / ¿Quieres construirlo?
       options:
-        - label: Sí, quiero trabajar en esto. / Yes, I want to work on this.
+        - label: Yes, I want to work on this. / Sí, quiero trabajar en esto.
