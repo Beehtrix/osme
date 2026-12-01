@@ -1,6 +1,6 @@
 # Trazabilidad escenario → prueba · campos obligatorios
 
-Fecha: 2026-12-01 · Hecha por el agente que construyó · Pide: [proceso de calidad](../../../documents/proceso/calidad.md), criterio 4
+Fecha: 2026-12-01 · Hecha por el agente que construyó · Pide: [proceso de calidad](../../../../documents/proceso/calidad.md), criterio 4
 
 De los 20 escenarios de las specs de este change (7 de `pantallas-genericas`, 8 de `primer-arranque`, 5 de `sesion-y-cuentas`), los 20 nombran su prueba; ninguno parcial ni sin prueba. Todas corrieron el 2026-12-01 sobre el código final: componentes 171 de 171, navegador 6 de 6, servidor 510 de 510 (`tasks.md`, tareas 5.1 y 6.1).
 
@@ -15,7 +15,7 @@ Rutas: servidor en `tests/Osme.Tests/`, componentes en `src/web/src/`, navegador
 | El formulario de alta se dibuja a partir de la descripción | Un campo nuevo aparece sin tocar la interfaz | `screens.test.tsx › the form has one control per writable field…` y `› the list shows the records in the order received, with the columns of the description` (el documento `sample.request` solo existe en la descripción que la prueba sirve: la interfaz no tiene ningún archivo suyo); en el servidor, `DocumentStoreTests › A_second_start_with_one_more_field_keeps_the_records` | cubierto |
 | Guardar muestra el resultado, sea éxito o rechazo | Alta aceptada | `screens.test.tsx › an accepted record leads to the list with the new record on top`; `e2e/ticket.spec.ts › a ticket raised in the browser shows up on top of the list` | cubierto |
 | Guardar muestra el resultado, sea éxito o rechazo | Falta un campo obligatorio | `screens.test.tsx › a record without something required is not sent: the field says so, takes the cursor and clears once filled` (motivo, cursor, lo demás se conserva, botón activo, ningún POST); `e2e/ticket.spec.ts › a ticket without a title is not saved and the title is marked as required` (nada que no sea lectura sale hacia el servidor) | cubierto |
-| Guardar muestra el resultado, sea éxito o rechazo | Alta rechazada por el servidor | `screens.test.tsx › a rejected record marks the field with the reason and keeps what was typed` | cubierto |
+| Guardar muestra el resultado, sea éxito o rechazo | Alta rechazada (por el servidor, con todos los obligatorios llenos) | `screens.test.tsx › a rejected record marks the field with the reason and keeps what was typed` | cubierto |
 | Guardar muestra el resultado, sea éxito o rechazo | Doble clic en guardar | `screens.test.tsx › saving twice in a row creates a single record` | cubierto |
 
 ## primer-arranque

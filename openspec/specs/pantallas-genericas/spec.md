@@ -2,9 +2,7 @@
 
 ## Purpose
 TBD - created by archiving change c0-1-1-un-ticket-de-punta-a-punta. Update Purpose after archive.
-
 ## Requirements
-
 ### Requirement: La lista de un documento se dibuja a partir de su descripción
 
 La interfaz SHALL mostrar, para cualquier documento, una lista de sus registros cuyas columnas salen de la descripción que publica el servidor, sin código de pantalla propio de ese documento.
@@ -28,6 +26,8 @@ Mientras los datos cargan, la interfaz SHALL indicarlo. Cuando no haya registros
 
 La interfaz SHALL mostrar, para cualquier documento, un formulario de alta con un control por cada campo que se puede capturar, elegido según el tipo del campo, con su etiqueta y con los obligatorios señalados.
 
+La interfaz SHALL señalar cada campo obligatorio con un asterisco rojo junto a su etiqueta, y SHALL decir a los lectores de pantalla que el campo es obligatorio. La interfaz NO SHALL rotular un campo obligatorio con la palabra "obligatorio".
+
 Los campos de solo lectura NO SHALL aparecer como capturables en el alta.
 
 Cada control SHALL poder usarse solo con teclado y SHALL tener su etiqueta asociada.
@@ -35,7 +35,11 @@ Cada control SHALL poder usarse solo con teclado y SHALL tener su etiqueta asoci
 #### Scenario: Formulario de un documento
 - **WHEN** se abre el alta de un documento
 - **THEN** aparece un control por cada campo capturable, del tipo que corresponde
-- **AND** los campos obligatorios están señalados
+- **AND** cada campo obligatorio lleva un asterisco junto a su etiqueta y ninguno el texto "(obligatorio)"
+
+#### Scenario: Campo que puede quedar vacío
+- **WHEN** se abre el alta de un documento que tiene un campo no obligatorio
+- **THEN** ese campo no lleva asterisco
 
 #### Scenario: Un campo nuevo aparece sin tocar la interfaz
 - **WHEN** a la declaración de un documento se le agrega un campo y se recarga la pantalla
@@ -46,15 +50,23 @@ Cada control SHALL poder usarse solo con teclado y SHALL tener su etiqueta asoci
 
 Al guardar, la interfaz SHALL llevar a la lista con el registro nuevo visible cuando el servidor acepte, y SHALL mostrar junto a cada campo el motivo del rechazo cuando el servidor rechace, conservando lo ya capturado.
 
+La interfaz NO SHALL enviar un formulario al que le falte un campo obligatorio: SHALL marcar cada obligatorio vacío con el motivo, SHALL poner el cursor en el primero y SHALL conservar lo capturado. El botón de guardar SHALL seguir activo.
+
 La interfaz NO SHALL permitir un segundo envío mientras el primero no haya terminado.
 
 #### Scenario: Alta aceptada
 - **WHEN** se llena el formulario correctamente y se guarda
 - **THEN** se muestra la lista y el registro nuevo aparece arriba
 
-#### Scenario: Alta rechazada
+#### Scenario: Falta un campo obligatorio
 - **WHEN** se guarda el formulario sin un campo obligatorio
-- **THEN** el campo faltante queda señalado con el motivo
+- **THEN** el campo faltante queda señalado con "Este dato es obligatorio." y el cursor queda en él
+- **AND** no se envía nada al servidor
+- **AND** lo capturado en los demás campos no se pierde
+
+#### Scenario: Alta rechazada
+- **WHEN** se guarda el formulario con todos los obligatorios y el servidor rechaza un campo
+- **THEN** el campo rechazado queda señalado con el motivo
 - **AND** lo capturado en los demás campos no se pierde
 
 #### Scenario: Doble clic en guardar
@@ -268,3 +280,4 @@ El sistema SHALL mostrar las migas de pan sobre el título de la pantalla, empez
 - **WHEN** una cuenta abre un registro de un documento
 - **THEN** la miga del documento es un enlace a su lista
 - **AND** ninguna miga se marca como la página actual
+
