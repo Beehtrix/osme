@@ -1,6 +1,6 @@
 # Trazabilidad escenario → prueba · la aplicación estrena componentes
 
-Fecha: 2026-11-30 · Hecha por el agente que construyó · Pide: [proceso de calidad](../../../documents/proceso/calidad.md), criterio 4
+Fecha: 2026-11-30 · Hecha por el agente que construyó · Pide: [proceso de calidad](../../../../documents/proceso/calidad.md), criterio 4
 
 De los 20 escenarios de las specs de este change (8 de `motor-de-documentos`, 12 de `pantallas-genericas`), los 20 quedan cubiertos; ninguno parcial ni sin prueba. Las pruebas se corrieron el 2026-11-30: ver `tasks.md`, tareas 2.3 y 8.1.
 
