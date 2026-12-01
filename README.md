@@ -20,13 +20,38 @@
   English · <a href="README.es.md">Español</a>
 </p>
 
-- **Separate modules.** Each module installs on its own and works alone, even next to another ERP the company already runs.
-- **The system adapts to the company**, not the other way around: on-screen configuration for the common cases and installable extensions for the rest.
+<table>
+  <tr>
+    <td><img src="documents/imagenes/tickets.png" alt="Ticket list of the internal IT module"></td>
+    <td><img src="documents/imagenes/usuarios.png" alt="Users with their roles and the state of each account"></td>
+  </tr>
+  <tr>
+    <td><img src="documents/imagenes/alta-inicial.png" alt="Step-by-step initial setup: company and administrator account"></td>
+    <td><img src="documents/imagenes/entrada.png" alt="Sign-in screen with the IT Desk logo"></td>
+  </tr>
+</table>
+
+## Why OSME
+
+This is what OSME sets out to be. Most of it is the plan, not yet the product: what already runs is under [Status](#status).
+
+- **It lives next to the ERP you already have.** Each module installs on its own and works alone. Each one brings a documented public API, event notifications (webhooks) and Excel/CSV import and export.
+- **It adapts to the company without touching the module.** A document (ticket, invoice, journal entry) is declared once, and its table, validation, API, form, list and change log come from that. Common cases are configured on screen; the rest goes into installable extensions that an update does not overwrite.
+- **You install it wherever you decide.** The project runs no cloud: an installation is one company with its own database, in the office or on a server you rent. The goal of phase 0 is a double-click Windows installer for non-technical people.
+- **Deep localization for Mexico and Latin America.** The core is fiscally neutral; each country's tax rules go in their own package. Mexico comes first.
 - **No paid edition.** Every official module is free and complete.
 
 ## Status
 
-Under construction. The first two end-to-end slices run: the server loads the internal IT module and a ticket can be filed from the browser (change `0-1-1`), and people sign in with a username and password, with accounts, roles and per-module permissions (change `0-2-1`). The server answers the whole local network, over an encrypted connection (HTTPS) only.
+Under construction. What runs end to end today:
+
+- Sign-in with username and password; accounts, editable roles and per-module permissions.
+- Step-by-step initial setup: company and first administrator account.
+- Internal IT module: a ticket is filed from the browser, taken or assigned, edited, and moved through its states (open, in progress, resolved, closed), with its history in view.
+- Change log: every creation and every edit is recorded with who, when and what changed, and exports to CSV or Excel.
+- The server answers the whole local network, over an encrypted connection (HTTPS) only.
+
+Next in release 0.1: discussing a ticket (comments, internal notes and attachments), configurable catalogs, two languages and a phone layout, and the Windows installer (changes `0-3-3`, `0-3-2`, `0-4-1` and `0-5-1`). The interface is in Spanish only for now.
 
 There is no installable release yet.
 
@@ -48,6 +73,15 @@ OSME is an open community project. There are four doors, depending on what you k
 | **A translator or documentation writer** | The documentation is in Spanish and the English version is missing: issues labeled [`documentation`](https://github.com/DataDave-Dev/osme/labels/documentation) |
 | **An ERP or business person** (accounting, warehouse, purchasing, IT) | Tell us how your company does it, in [Discussions](https://github.com/DataDave-Dev/osme/discussions). No programming needed |
 | **A module or country localization author** | External modules cannot be built yet: the public interface for extensions does not exist. Sign up in [Discussions](https://github.com/DataDave-Dev/osme/discussions) and say what you need |
+
+Good places to start today (these issues are written in Spanish; ask in English if you prefer):
+
+- [#39](https://github.com/DataDave-Dev/osme/issues/39) — identifier validation accepts a trailing line break (.NET).
+- [#34](https://github.com/DataDave-Dev/osme/issues/34) — account creation marks its finished steps with styling only (React, accessibility).
+- [#44](https://github.com/DataDave-Dev/osme/issues/44) — on an account's detail page, Deactivate hides the temporary password without clearing what was typed (React).
+- [#11](https://github.com/DataDave-Dev/osme/issues/11) to [#17](https://github.com/DataDave-Dev/osme/issues/17) — translate one document of `documents/` into English, one per issue.
+
+Questions? Ask on [Discord](https://discord.gg/RMKhNJr2CF) or in [Discussions](https://github.com/DataDave-Dev/osme/discussions).
 
 Before sending anything, read the [contributing guide](CONTRIBUTING.md) and the [code of conduct](CODE_OF_CONDUCT.md).
 
@@ -84,35 +118,9 @@ To work on the UI with hot reload: `pnpm --dir src/web dev` (proxies `/api` to t
 
 ### Signing in for the first time
 
-The server only answers over `https://`; typing `http://` does not connect.
+Open `https://localhost:5080` (`https://` only), accept the browser warning for the installation's own certificate, and sign in as `system` with the temporary password the server writes once to its console. Next comes the initial setup: company and administrator account, in four steps.
 
-1. **Open `https://localhost:5080`** on the server machine. From another computer or phone on the same network, use that machine's name or IP address: `https://<name-or-ip>:5080`.
-2. **The browser shows a warning.** The connection is encrypted with a certificate of the installation's own, which the server generates on its first start (it is kept in `src/Host/data/`) and which no authority signed; that is why the browser does not recognize it. In Chrome and Edge: **Advanced** and then **Proceed to localhost (unsafe)**; the exact words change with the browser's language. In Firefox: **Advanced** and then **Accept the Risk and Continue**.
-
-   ![Browser warning for the installation's own certificate](documents/imagenes/advertencia-certificado.png)
-
-3. **Sign in with the system account.** Every installation has an administration account, `system`, which the server creates on startup. Its temporary password appears only once, in the server console (and in its log):
-
-   ```
-   crit: Osme.Host[0]
-         Access: temporary password of the system account system, written this once; whoever signs in with it must change it: xxxxx-xxxxx-xxxxx-xxxxx
-   ```
-
-   Type `system` and that password, with its hyphens, on the sign-in screen. The only thing it allows is changing it for one of your own. It works from any computer on the network: whoever has it read the server console.
-4. **Initial setup.** While the installation has no company, the next thing `system` sees asks, in four steps with a review at the end, for the company name and the details of the administrator's personal account. It is done only once. When it finishes, `system` is still the one signed in; the person signs in afterwards with the username and password entered there.
-
-#### The system account
-
-- **It cannot be deactivated or stripped of its roles**, and it shows up in Users with no actions. That way the installation is never left without someone to administer it, even if every administrator is deactivated.
-- **When updating an installation that already had a company**, the first start creates `system` and writes its temporary password to the console, just like on a new installation. The company and the other accounts do not change. It is a good idea to sign in with it and change its password right then.
-- **If its password is lost**, or the temporary one before it was used, start the server once with `--reset-system-password`:
-
-  ```sh
-  dotnet run --project src/Host -- --reset-system-password
-  ```
-
-  The server writes a new temporary password to the console, closes the sessions of `system`, lifts its lockout for failed attempts if it had one, and keeps starting. Later starts go without the argument. It is written exactly and with no value: with something similar (`--reset-system-password=true`) the server does not start and says how it goes.
-- **If an earlier installation has a person's account with the username `system`**, the server does not start and says so in the console: that username is reserved.
+Step by step, and what to do if that password is lost: [first start](documents/guias/primer-arranque.md) (Spanish).
 
 ## Tests
 
