@@ -5,7 +5,7 @@ import { api, ApiFailure, type FieldError, type NamedRole, type UserAccount, typ
 import { FormProblem, PasswordField, TextField } from './forms'
 import { describeError, type MessageKey, named, nameOf, t } from './messages'
 import { NEW_USER_PATH, userPasswordPath, userPath, USERS_PATH } from './paths'
-import { focusField, missingRequired, onlyMissing } from './required'
+import { holdBack, onlyMissing, standingProblem } from './required'
 import { Loaded } from './screens'
 import { useAccount } from './session'
 import { ScreenHeader } from './shell'
@@ -305,6 +305,13 @@ function NewUserSteps({ roles }: { roles: NamedRole[] }) {
   const set = (field: keyof typeof values) => (value: string) => setValues((current) => ({ ...current, [field]: value }))
   const of = (field: string) => errors.filter((error) => error.field === field)
 
+  /** Leaving a step forgets what it was asked to fill; what the server rejected stays. */
+  function settle() {
+    if (errors.length === 0 || !onlyMissing(errors)) return
+    setErrors([])
+    setProblem('')
+  }
+
   async function create() {
     if (sending) return
     setSending(true)
@@ -317,7 +324,7 @@ function NewUserSteps({ roles }: { roles: NamedRole[] }) {
       setErrors(rejected)
       setProblem(t(rejected.length > 0 ? 'saveRejected' : 'saveFailed'))
       // Back to the step of the first thing the server pointed at.
-      const steps = rejected.map((e) => STEP_OF[e.field]).filter(Boolean)
+      const steps = rejected.filter((e) => Object.hasOwn(STEP_OF, e.field)).map((e) => STEP_OF[e.field]!)
       if (steps.length > 0) setStep(Math.min(...steps))
     } finally {
       setSending(false)
@@ -358,18 +365,9 @@ function NewUserSteps({ roles }: { roles: NamedRole[] }) {
       noValidate
       onSubmit={(event) => {
         event.preventDefault()
-        const missing = missingRequired(STEP_REQUIRED[step] ?? [], values)
-        if (missing.length > 0) {
-          setErrors(missing)
-          setProblem(t('saveRejected'))
-          focusField(event.currentTarget, missing[0]!.field)
-          return
-        }
+        if (holdBack(event.currentTarget, STEP_REQUIRED[step] ?? [], values, { setErrors, setProblem })) return
         if (step === 4) return review.isTooSoon() ? undefined : void create()
-        if (onlyMissing(errors)) {
-          setErrors([])
-          setProblem('')
-        }
+        settle()
         setStep(step + 1)
       }}
     >
@@ -387,7 +385,7 @@ function NewUserSteps({ roles }: { roles: NamedRole[] }) {
           {t('setupTitle.review')}
         </h2>
       )}
-      <FormProblem problem={problem}>
+      <FormProblem problem={standingProblem(problem, errors, values)}>
         {of('roles').map((error) => (
           <p key={error.code}>{describeError(error)}</p>
         ))}
@@ -473,16 +471,18 @@ function NewUserSteps({ roles }: { roles: NamedRole[] }) {
             <dt>{t('userRoles')}</dt>
             <dd>{chosenNames.length > 0 ? roleNames(chosenNames) : t('withoutRoles')}</dd>
           </div>
-          <div>
-            <dt>{t('temporaryPasswordLabel')}</dt>
-            <dd>{values.password}</dd>
-          </div>
         </dl>
       )}
 
       <div className="form-actions">
         {step > 1 && (
-          <button type="button" onClick={() => setStep(step - 1)}>
+          <button
+            type="button"
+            onClick={() => {
+              settle()
+              setStep(step - 1)
+            }}
+          >
             {t('previous')}
           </button>
         )}
@@ -522,6 +522,15 @@ function UserDetail({ initial, roles, action }: { initial: UserAccount; roles: N
   const [sending, setSending] = useState(false)
 
   const isOwn = user.id === me.account.id
+
+  /** Cancelling the temporary password forgets what was typed and what was said of it. */
+  function cancelPassword() {
+    const rest = errors.filter((error) => error.field !== 'password')
+    setAsking(null)
+    setTemporary('')
+    setErrors(rest)
+    if (rest.length === 0 && errors.length > 0) setProblem('')
+  }
 
   async function change(what: UserChange) {
     if (sending) return
@@ -571,7 +580,7 @@ function UserDetail({ initial, roles, action }: { initial: UserAccount; roles: N
         </div>
       </dl>
 
-      <FormProblem problem={problem}>
+      <FormProblem problem={standingProblem(problem, errors, { password: temporary })}>
         {errors
           .filter((error) => error.field === 'roles')
           .map((error) => (
@@ -629,11 +638,7 @@ function UserDetail({ initial, roles, action }: { initial: UserAccount; roles: N
                   style={{ flex: '1 1 100%' }}
                   onSubmit={(event) => {
                     event.preventDefault()
-                    const missing = missingRequired(['password'], { password: temporary })
-                    if (missing.length === 0) return void change({ password: temporary })
-                    setErrors(missing)
-                    setProblem(t('saveRejected'))
-                    focusField(event.currentTarget, 'password')
+                    if (!holdBack(event.currentTarget, ['password'], { password: temporary }, { setErrors, setProblem })) void change({ password: temporary })
                   }}
                 >
                   <PasswordField
@@ -650,7 +655,7 @@ function UserDetail({ initial, roles, action }: { initial: UserAccount; roles: N
                     <button type="submit" className="primary" disabled={sending}>
                       {t('setTemporary')}
                     </button>
-                    <button type="button" className="plain" onClick={() => setAsking(null)}>
+                    <button type="button" className="plain" onClick={cancelPassword}>
                       {t('cancel')}
                     </button>
                   </div>

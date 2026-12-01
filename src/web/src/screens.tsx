@@ -6,7 +6,7 @@ import { FieldInput, FieldValue } from './fields'
 import { Loading } from './loading'
 import { describeError, t } from './messages'
 import { listPath, newPath, recordPath } from './paths'
-import { focusField, missingRequired, standing } from './required'
+import { focusField, hasControl, holdBack, standing, standingProblem } from './required'
 import { ScreenHeader } from './shell'
 import { DocumentIcon, EmptyState, Notice, ScreenMessage } from './ui'
 import { type Load, useLoad } from './useLoad'
@@ -108,11 +108,17 @@ export function FormScreen({ documentKey, canCreate = true }: DocumentScreenProp
   return <Loaded load={load}>{(document) => <CreateForm document={document} />}</Loaded>
 }
 
+/** A required list offers no empty option, so the browser shows its first one: that is its value from the start. */
+const shownAtFirst = (field: DocumentDescription['fields'][number]) =>
+  field.type === 'option' && field.required ? (field.options?.[0]?.value ?? '') : ''
+
 function CreateForm({ document }: { document: DocumentDescription }) {
   const fields = document.fields.filter((field) => !field.readOnly)
   const [values, setValues] = useState<Record<string, string>>(() =>
-    Object.fromEntries(fields.map((field) => [field.name, field.default ?? ''])),
+    Object.fromEntries(fields.map((field) => [field.name, field.default ?? shownAtFirst(field)])),
   )
+  // Only what has a control can be asked for, and only there can a rejection be said under its field.
+  const drawn = fields.filter(hasControl)
   const [errors, setErrors] = useState<FieldError[]>([])
   const [problem, setProblem] = useState('')
   const [saving, setSaving] = useState(false)
@@ -123,43 +129,41 @@ function CreateForm({ document }: { document: DocumentDescription }) {
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (sending.current) return
-    const missing = missingRequired(fields.filter((field) => field.required).map((field) => field.name), values)
-    if (missing.length > 0) {
-      setErrors(missing)
-      setProblem(t('saveRejected'))
-      focusField(form.current, missing[0]!.field)
-      return
-    }
+    const required = drawn.filter((field) => field.required).map((field) => field.name)
+    if (holdBack(form.current, required, values, { setErrors, setProblem })) return
     sending.current = true
     setSaving(true)
     setErrors([])
     setProblem('')
     try {
       await api.create(document.key, values)
-      window.location.hash = listPath(document.key)
+      window.location.assign(listPath(document.key))
     } catch (error) {
       const rejected = error instanceof ApiFailure && error.code === 'validation' ? error.fields : []
       setErrors(rejected)
       setProblem(t(rejected.length > 0 ? 'saveRejected' : 'saveFailed'))
       sending.current = false
       setSaving(false)
-      const first = rejected.find((e) => fields.some((field) => field.name === e.field))
-      if (first) form.current?.querySelector<HTMLElement>(`[name="${CSS.escape(first.field)}"]`)?.focus()
+      const first = rejected.find((e) => drawn.some((field) => field.name === e.field))
+      if (first) focusField(form.current, first.field)
     }
   }
 
-  const orphans = errors.filter((error) => fields.every((field) => field.name !== error.field))
+  const orphans = errors.filter((error) => drawn.every((field) => field.name !== error.field))
+  const said = standingProblem(problem, errors, values)
 
   return (
     <>
       <ScreenHeader icon={<DocumentIcon name={document.icon} size={22} />} title={t('newTitle', { label: document.label })} />
       <form ref={form} onSubmit={submit} noValidate className="form boxed">
-        {problem && (
+        {said && (
           <Notice tone="danger" role="alert" className="form-problem">
-            <p>{problem}</p>
-            {orphans.map((error) => (
-              <p key={error.field}>{describeError(error)}</p>
-            ))}
+            <p>{said}</p>
+            {orphans.map((error) => {
+              const field = fields.find((known) => known.name === error.field)
+              const reason = describeError(error, field)
+              return <p key={error.field}>{field ? t('errorOfField', { label: field.label, reason }) : reason}</p>
+            })}
           </Notice>
         )}
         {fields.map((field) => {

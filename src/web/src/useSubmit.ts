@@ -63,5 +63,5 @@ export function useSubmit<T>(
   }
 
   const of = (field: string) => errors.filter((error) => error.field === field)
-  return { form, errors, of, problem, sending, submit, refuse, settle, setProblem }
+  return { form, errors, of, problem, sending, submit, refuse, settle, setErrors, setProblem }
 }

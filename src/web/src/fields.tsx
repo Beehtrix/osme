@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
+import type { ReactNode } from 'react'
 import type { FieldDescription } from './api'
 import { FieldLabel } from './forms'
 import { t } from './messages'
+import { type DrawnType, hasControl } from './required'
 import { Tag } from './ui'
 
 interface InputProps {
@@ -48,13 +50,13 @@ function OptionInput(props: InputProps) {
   )
 }
 
-// One control per field type. A read-only type has no control.
-const inputs = { text: TextInput, long_text: LongTextInput, option: OptionInput, datetime: null }
+// One control per type that is drawn; which types those are is said in required.ts.
+const inputs: Record<DrawnType, (props: InputProps) => ReactNode> = { text: TextInput, long_text: LongTextInput, option: OptionInput }
 
 export function FieldInput(props: InputProps) {
   const { field, error } = props
+  if (!hasControl(field)) return null
   const Input = inputs[field.type]
-  if (field.readOnly || !Input) return null
 
   return (
     <div className="field">

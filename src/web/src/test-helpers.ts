@@ -86,5 +86,16 @@ export function serve(routes: Record<string, Answer>) {
   return fetchMock
 }
 
+/**
+ * After a form was held back with everything empty: the names that carry the required mark and
+ * the names that were asked to be filled. They must be the same: one list marks, another stops.
+ */
+export function markedAndAsked(): [string[], string[]] {
+  const names = (controls: Iterable<Element | null>) => [...controls].map((control) => control?.getAttribute('name') ?? '').sort()
+  // Marked is what a person sees marked: the control of each field whose label carries the asterisk.
+  const marked = [...document.querySelectorAll('.field:has(.required-mark)')].map((field) => field.querySelector('[name]'))
+  return [names(marked), names(document.querySelectorAll('[aria-invalid="true"]'))]
+}
+
 /** A review does not confirm for half a second after it arrives: this lets that time pass. */
 export const readTheReview = () => vi.advanceTimersByTime(500)

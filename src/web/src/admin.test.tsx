@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { expect, test } from 'vitest'
 import App from './App'
 import type { PermissionCatalog, Role, UserAccount } from './api'
-import { frame, ok, readTheReview, rejected, serve } from './test-helpers'
+import { frame, markedAndAsked, ok, readTheReview, rejected, serve } from './test-helpers'
 
 const user = (over: Partial<UserAccount> = {}): UserAccount => ({
   id: 'u1', username: 'rsoto', name: 'Rosa Soto', isActive: true, mustChangePassword: false, isLocked: false, isSystem: false,
@@ -226,7 +226,8 @@ test('a new account is asked in four steps and created only when the review is c
   await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
 
   expect(within(screen.getByRole('list', { name: 'Pasos' })).getAllByRole('listitem')[3]).toHaveAttribute('aria-current', 'step')
-  expect(screen.getByText('Tempor4l!')).toBeInTheDocument()
+  // The review shows who and with what roles, and never the password.
+  expect(document.body).not.toHaveTextContent('Tempor4l!')
   expect(screen.getByText('Rosa Soto Díaz')).toBeInTheDocument()
   expect(sent(fetchMock, 'POST', '/api/users')).toEqual([])
   readTheReview()
@@ -281,6 +282,44 @@ test('leaving the new account halfway goes back to the list and creates nothing'
   expect(sent(fetchMock, 'POST', '/api/users')).toEqual([])
 })
 
+test('a rejection of a field no step asked for leaves the new account on its review', async () => {
+  open('#/users/new', { 'GET /api/users/roles': ok(assignable), 'POST /api/users': rejected('validation', [{ field: 'constructor', code: 'required' }]) })
+  const forward = () => userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+
+  await userEvent.type(await screen.findByLabelText('Nombre'), 'Rosa')
+  await userEvent.type(screen.getByLabelText('Apellido paterno'), 'Soto')
+  await userEvent.type(screen.getByLabelText('Usuario'), 'rsoto')
+  await forward()
+  await forward()
+  await userEvent.type(screen.getByLabelText('Contraseña temporal'), 'Tempor4l!')
+  await forward()
+  readTheReview()
+  await userEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
+
+  expect(await screen.findByRole('alert')).toBeInTheDocument()
+  expect(screen.getByText('Paso 4 de 4')).toBeInTheDocument()
+})
+
+test('a new account that could not be saved keeps saying so when going back a step', async () => {
+  open('#/users/new', { 'GET /api/users/roles': ok(assignable), 'POST /api/users': () => { throw new TypeError('dead network') } })
+  const forward = () => userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+
+  await userEvent.type(await screen.findByLabelText('Nombre'), 'Rosa')
+  await userEvent.type(screen.getByLabelText('Apellido paterno'), 'Soto')
+  await userEvent.type(screen.getByLabelText('Usuario'), 'rsoto')
+  await forward()
+  await forward()
+  await userEvent.type(screen.getByLabelText('Contraseña temporal'), 'Tempor4l!')
+  await forward()
+  readTheReview()
+  await userEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo guardar')
+  await userEvent.click(screen.getByRole('button', { name: 'Anterior' }))
+  expect(screen.getByText('Paso 3 de 4')).toBeInTheDocument()
+  expect(screen.getByRole('alert')).toHaveTextContent('No se pudo guardar')
+})
+
 test('a rejected new account goes back to the step of what was rejected, with what was typed', async () => {
   open('#/users/new', {
     'GET /api/users/roles': ok(assignable),
@@ -314,7 +353,12 @@ test('a new account does not leave a step with something required empty, and the
   const fetchMock = open('#/users/new', { 'GET /api/users/roles': ok(assignable) })
   const forward = () => userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
 
-  await userEvent.type(await screen.findByLabelText('Nombre'), 'Rosa')
+  // With everything empty, what carries the asterisk is exactly what is asked for.
+  await screen.findByLabelText('Nombre')
+  await forward()
+  expect(markedAndAsked()[0]).toEqual(markedAndAsked()[1])
+
+  await userEvent.type(screen.getByLabelText('Nombre'), 'Rosa')
   expect(screen.getByLabelText('Usuario')).toBeRequired()
   expect(screen.getByLabelText('Apellido materno (opcional)')).not.toBeRequired()
   await forward()
@@ -326,7 +370,14 @@ test('a new account does not leave a step with something required empty, and the
   expect(screen.getByLabelText('Nombre')).not.toBeInvalid()
   expect(screen.getByRole('alert')).toHaveTextContent('Hay datos por corregir.')
 
+  // With only the username missing, the step stays, marks it alone and the cursor goes to it.
   await userEvent.type(screen.getByLabelText('Apellido paterno'), 'Soto')
+  await forward()
+  expect(screen.getByText('Paso 1 de 4')).toBeInTheDocument()
+  expect(screen.getByLabelText('Apellido paterno')).not.toBeInvalid()
+  expect(screen.getByLabelText('Usuario')).toHaveAccessibleDescription(/Este dato es obligatorio\./)
+  expect(screen.getByLabelText('Usuario')).toHaveFocus()
+  expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(0)
   await userEvent.type(screen.getByLabelText('Usuario'), 'rsoto')
   await forward()
   expect(screen.getByText('Paso 2 de 4')).toBeInTheDocument()
@@ -337,16 +388,54 @@ test('a new account does not leave a step with something required empty, and the
   await forward()
   expect(screen.getByText('Paso 3 de 4')).toBeInTheDocument()
   expect(screen.getByLabelText('Contraseña temporal')).toHaveAccessibleDescription(/Este dato es obligatorio\./)
+  expect(markedAndAsked()[0]).toEqual(markedAndAsked()[1])
   expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(0)
+
+  // Going back leaves no notice behind with nothing marked.
+  await userEvent.click(screen.getByRole('button', { name: 'Anterior' }))
+  expect(screen.getByText('Paso 2 de 4')).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
 
-test('a role without a name and a temporary password left empty are not sent', async () => {
+test('a role without a name is not sent', async () => {
   const roles = open('#/roles/new', { 'GET /api/roles': ok([admin]), 'GET /api/permissions': ok(catalog) })
   expect(await screen.findByLabelText('Nombre')).toBeRequired()
   await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
   expect(screen.getByLabelText('Nombre')).toHaveAccessibleDescription('Este dato es obligatorio.')
   expect(screen.getByLabelText('Nombre')).toHaveFocus()
+  expect(markedAndAsked()[0]).toEqual(markedAndAsked()[1])
   expect(roles.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(0)
+
+  // With the last mark goes the notice of the form.
+  await userEvent.type(screen.getByLabelText('Nombre'), 'Desk')
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
+test('a temporary password left empty is not sent', async () => {
+  const fetchMock = open('#/users/u1', { 'GET /api/users': ok([me, user()]), 'GET /api/users/roles': ok(assignable) })
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Poner contraseña temporal' }))
+  const password = screen.getByLabelText('Contraseña temporal')
+  expect(password).toBeRequired()
+  await userEvent.type(password, '  ')
+  await userEvent.click(screen.getByRole('button', { name: 'Poner contraseña temporal' }))
+
+  expect(password).toHaveAccessibleDescription(/Este dato es obligatorio\./)
+  expect(password).toHaveFocus()
+  expect(markedAndAsked()[0]).toEqual(markedAndAsked()[1])
+  expect(sent(fetchMock, 'PATCH', '/api/users/u1')).toEqual([])
+
+  // With the last mark goes the notice; and cancelling forgets what was typed and leaves no notice.
+  await userEvent.type(password, 'Temporal-1')
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  await userEvent.clear(password)
+  await userEvent.click(screen.getByRole('button', { name: 'Poner contraseña temporal' }))
+  expect(screen.getByRole('alert')).toBeInTheDocument()
+  await userEvent.type(password, 'Temporal-1')
+  await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Poner contraseña temporal' }))
+  expect(screen.getByLabelText('Contraseña temporal')).toHaveValue('')
 })
 
 test('the roles of an account are changed from its own screen', async () => {

@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { expect, test } from 'vitest'
 import App from './App'
 import { frame, ok, record, rejected, request, serve } from './test-helpers'
+import type { DocumentDescription } from './api'
 
 const DESCRIPTION = 'GET /api/meta/sample.request'
 const LIST = 'GET /api/docs/sample.request'
@@ -160,8 +161,39 @@ test('a record without something required is not sent: the field says so, takes 
 
   await userEvent.type(subject, 'Now yes')
   expect(subject).not.toBeInvalid()
+  // With the last mark goes the notice of the form.
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
   await waitFor(() => expect(window.location.hash).toBe('#/sample.request'))
+})
+
+test('a required list without a default value sends the option it shows', async () => {
+  const [subject, notes, kind, created] = request.fields
+  const withoutDefault: DocumentDescription = { ...request, fields: [subject!, notes!, { ...kind!, default: null }, created!] }
+  const fetchMock = serve({ ...base, [DESCRIPTION]: ok(withoutDefault), [LIST]: ok([record('1', 'Chosen')]), [CREATE]: ok(record('1', 'Chosen')) })
+  open('#/sample.request/new')
+
+  await userEvent.type(await screen.findByLabelText('Subject'), 'Chosen')
+  expect(screen.getByRole('combobox', { name: 'Kind' })).toHaveValue('one')
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+
+  await waitFor(() => expect(window.location.hash).toBe('#/sample.request'))
+  const sent = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')![1]!
+  expect(JSON.parse(sent.body as string)).toMatchObject({ subject: 'Chosen', kind: 'one' })
+})
+
+test('a required field the form has no control for does not hold it back, and what the server says of it is shown', async () => {
+  const due = { ...request.fields[3]!, name: 'due_at', label: 'Due', required: true, readOnly: false }
+  const withDue: DocumentDescription = { ...request, fields: [...request.fields, due] }
+  const fetchMock = serve({ ...base, [DESCRIPTION]: ok(withDue), [CREATE]: rejected('validation', [{ field: 'due_at', code: 'required', maxLength: null, options: null }]) })
+  open('#/sample.request/new')
+
+  await userEvent.type(await screen.findByLabelText('Subject'), 'With a date')
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+
+  // The notice names the field: there is no control to say it under.
+  expect(await screen.findByRole('alert')).toHaveTextContent('Due: Este dato es obligatorio.')
+  expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1)
 })
 
 test('saving twice in a row creates a single record', async () => {

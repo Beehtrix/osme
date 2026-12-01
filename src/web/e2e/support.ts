@@ -26,6 +26,17 @@ export async function signOut(page: Page, account: string) {
   await expect(page.getByRole('heading', { name: 'Entrar' })).toBeVisible()
 }
 
+/** What the page sends to the server that is not a reading, from now on: what a form held back never shows up here. */
+export function sentToServer(page: Page): string[] {
+  const sent: string[] = []
+  page.on('request', (request) => {
+    if (request.method() !== 'GET') sent.push(`${request.method()} ${new URL(request.url()).pathname}`)
+  })
+  return sent
+}
+
+export const REQUIRED = 'Este dato es obligatorio.'
+
 /**
  * Confirms a review. A review does not answer for half a second after it arrives, so that a
  * double click on the step before cannot confirm it: the click is repeated until it takes.

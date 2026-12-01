@@ -202,6 +202,8 @@ const messages = {
   'error.taken': 'Ya existe; elige otro.',
   'error.reserved': 'Está reservado; elige otro.',
   'error.invalid_option': 'Elige una de estas: {options}.',
+  /** A rejection said in the notice of the form, of a field that has no control to say it under. */
+  errorOfField: '{label}: {reason}',
   'error.unknown_field': 'El servidor no reconoce el dato «{field}».',
   'error.invalid_type': 'El valor no tiene la forma esperada.',
   'error.wrong_password': 'La contraseña actual no es correcta.',
