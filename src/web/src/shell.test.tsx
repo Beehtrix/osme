@@ -313,3 +313,41 @@ test.each(['#/users/no-such-account', '#/roles/no-such-role'])('%s, which does n
   expect(alert).toHaveTextContent('No se encontró')
   expect(alert).toHaveClass('screen-message', 'warning')
 })
+
+test('while searching, the button of the sidebar does what it says: it empties the search and leaves the sidebar hidden', async () => {
+  serve({ ...frame(), ...screens })
+  open('#/sample.request')
+  await screen.findByRole('cell', { name: 'Only' })
+  const search = screen.getByRole('searchbox', { name: 'Buscar opción' })
+
+  // Shown and searching: the click hides it, and it stays hidden once nothing is typed.
+  await userEvent.type(search, 'rol')
+  await userEvent.click(screen.getByRole('button', { name: 'Ocultar el menú' }))
+  expect(search).toHaveValue('')
+  // The cursor stays on the button, which now offers to bring the sidebar back.
+  expect(screen.getByRole('button', { name: 'Mostrar el menú' })).toHaveFocus()
+  expect(screen.queryByRole('navigation', { name: 'Secciones' })).not.toBeInTheDocument()
+  expect(JSON.parse(window.localStorage.getItem('osme.sidebar')!).hidden).toBe(true)
+
+  // Hidden and brought back by the search: the click hides it again, it does not turn what is remembered around.
+  await userEvent.type(search, 'rol')
+  expect(options()).toEqual(['Roles'])
+  await userEvent.click(screen.getByRole('button', { name: 'Ocultar el menú' }))
+  expect(search).toHaveValue('')
+  // The cursor stays on the button, which now offers to bring the sidebar back.
+  expect(screen.getByRole('button', { name: 'Mostrar el menú' })).toHaveFocus()
+  expect(screen.queryByRole('navigation', { name: 'Secciones' })).not.toBeInTheDocument()
+  expect(JSON.parse(window.localStorage.getItem('osme.sidebar')!).hidden).toBe(true)
+  expect(screen.getByRole('button', { name: 'Mostrar el menú' })).toHaveAttribute('aria-expanded', 'false')
+})
+
+test.each(['#/access-settings/anything', '#/access-settings/new'])('%s is no record: the option stays the page in sight, without a link to itself', async (hash) => {
+  serve({ ...frame(), ...screens, 'GET /api/settings/access': ok({ allowMultipleSessions: true }) })
+  open(hash)
+  await screen.findByRole('heading', { name: 'Ajustes de acceso' })
+
+  const crumbs = screen.getByRole('navigation', { name: 'Migas de pan' })
+  expect(within(crumbs).queryByRole('link')).toBeNull()
+  expect(within(crumbs).getByText('Ajustes de acceso')).toHaveAttribute('aria-current', 'page')
+  expect(crumbs.querySelectorAll('[aria-current]')).toHaveLength(1)
+})

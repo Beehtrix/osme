@@ -315,6 +315,8 @@ button:disabled {
   color: var(--petrol-deep);
   background: var(--teal);
   border-radius: 50%;
+  /* A letter may carry any number of marks over it: what does not fit in the circle is not painted. */
+  overflow: hidden;
 }
 
 .account-menu {

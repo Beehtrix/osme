@@ -147,11 +147,55 @@ Llevado al backlog 0.1, sin change asignado: los dibujos a mano de `access.tsx` 
 
 Decidió David De Leon (DataDave-Dev), 2026-11-30, sobre la captura del recorrido: el cambio obligatorio de contraseña (sin sesión) va en la misma tarjeta que la entrada. Sin tarjeta, el borde de campo quedaba contra el fondo de página con contraste 2,96 (mínimo 3). **Descartado:** dejarlo sin tarjeta con el contraste como límite conocido; oscurecer el borde de campo en todo el sistema. Prueba primero (`access.test.tsx`); visto en captura a 1440 px y a 760 px.
 
+### 15. Hallazgos de la segunda revisión independiente
+
+Decidió David De Leon (DataDave-Dev), 2026-11-30, uno por uno, en tres rondas de preguntas con opciones. El resumen de cada hallazgo y la evidencia están en `tasks.md`, tarea 8.6.
+
+Corregidos en este change, con prueba primero:
+
+- **S1, el botón de la barra lateral mientras se busca** (medio). El clic vacía la búsqueda y deja la barra oculta y recordada como oculta: hace lo que dice. **Descartado:** desactivar el botón mientras se busca; volver a que etiqueta y `aria-expanded` sigan lo recordado; llevarlo al backlog 0.1.
+- **S3, el icono ya traído** (bajo). Se consulta en cada pintado, no solo al montar. **Descartado:** backlog 0.1; no hacer nada.
+- **S4, la prueba de los nombres heredados** (bajo). Reforzada: cubre `__proto__` y la cadena vacía, y una prueba nueva falla si se quita el `Object.hasOwn`. **Descartado:** backlog 0.1; dejarla.
+- **S5, migas fuera de un registro** (bajo). La miga solo es enlace cuando la pantalla es de verdad un registro (documento, cuenta, rol). **Descartado:** backlog 0.1; dejarlo. La miga "Nuevo" en una sección sin registros salía por la misma causa y el agente la corrigió junto; David De Leon lo confirmó el mismo día.
+- **S7, sangría del menú de cuenta** (bajo). Corregida. **Descartado:** dejarla.
+- **S8, iniciales** (bajo). Se toma el primer grafema con `Intl.Segmenter`, propio del navegador; donde no exista, el primer carácter completo, como antes. **Descartado:** backlog 0.1; dejarlo.
+
+Sin cambio de código:
+
+- **S2, `Identifier()` y el salto de línea final** (bajo). Se mantiene en el backlog 0.1, como dice la decisión 13. **Descartado:** corregirlo en este change.
+- **S6, `aria-current="page"` en la barra lateral dentro de un registro** (bajo). Descartado como hallazgo: la barra marca la sección en la que se está. **Descartado:** pasar a `aria-current="true"` dentro de un registro; backlog 0.1.
+- **S9, el icono de la pestaña en tema oscuro** (bajo). Lo mide el agente en Chromium con el servidor real. Resultado: como imagen la política no bloquea el estilo y el cubo sale blanco en oscuro; sin ver en una pestaña real ni en Firefox. **Descartado:** que lo mire el desarrollador en su navegador; darlo por límite ya aceptado; backlog 0.1.
+
+**La prueba de navegador tras estas correcciones** la corre David De Leon en Linux: `pnpm e2e` no corre en Windows y vacía la base de `OSME_DB`. **Descartado:** que el agente la corra en un contenedor Linux vaciando la base de desarrollo; firmar sin volver a correrla.
+
+### 16. Hallazgos de la tercera revisión independiente
+
+Pedida por David De Leon (DataDave-Dev) el 2026-11-30 sobre las correcciones de la decisión 15; ningún hallazgo crítico ni alto. Los decidió él mismo ese día, uno por uno, con opciones. Resumen y evidencia en `tasks.md`, tarea 8.6.
+
+- **T1, el icono que llega entre el pintado y el efecto de otra instancia** (medio; regresión de la corrección de S3). Los iconos traídos pasan a un almacén con suscripción (`useSyncExternalStore`): el que llega para un sitio llega a todos los que lo nombran. Prueba primero. **Descartado:** repintar desde el efecto; quitar el atajo del efecto; aceptarlo y llevarlo al backlog 0.1.
+- **T2, el respaldo sin `Intl.Segmenter` no tenía prueba** (bajo). Prueba agregada. **Descartado:** quitar el respaldo; backlog 0.1; dejarlo sin prueba.
+- **T3, la inicial sin tamaño acotado** (bajo). `.initials` recorta con `overflow: hidden`. **Descartado:** acotar el grafema a un número de puntos de código; backlog 0.1; dejarlo.
+- **T4, limpieza** (bajo). La prueba del botón de la barra lateral afirma el foco, y `hasRecords` se deriva de la rama que elige la pantalla. **Descartado:** solo la afirmación de foco; las dos al backlog 0.1; dejarlas.
+
+### 17. La prueba de navegador de cierre la corre el agente, sin tocar la base de desarrollo
+
+Decidió David De Leon (DataDave-Dev), 2026-11-30, cambiando lo dicho en la decisión 15: `pnpm e2e` la corre el agente. El agente la corrió en un contenedor Linux contra un PostgreSQL desechable creado para eso, en vez de vaciar la base de desarrollo de este equipo; esa forma la eligió el agente y David De Leon la dio por válida el mismo día. **Descartado:** que la corra él en Linux. Resultado en `tasks.md`, tarea 8.6.
+
+### 18. Hallazgos de la cuarta revisión independiente
+
+Pedida por David De Leon (DataDave-Dev) el 2026-11-30 sobre las correcciones de la decisión 16; ningún hallazgo crítico, alto ni medio. Decidió los cuatro bajos ese día, uno por uno, con opciones. Resumen en `tasks.md`, tarea 8.6.
+
+- **B1, dos iniciales anchas se apilan y el recorte les corta las esquinas.** Aceptado como límite conocido: pasa con un nombre cuyas dos primeras palabras empiezan con emoji, y el nombre completo va al lado. **Descartado:** `white-space: nowrap`; backlog 0.1.
+- **B2, la compuerta de la prueba de T1 es de un solo uso.** Un comentario en `ui.test.tsx` lo dice. **Descartado:** recrear compuerta y módulo por prueba; dejarlo sin decir.
+- **B3, el atajo que evita volver a pedir un icono ya traído no tiene prueba.** Aceptado: es una optimización sin efecto visible. **Descartado:** una prueba con un espía; backlog 0.1.
+- **B4, lo que demuestra la prueba de T1.** Anotado en `tasks.md` y en un comentario de la prueba: guarda contra el diseño intermedio de S3 y depende de cómo React programa los efectos fuera de `act`. **Descartado:** no anotarlo.
+
 ## Risks / Trade-offs
 
 - **El change toca casi todos los archivos de la interfaz** encima de dos changes sin cerrar. → Los tres van en la misma rama; conviene cerrarlos juntos o en orden.
 - **Controles de 36 y 40 px en las barras.** → Solo en las barras; se revisa con la adaptación a celular (`0-4-1`).
 - **El menú de cuenta no se recorre con flechas.** → Se recorre con Tab; propuesta 9 de la decisión 0032.
+- **Dos iniciales que juntas pasan de 28 px se ven recortadas** (dos emoji, por ejemplo). → Aceptado; decisión 18.
 - **Las pruebas de componente no ven el color.** Comprueban clases, textos y roles; que un tono se vea como debe solo lo dice la vista. → Comprobación manual en las tareas.
 - **La guía describe componentes que no existen** (indicador, actividad, medidor, vistas, paginación). → Marcados como no construidos, para que nadie los dé por hechos.
 

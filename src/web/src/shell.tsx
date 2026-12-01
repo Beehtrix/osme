@@ -87,21 +87,21 @@ function AccountMenu({ account, onSignOut }: { account: SignedIn; onSignOut: () 
             <span>{account.account.username}</span>
           </p>
           <div role="menu" aria-label={t('accountMenu')}>
-          <a role="menuitem" href={PASSWORD_PATH} onClick={() => setOpen(false)}>
-            <KeyRound aria-hidden="true" size={17} />
-            {t('changePassword')}
-          </a>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setOpen(false)
-              onSignOut()
-            }}
-          >
-            <LogOut aria-hidden="true" size={17} />
-            {t('signOut')}
-          </button>
+            <a role="menuitem" href={PASSWORD_PATH} onClick={() => setOpen(false)}>
+              <KeyRound aria-hidden="true" size={17} />
+              {t('changePassword')}
+            </a>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false)
+                onSignOut()
+              }}
+            >
+              <LogOut aria-hidden="true" size={17} />
+              {t('signOut')}
+            </button>
           </div>
         </div>
       )}
@@ -149,7 +149,16 @@ export function Frame({ account, groups, section, detail, nested, onSignOut, chi
           aria-label={t(sidebarShown ? 'hideSidebar' : 'showSidebar')}
           aria-expanded={sidebarShown}
           aria-controls="sidebar"
-          onClick={() => update({ ...state, hidden: !state.hidden })}
+          onClick={() => {
+            // While searching the sidebar is in sight whatever is remembered, and the button says "hide":
+            // it does so, by emptying the search and leaving the sidebar hidden.
+            if (wanted !== '') {
+              setQuery('')
+              update({ ...state, hidden: true })
+            } else {
+              update({ ...state, hidden: !state.hidden })
+            }
+          }}
         >
           <PanelLeft aria-hidden="true" size={18} />
         </button>

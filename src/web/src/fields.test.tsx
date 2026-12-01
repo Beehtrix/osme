@@ -116,7 +116,7 @@ test('a document without an icon, or with one the set does not have, carries the
 
   // A name the set lacks, and names every object answers to without being icons: the search has
   // run by the time the set itself has been fetched, and the generic icon stays.
-  for (const name of ['no-such-icon-in-the-set', 'constructor', 'toString', 'valueOf']) {
+  for (const name of ['no-such-icon-in-the-set', 'constructor', 'toString', 'valueOf', '__proto__', '']) {
     const unknown = render(<DocumentIcon name={name} />)
     await act(async () => {
       await import('lucide-react/dynamicIconImports')
@@ -131,6 +131,38 @@ test('a document without an icon, or with one the set does not have, carries the
   expect(again.container.querySelector('svg')).toHaveClass('lucide-ticket')
 })
 
+test('a name every object answers to is never called as if it were an icon of the set', async () => {
+  // Something that would answer like an icon if the search went up to what every object inherits.
+  const inherited = vi.fn(() => Promise.resolve({ default: () => <svg className="inherited" /> }))
+  Object.defineProperty(Object.prototype, 'inherited-icon', { value: inherited, configurable: true })
+  try {
+    const { container } = render(<DocumentIcon name="inherited-icon" />)
+    await act(async () => {
+      await import('lucide-react/dynamicIconImports')
+      await new Promise((done) => setTimeout(done))
+    })
+
+    expect(inherited).not.toHaveBeenCalled()
+    expect(container.querySelector('svg')).toHaveClass('lucide-file-text')
+  } finally {
+    delete (Object.prototype as Record<string, unknown>)['inherited-icon']
+  }
+})
+
+test('an icon already fetched is painted at once when the name changes in the same place', async () => {
+  for (const name of ['ticket', 'users']) {
+    const first = render(<DocumentIcon name={name} />)
+    await waitFor(() => expect(first.container.querySelector('svg')).toHaveClass(`lucide-${name}`))
+    first.unmount()
+  }
+
+  const { container, rerender } = render(<DocumentIcon name="ticket" />)
+  expect(container.querySelector('svg')).toHaveClass('lucide-ticket')
+  rerender(<DocumentIcon name="users" />)
+  // In the same paint: no generic icon in between.
+  expect(container.querySelector('svg')).toHaveClass('lucide-users')
+})
+
 test('a tone the interface does not know is not painted: the option stays plain text', () => {
   const state = { ...kind, options: [{ value: 'one', label: 'First kind', tone: 'danger sidebar' as never }] }
   render(<FieldValue field={state} value="one" />)
@@ -143,4 +175,26 @@ test('the initials are whole characters, also outside the basic plane', () => {
   const { container } = render(<Initials name="😀mile zola" />)
 
   expect(container).toHaveTextContent(/^😀Z$/u)
+})
+
+test('the initials are whole letters as a person reads them: a flag or a letter with a combining accent is not split', () => {
+  const flag = render(<Initials name={'\u{1F1F2}\u{1F1FD}exico lindo'} />)
+  expect(flag.container.textContent).toBe('\u{1F1F2}\u{1F1FD}L')
+  flag.unmount()
+
+  // "e" followed by a combining acute accent: one letter in sight, two code points.
+  const accent = render(<Initials name={'émile zola'} />)
+  expect(accent.container.textContent).toBe('ÉZ')
+})
+
+test('a browser that cannot tell letters apart still gets initials: the first whole character of each word', () => {
+  const segmenter = Object.getOwnPropertyDescriptor(Intl, 'Segmenter')!
+  Object.defineProperty(Intl, 'Segmenter', { value: undefined, configurable: true, writable: true })
+  try {
+    const { container } = render(<Initials name="😀mile zola" />)
+
+    expect(container.textContent).toBe('😀Z')
+  } finally {
+    Object.defineProperty(Intl, 'Segmenter', segmenter)
+  }
 })
