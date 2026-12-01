@@ -24,7 +24,7 @@ Supuesto, sin verificar: que un disparador `BEFORE UPDATE OR DELETE` más uno `B
 - Comentarios, notas internas y adjuntos (`0-3-3`).
 - Campo de referencia a otro documento y catálogos (`0-3-2`). El campo de cuenta de aquí no es ese mecanismo.
 - Estados configurables por pantalla y tipo "en espera" (entrega 0.5).
-- Permiso por acción de negocio (entrega 0.5, [decisión 0034](../../../documents/decisiones/0034-alcance-de-ti-interno-tras-el-catalogo.md), punto 5).
+- Permiso por acción de negocio (entrega 0.5, [decisión 0034](../../../../documents/decisiones/0034-alcance-de-ti-interno-tras-el-catalogo.md), punto 5).
 - Llevar a la bitácora los cambios de cuentas, roles y ajustes.
 - Borrar, cancelar o desactivar un ticket.
 
@@ -78,7 +78,7 @@ Texto largo. El motor permite declarar que un campo es obligatorio al entrar a u
 
 ### 12. Se asigna a cuentas activas que pueden modificar el ticket
 
-La lista sale de los permisos, no de un rol con nombre. El motor la entrega a quien puede modificar, solo con identificador y nombre, sin pedir la vista Usuarios. **Descartado:** cualquier cuenta activa; solo el rol Técnico (se rompe cuando el cliente crea sus roles, [decisión 0020](../../../documents/decisiones/0020-roles-editables.md)).
+La lista sale de los permisos, no de un rol con nombre. El motor la entrega a quien puede modificar, solo con identificador y nombre, sin pedir la vista Usuarios. **Descartado:** cualquier cuenta activa; solo el rol Técnico (se rompe cuando el cliente crea sus roles, [decisión 0020](../../../../documents/decisiones/0020-roles-editables.md)).
 
 ### 13. Asignar no cambia el estado
 

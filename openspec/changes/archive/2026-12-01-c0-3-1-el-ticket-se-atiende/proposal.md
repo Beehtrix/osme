@@ -11,14 +11,14 @@ Tercer change de la entrega 0.1 (`documents/fases/fase-00-base-ti-interno/diseno
 ## What Changes
 
 - **El motor de documentos permite editar** un registro, con un permiso nuevo "modificar" por documento y control de ediciones simultáneas: quien guarda sobre una versión vieja recibe un rechazo y un aviso, sin perder lo escrito.
-- **Bitácora de cambios**: cada alta y cada edición de un documento queda registrada con quién, cuándo y qué cambió. Solo admite inserciones y se exporta a CSV con permiso propio ([decisión 0034](../../../documents/decisiones/0034-alcance-de-ti-interno-tras-el-catalogo.md), punto 19).
+- **Bitácora de cambios**: cada alta y cada edición de un documento queda registrada con quién, cuándo y qué cambió. Solo admite inserciones y se exporta a CSV con permiso propio ([decisión 0034](../../../../documents/decisiones/0034-alcance-de-ti-interno-tras-el-catalogo.md), punto 19).
 - **Historial por registro**, con un permiso nuevo "ver historial" por documento.
 - **Pantalla Bitácora** del núcleo: los cambios de todos los documentos, con exportación a CSV.
 - **Estados declarados**: un documento declara sus estados, sus transiciones y qué campos exige cada estado; el núcleo las hace cumplir.
 - **Estados del ticket**: abierto, en proceso, resuelto, cerrado. Abierto → en proceso → resuelto → cerrado, y de resuelto se puede volver a en proceso. Cerrado es final.
 - **Solución**: campo del ticket, obligatorio para pasar a resuelto.
 - **Asignar** un ticket a una cuenta que puede modificar tickets, o tomarlo. Primer campo del motor que apunta a una cuenta.
-- **Pantalla de detalle**: datos, estado, acciones (una por transición permitida, tomar, asignar, editar) y una línea de tiempo con el historial. Estrena el componente "Actividad" de la [guía de interfaz](../../../documents/arquitectura/interfaz.md), sección 6.
+- **Pantalla de detalle**: datos, estado, acciones (una por transición permitida, tomar, asignar, editar) y una línea de tiempo con el historial. Estrena el componente "Actividad" de la [guía de interfaz](../../../../documents/arquitectura/interfaz.md), sección 6.
 
 ## Historias
 
@@ -75,4 +75,4 @@ Lo que queda por autorizar son propuestas del agente, sin valor asumido, en `des
 - Amplía el motor de documentos y la interfaz genérica; todo módulo futuro hereda edición, bitácora, estados y campo de cuenta.
 - Tabla nueva del núcleo para la bitácora, con disparador que impide editarla o borrarla.
 - Los tickets ya guardados ganan estado y quedan abiertos y sin asignar.
-- El rol de fábrica Técnico de sistemas gana permisos solo en instalaciones nuevas: un rol de fábrica ya creado no se reescribe ([decisión 0020](../../../documents/decisiones/0020-roles-editables.md)).
+- El rol de fábrica Técnico de sistemas gana permisos solo en instalaciones nuevas: un rol de fábrica ya creado no se reescribe ([decisión 0020](../../../../documents/decisiones/0020-roles-editables.md)).

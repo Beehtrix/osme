@@ -1,6 +1,6 @@
 # Trazabilidad escenario → prueba · el ticket se atiende
 
-Fecha: 2026-12-01 · Hecha por el agente que construyó · Pide: [proceso de calidad](../../../documents/proceso/calidad.md), criterio 4
+Fecha: 2026-12-01 · Hecha por el agente que construyó · Pide: [proceso de calidad](../../../../documents/proceso/calidad.md), criterio 4
 
 Los escenarios de las seis specs nombran todos su prueba; ninguno parcial ni sin prueba. La revisión de código independiente señaló cinco cubiertos a medias; se cerraron con pruebas el mismo día (`design.md`, decisión 16).
 
