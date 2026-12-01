@@ -68,7 +68,7 @@ Columnas que el motor agrega solo si el documento las declara **[D]**:
 
 El detalle de cada cambio (qué campo, valor anterior y nuevo) no va en estas columnas: va en la bitácora de cambios del núcleo (sección "La bitácora de cambios").
 
-Desde el change 0-3-1 ([decisión 0038](../decisiones/0038-edicion-bitacora-y-estados.md)):
+Desde el change 0-3-1 ([decisión 0039](../decisiones/0039-edicion-bitacora-y-estados.md)):
 
 - `version` sube en uno con cada edición que cambia algo, y quien edita dice qué versión leyó: si ya no es la vigente, no se guarda nada.
 - `status` lo agrega el motor a todo documento que declara estados, como `text NOT NULL` con el estado inicial como valor por omisión. **No lleva restricción `CHECK`**: los estados serán un catálogo que el cliente amplía (entrega 0.5); las transiciones las hace cumplir el motor. Ningún campo declarado puede llamarse `status`, `is_active` ni `doc_number`.
@@ -96,7 +96,7 @@ Una referencia entre paquetes se declara en el documento indicando a qué docume
 
 Toda llave foránea lleva índice. **[D]**
 
-**Campo que apunta a una cuenta** (change 0-3-1, [decisión 0038](../decisiones/0038-edicion-bitacora-y-estados.md)): un documento puede declarar un campo cuyo valor es una cuenta. Su nombre termina en `_id` (`assignee_id`), su columna es `uuid` y lleva llave foránea real e índice hacia `core.user_account`, como toda referencia al núcleo. El motor solo acepta cuentas de persona, activas, que pueden modificar ese documento (nunca la cuenta de sistema); lo ya guardado no se toca si la cuenta deja de cumplirlo. Todo registro nace con el campo vacío.
+**Campo que apunta a una cuenta** (change 0-3-1, [decisión 0039](../decisiones/0039-edicion-bitacora-y-estados.md)): un documento puede declarar un campo cuyo valor es una cuenta. Su nombre termina en `_id` (`assignee_id`), su columna es `uuid` y lleva llave foránea real e índice hacia `core.user_account`, como toda referencia al núcleo. El motor solo acepta cuentas de persona, activas, que pueden modificar ese documento (nunca la cuenta de sistema); lo ya guardado no se toca si la cuenta deja de cumplirlo. Todo registro nace con el campo vacío.
 
 ## 7. Eliminar
 
@@ -200,7 +200,7 @@ Desde el change 0-2-2 ([decisión 0029](../decisiones/0029-cuenta-de-sistema.md)
 
 ## La bitácora de cambios
 
-Desde el change 0-3-1 ([decisión 0038](../decisiones/0038-edicion-bitacora-y-estados.md); [decisión 0034](../decisiones/0034-alcance-de-ti-interno-tras-el-catalogo.md), punto 19). Es una tabla del núcleo escrita a mano, no un documento declarado: nadie la edita por la API.
+Desde el change 0-3-1 ([decisión 0039](../decisiones/0039-edicion-bitacora-y-estados.md); [decisión 0034](../decisiones/0034-alcance-de-ti-interno-tras-el-catalogo.md), punto 19). Es una tabla del núcleo escrita a mano, no un documento declarado: nadie la edita por la API.
 
 ```sql
 CREATE TABLE core.change_log (

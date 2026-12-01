@@ -1,18 +1,18 @@
-name: Error / Bug
-description: Algo no funciona como debería. / Something does not work as it should.
+name: Bug / Error
+description: Something does not work as it should. / Algo no funciona como debería.
 labels: [bug]
 body:
   - type: textarea
     id: what
     attributes:
-      label: Qué pasó / What happened
-      description: Y qué esperabas que pasara. / And what you expected to happen.
+      label: What happened / Qué pasó
+      description: And what you expected to happen. / Y qué esperabas que pasara.
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
-      label: Pasos para reproducirlo / Steps to reproduce
+      label: Steps to reproduce / Pasos para reproducirlo
       placeholder: |
         1.
         2.
@@ -22,16 +22,16 @@ body:
   - type: input
     id: commit
     attributes:
-      label: Commit o rama / Commit or branch
-      description: Resultado de `git rev-parse --short HEAD`. / Output of `git rev-parse --short HEAD`.
+      label: Commit or branch / Commit o rama
+      description: Output of `git rev-parse --short HEAD`. / Resultado de `git rev-parse --short HEAD`.
     validations:
       required: true
   - type: input
     id: env
     attributes:
-      label: Sistema operativo y navegador / Operating system and browser
+      label: Operating system and browser / Sistema operativo y navegador
   - type: textarea
     id: logs
     attributes:
-      label: Mensajes de error o capturas / Error messages or screenshots
-      description: Quita contraseñas y datos privados. / Remove passwords and private data.
+      label: Error messages or screenshots / Mensajes de error o capturas
+      description: Remove passwords and private data. / Quita contraseñas y datos privados.

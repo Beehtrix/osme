@@ -1,63 +1,63 @@
-# Guía para contribuir a OSME
+# Contributing to OSME
 
-[English](CONTRIBUTING.en.md)
+[Español](CONTRIBUTING.es.md)
 
-Gracias por querer ayudar. OSME lo mantiene hoy una sola persona, [@DataDave-Dev](https://github.com/DataDave-Dev), que revisa todos los aportes. No se promete plazo de respuesta.
+Thanks for wanting to help. OSME is maintained today by one person, [@DataDave-Dev](https://github.com/DataDave-Dev), who reviews every contribution. No response time is promised.
 
-Al participar aceptas el [código de conducta](CODE_OF_CONDUCT.md).
+By taking part you accept the [code of conduct](CODE_OF_CONDUCT.md).
 
-## Formas de ayudar
+## Ways to help
 
-- **Código** (.NET, React): issues con [`good first issue`](https://github.com/DataDave-Dev/osme/labels/good%20first%20issue) y [`help wanted`](https://github.com/DataDave-Dev/osme/labels/help%20wanted).
-- **Traducción y documentación**: la documentación está en español y falta en inglés. Issues con [`documentation`](https://github.com/DataDave-Dev/osme/labels/documentation).
-- **Conocimiento de negocio**: cuenta en [Discusiones](https://github.com/DataDave-Dev/osme/discussions) cómo se lleva en tu empresa la contabilidad, el almacén, las compras o el área de sistemas. No hace falta programar.
-- **Módulos y localizaciones de país**: todavía no se puede construir un módulo externo, porque la interfaz pública para extensiones aún no existe. Apúntate en [Discusiones](https://github.com/DataDave-Dev/osme/discussions) para decir qué necesitas.
-- **Errores**: abre un issue con la plantilla de error. Las vulnerabilidades no van en issues: ver [SECURITY.md](SECURITY.md).
+- **Code** (.NET, React): issues labeled [`good first issue`](https://github.com/DataDave-Dev/osme/labels/good%20first%20issue) and [`help wanted`](https://github.com/DataDave-Dev/osme/labels/help%20wanted).
+- **Translation and documentation**: the documentation is in Spanish and the English version is missing. Issues labeled [`documentation`](https://github.com/DataDave-Dev/osme/labels/documentation).
+- **Business knowledge**: tell us in [Discussions](https://github.com/DataDave-Dev/osme/discussions) how your company handles accounting, warehousing, purchasing or IT. No programming needed.
+- **Modules and country localizations**: external modules cannot be built yet, because the public interface for extensions does not exist. Sign up in [Discussions](https://github.com/DataDave-Dev/osme/discussions) to say what you need.
+- **Bugs**: open an issue with the bug template. Vulnerabilities do not go in issues: see [SECURITY.md](SECURITY.md).
 
-## Dos carriles
+## Two lanes
 
-### Carril 1: aportes chicos
+### Lane 1: small contributions
 
-Corrección de un error, documentación, traducción, o un issue marcado `good first issue`.
+A bug fix, documentation, translation, or an issue labeled `good first issue`.
 
-1. Comenta en el issue que lo tomas, para que nadie lo duplique. Si no hay issue, ábrelo primero.
-2. Haz un fork y una rama.
-3. Manda el pull request con la plantilla llena.
+1. Comment on the issue that you are taking it, so nobody duplicates the work. If there is no issue, open one first.
+2. Fork and create a branch.
+3. Send the pull request with the template filled in.
 
-### Carril 2: funcionalidad nueva
+### Lane 2: new functionality
 
-Todo comportamiento nuevo del sistema pasa por un *change* de OpenSpec: una rebanada que funciona de punta a punta, con sus historias, criterios de aceptación y tareas. El proceso está en [documents/proceso/openspec.md](documents/proceso/openspec.md).
+Every new behavior of the system goes through an OpenSpec *change*: a slice that works end to end, with its stories, acceptance criteria and tasks. The process is described in [documents/proceso/openspec.md](documents/proceso/openspec.md) (Spanish).
 
-1. Abre un issue con la plantilla de propuesta, o una discusión, **antes de escribir código**.
-2. Si la propuesta entra, el mantenedor asigna la clave del change y te guía con sus artefactos.
-3. El trabajo se construye contra ese change.
+1. Open an issue with the proposal template, or a discussion, **before writing code**.
+2. If the proposal is accepted, the maintainer assigns the change key and guides you through its artifacts.
+3. The work is built against that change.
 
-Un pull request de funcionalidad nueva que llega sin haber pasado por aquí no se revisa hasta que tenga su change.
+A pull request with new functionality that arrives without going through this is not reviewed until it has its change.
 
-## Antes de escribir código
+## Before writing code
 
-- Levanta el entorno y corre las pruebas: pasos en el [README](README.md#levantar-el-entorno).
-- Lee la [arquitectura](documents/arquitectura/arquitectura.md) y las [decisiones](documents/decisiones/README.md). Una decisión tomada no se reabre en un pull request; si crees que hay que cambiarla, abre una discusión.
-- Las reglas del proyecto están en [AGENTS.md](AGENTS.md), sección "Reglas del proyecto". Las principales:
-  - Código en inglés. Ningún texto visible al usuario va fijo en el código.
-  - Ningún módulo usa tablas ni código interno de otro paquete: solo servicios públicos y eventos.
-  - Las tablas siguen [las convenciones de base de datos](documents/arquitectura/base-de-datos.md).
-  - Nada específico de un país en el núcleo ni en módulos genéricos.
-  - Pruebas primero, y contra PostgreSQL real para todo lo que toque la base.
-  - SQL siempre con parámetros; sin secretos en el código; todo lo que entra por la API se valida.
-  - En la interfaz, solo `pnpm`.
+- Run the environment and the tests: steps in the [README](README.md#running-it-locally).
+- Read the [architecture](documents/arquitectura/arquitectura.md) and the [decisions](documents/decisiones/README.md) (Spanish). A decision already made is not reopened in a pull request; if you think it should change, open a discussion.
+- The project rules are in [AGENTS.md](AGENTS.md), section "Reglas del proyecto". The main ones:
+  - Code in English. No user-visible text is hardcoded.
+  - No module uses tables or internal code from another package: only public services and events.
+  - Tables follow [the database conventions](documents/arquitectura/base-de-datos.md).
+  - Nothing specific to one country in the core or in generic modules.
+  - Tests first, and against real PostgreSQL for anything that touches the database.
+  - SQL always parameterized; no secrets in code; everything entering through the API is validated.
+  - In the UI, `pnpm` only.
 
 ## Pull requests
 
-- Un pull request, un asunto.
-- Deben pasar la compilación y todas las pruebas (`dotnet test`, `pnpm --dir src/web test`, `pnpm --dir src/web e2e`). La integración continua las corre de nuevo.
-- Mensajes de commit: `<tipo>: <descripción>`, con tipo `feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `perf` o `ci`.
-- La documentación va en español y en inglés ([decisión 0011](documents/decisiones/0011-comunidad-e-idiomas.md)).
+- One pull request, one subject.
+- The build and all tests must pass (`dotnet test`, `pnpm --dir src/web test`, `pnpm --dir src/web e2e`). Continuous integration runs them again.
+- Commit messages: `<type>: <description>`, with type `feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `perf` or `ci`.
+- Documentation is written in Spanish first and translated to English. When a document is translated, the English version takes the plain name (`arquitectura.md`) and the Spanish original moves to `.es.md` in the same pull request ([decision 0038](documents/decisiones/0038-ingles-primero-en-github.md), Spanish).
 
-## Aportes hechos con IA
+## AI-assisted contributions
 
-Se aceptan. Quien manda el pull request responde por él: lo entendió, lo probó y puede explicarlo en la revisión. Si trabajas con agentes de IA, [AGENTS.md](AGENTS.md) tiene las instrucciones que deben seguir en este repositorio.
+They are accepted. Whoever sends the pull request answers for it: they understood it, tested it and can explain it in review. If you work with AI agents, [AGENTS.md](AGENTS.md) has the instructions they must follow in this repository.
 
-## Licencia de los aportes
+## License of contributions
 
-OSME se publica bajo `LGPL-3.0-or-later`. Al mandar un aporte aceptas que se publique bajo esa misma licencia. No se pide firmar ningún acuerdo adicional.
+OSME is published under `LGPL-3.0-or-later`. By sending a contribution you agree that it is published under that same license. No additional agreement needs to be signed.

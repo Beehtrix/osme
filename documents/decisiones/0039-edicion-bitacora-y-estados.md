@@ -1,4 +1,4 @@
-# 0038 — Edición, bitácora de cambios y estados en el motor de documentos
+# 0039 — Edición, bitácora de cambios y estados en el motor de documentos
 
 Fecha: 2026-12-01 · Estado: decidido · Decidió: David De Leon (DataDave-Dev) · Complementa a: [0003 documentos declarados](0003-documentos-declarados.md), [0020 roles editables](0020-roles-editables.md), [0034 alcance de TI interno](0034-alcance-de-ti-interno-tras-el-catalogo.md) (punto 19) · Relacionado: [convenciones de base de datos](../arquitectura/base-de-datos.md), [guía de interfaz](../arquitectura/interfaz.md), change `0-3-1`
 

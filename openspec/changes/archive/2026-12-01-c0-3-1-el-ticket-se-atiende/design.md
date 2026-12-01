@@ -161,6 +161,8 @@ Nada de este punto pasó por un agente independiente.
 
 ### 18. Cierre
 
+La decisión que recoge lo que vale para todo el proyecto se escribió como 0038. Al abrir el pull request, `main` ya tenía otra con ese número ("Inglés primero en la cara pública de GitHub"), registrada el mismo día; como los números no se reutilizan, la de este change quedó como **0039**.
+
 David De Leon (DataDave-Dev) aceptó el 2026-12-01 el recorrido hecho por el agente, con sus límites (Chromium y Firefox; sin WebKit ni Safari, sin celular físico, sin oír un lector de pantalla, y el libro de Excel sin abrir en una hoja de cálculo real), y firmó el cierre del change.
 
 ## Risks / Trade-offs

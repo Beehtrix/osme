@@ -30,5 +30,5 @@
 ## Convenciones
 
 - En los documentos de diseño, **[D]** marca una decisión de DataDave-Dev. Una propuesta nueva todavía sin autorizar se marca **[P]** hasta que se confirme. Hoy quedan pendientes las secciones 5 y 6 de [calidad](proceso/calidad.md).
-- La documentación está en español; la versión en inglés está pendiente.
+- La documentación se escribe primero en español; la versión en inglés está pendiente. Cuando un documento se traduce, el inglés toma el nombre sin sufijo y el español pasa a `.es.md` ([decisión 0038](decisiones/0038-ingles-primero-en-github.md)).
 - El código irá en inglés.
